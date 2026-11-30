@@ -1,0 +1,66 @@
+// Registro de módulos del hub. Cada módulo se alimenta de la app real correspondiente, solo en lectura.
+// Si esa conexión no está configurada, la página dice claramente qué falta: nunca se inventan datos.
+export type ModuleId = "flota" | "envios" | "almacen" | "facturacion";
+
+export type ModuleDef = {
+  id: ModuleId;
+  nombre: string;
+  href: string;
+  descripcion: string;
+  fuente: string; // app de la que salen los datos
+  variables: string[]; // variables de entorno necesarias para conectarla
+  pendiente?: string; // motivo por el que todavía no se puede conectar
+};
+
+export const TRASPORTI_VARS = ["TRASPORTI_API_URL", "TRASPORTI_INTEGRATION_KEY"];
+
+export const MODULES: ModuleDef[] = [
+  {
+    id: "flota",
+    nombre: "Flota",
+    href: "/",
+    descripcion: "Mapa y panel de la flota con el GPS de todos los proveedores.",
+    fuente: "GPS (Velocity Fleet / OneTrack)",
+    variables: [],
+  },
+  {
+    id: "envios",
+    nombre: "Envíos",
+    href: "/modulos/envios",
+    descripcion: "Servicios de transporte: quién los hace, con qué vehículo y en qué estado.",
+    fuente: "ONE DRIVER Express (Trasporti)",
+    variables: TRASPORTI_VARS,
+  },
+  {
+    id: "almacen",
+    nombre: "Almacén",
+    href: "/modulos/almacen",
+    descripcion: "Inventario por producto y stock mínimo.",
+    fuente: "One Driver Salute (Farmacia)",
+    variables: [],
+    pendiente: "Farmacia todavía no ofrece una API de solo lectura con el inventario.",
+  },
+  {
+    id: "facturacion",
+    nombre: "Facturación",
+    href: "/modulos/facturacion",
+    descripcion: "Facturas emitidas y por cobrar.",
+    fuente: "Gamonal Finanzas",
+    variables: [],
+    pendiente: "Gamonal Finanzas todavía no tiene una API de solo lectura documentada para facturas.",
+  },
+];
+
+export const findModule = (id: string): ModuleDef | undefined => MODULES.find((m) => m.id === id);
+
+export type ModuleStatus =
+  | { estado: "conectado" }
+  | { estado: "sin_conexion"; faltan: string[] }
+  | { estado: "pendiente"; motivo: string };
+
+// Dice si el módulo puede leer datos. `env` se pasa para poder probarlo.
+export function moduleStatus(m: ModuleDef, env: NodeJS.ProcessEnv = process.env): ModuleStatus {
+  if (m.pendiente) return { estado: "pendiente", motivo: m.pendiente };
+  const faltan = m.variables.filter((v) => !env[v]?.trim());
+  return faltan.length ? { estado: "sin_conexion", faltan } : { estado: "conectado" };
+}
