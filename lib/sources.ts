@@ -114,15 +114,18 @@ export async function cargar(env: Record<string, string | undefined> = process.e
   }
 
   // ---- Farmacia (no se le puede preguntar: se ve cuándo habló con el hub) ----
-  const claveFarmacia = (env.GMNL_API_KEYS_FARMACIA ?? "").split(",").some((k) => k.trim().length >= 24);
+  // Basta una de las dos claves: la de lectura (pide el GPS al hub) o la de avisos (avisa de cambios).
+  const claveLectura = (env.GMNL_API_KEYS_FARMACIA ?? "").split(",").some((k) => k.trim().length >= 24);
+  const claveAvisos = (env.HUB_EVENTS_KEY_FARMACIA ?? "").trim().length >= 24;
   let ultimaFarmacia: string | null = null;
   if (dbEnabled()) ultimaFarmacia = (await ultimasComunicaciones().catch(() => new Map<string, string>())).get("farmacia") ?? null;
+  const que = [claveLectura ? "pide el GPS al hub" : null, claveAvisos ? "avisa de cambios" : null].filter(Boolean).join(" y ");
   estados.push(
-    !claveFarmacia
-      ? { id: "farmacia", nombre: "One Driver Salute (Farmacia)", estado: "sin_configurar", latenciaMs: null, ultimoDato: null, detalle: "Falta su clave de lectura para pedir el GPS al hub", faltan: ["GMNL_API_KEYS_FARMACIA"] }
+    !claveLectura && !claveAvisos
+      ? { id: "farmacia", nombre: "One Driver Salute (Farmacia)", estado: "sin_configurar", latenciaMs: null, ultimoDato: null, detalle: "Falta su clave para hablar con el hub", faltan: ["HUB_EVENTS_KEY_FARMACIA", "GMNL_API_KEYS_FARMACIA"] }
       : ultimaFarmacia
-        ? { id: "farmacia", nombre: "One Driver Salute (Farmacia)", estado: "ok", latenciaMs: null, ultimoDato: ultimaFarmacia, detalle: "Ha consultado al hub (se ve su última consulta)", faltan: [] }
-        : { id: "farmacia", nombre: "One Driver Salute (Farmacia)", estado: "inactivo", latenciaMs: null, ultimoDato: null, detalle: "Tiene clave pero todavía no ha consultado al hub", faltan: [] },
+        ? { id: "farmacia", nombre: "One Driver Salute (Farmacia)", estado: "ok", latenciaMs: null, ultimoDato: ultimaFarmacia, detalle: `Ya habló con el hub (${que})`, faltan: [] }
+        : { id: "farmacia", nombre: "One Driver Salute (Farmacia)", estado: "inactivo", latenciaMs: null, ultimoDato: null, detalle: `Configurada (${que}); todavía no ha hablado con el hub`, faltan: [] },
   );
 
   const valor: Cargado = { entrada: { ahora, gps, flota, trasporti, trabajadores }, estados, generado: ahora.toISOString() };
