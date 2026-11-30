@@ -5,6 +5,8 @@ import { moduleStatus, findModule } from "@/lib/modules";
 import { loadTrasporti } from "@/lib/trasporti";
 import { createUser, deleteUser, getUser, setActivo, setPassword, setRole, ROLES } from "@/lib/users";
 import { emailValido, escapeHtml, isPuesto, nombreCompleto, passwordTemporal, ROL_NOMBRE, rolSugerido } from "@/lib/workers";
+import { appsDeForm, PLANTILLA_POR_PUESTO } from "@/lib/permisos";
+import { getPlantilla, saveWorkerApps, savePlantilla } from "@/lib/permisosDb";
 import { createWorker, deleteWorker, getWorker, importChoferes, updateWorker, type WorkerData } from "@/lib/workersDb";
 
 const texto = (v: FormDataEntryValue | null, max = 120) => {
@@ -70,6 +72,14 @@ export async function POST(req: Request) {
       const r = await importChoferes(choferes);
       return go("/trabajadores", `importado_${r.creados}_${r.actualizados}`);
     }
+    if (accion === "guardar_plantilla") {
+      const pid = String(form.get("plantilla_id") ?? "");
+      const rol = String(form.get("role") ?? "") as Role;
+      const existe = await getPlantilla(pid);
+      if (!existe || !ROLES.includes(rol)) return go("/trabajadores/plantillas", "datos");
+      await savePlantilla(pid, rol, appsDeForm((n) => (form.get(n) === null ? null : String(form.get(n)))), session.email);
+      return go("/trabajadores/plantillas", "plantilla_ok");
+    }
     if (!tieneId) return back("datos");
     const w = await getWorker(id);
     if (!w) return go("/trabajadores", "no_existe");
@@ -91,11 +101,25 @@ export async function POST(req: Request) {
     if (accion === "crear_acceso") {
       if (user) return back("ya_tiene_acceso");
       if (!w.email) return back("sin_email");
-      const rol = String(form.get("role") ?? rolSugerido(w.puesto)) as Role;
+      // El perfil (plantilla) fija el rol de acceso y a qué apps entra; se puede cambiar después.
+      const plantilla = await getPlantilla(String(form.get("plantilla") ?? PLANTILLA_POR_PUESTO[w.puesto] ?? ""));
+      const rol = (plantilla?.rol ?? String(form.get("role") ?? rolSugerido(w.puesto))) as Role;
       if (!ROLES.includes(rol)) return back("datos");
       const temporal = passwordTemporal();
       await createUser(w.email, rol, temporal, true);
+      if (plantilla) await saveWorkerApps(w.id, nombreCompleto(w), plantilla.apps, session.email);
       return paginaTemporal(`Acceso creado para ${nombreCompleto(w)} (${ROL_NOMBRE[rol]})`, w.email, temporal, `/trabajadores/${id}`);
+    }
+    if (accion === "apps") {
+      await saveWorkerApps(id, nombreCompleto(w), appsDeForm((n) => (form.get(n) === null ? null : String(form.get(n)))), session.email);
+      return back("apps_ok");
+    }
+    if (accion === "aplicar_plantilla") {
+      const plantilla = await getPlantilla(String(form.get("plantilla") ?? ""));
+      if (!plantilla) return back("datos");
+      await saveWorkerApps(id, nombreCompleto(w), plantilla.apps, session.email);
+      if (user && user.email.toLowerCase() !== yo) await setRole(user.email, plantilla.rol);
+      return back("plantilla_aplicada");
     }
     if (!user) return back("sin_acceso");
     if (accion === "restablecer") {

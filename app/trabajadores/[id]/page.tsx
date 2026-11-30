@@ -5,8 +5,12 @@ import WorkerForm from "@/components/WorkerForm";
 import { getSession } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
 import { getUser, ROLES } from "@/lib/users";
-import { nombreCompleto, puestoNombre, ROL_NOMBRE, rolSugerido } from "@/lib/workers";
+import { nombreCompleto, puestoNombre, ROL_NOMBRE } from "@/lib/workers";
 import { getWorker } from "@/lib/workersDb";
+import AppsNiveles from "@/components/AppsNiveles";
+import { HUB_APPS } from "@/lib/hubApps";
+import { PLANTILLA_POR_PUESTO } from "@/lib/permisos";
+import { getWorkerApps, listPlantillas } from "@/lib/permisosDb";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +29,8 @@ const MENSAJES: Record<string, { texto: string; ok: boolean }> = {
   tu_rol: { texto: "No puedes quitarte a ti mismo el rol de administrador.", ok: false },
   existe: { texto: "Ya existe alguien con ese correo.", ok: false },
   sin_permiso: { texto: "Solo los administradores pueden hacer eso.", ok: false },
+  apps_ok: { texto: "Aplicaciones guardadas. El cambio queda en la actividad.", ok: true },
+  plantilla_aplicada: { texto: "Perfil aplicado (rol y aplicaciones). El cambio queda en la actividad.", ok: true },
   sin_bd: { texto: "La base de datos aún no está conectada.", ok: false },
   error: { texto: "No se pudo completar la acción. Inténtalo de nuevo.", ok: false },
 };
@@ -41,6 +47,8 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
   const w = await getWorker(id);
   if (!w) notFound();
   const user = w.email ? await getUser(w.email) : null;
+  const [plantillas, appsAcceso] = await Promise.all([listPlantillas(), getWorkerApps(w.id)]);
+  const plantillaSugerida = PLANTILLA_POR_PUESTO[w.puesto] ?? "oficina";
   const msg = m ? MENSAJES[m] : undefined;
   const esYo = !!user && user.email.toLowerCase() === session.email.toLowerCase();
 
@@ -73,9 +81,9 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
                 </p>
                 {w.email && (
                   <>
-                    <label>Rol
-                      <select name="role" defaultValue={rolSugerido(w.puesto)}>
-                        {ROLES.map((r) => <option key={r} value={r}>{ROL_NOMBRE[r]}</option>)}
+                    <label>Perfil (rol y aplicaciones)
+                      <select name="plantilla" defaultValue={plantillaSugerida}>
+                        {plantillas.map((p) => <option key={p.id} value={p.id}>{p.nombre} · {ROL_NOMBRE[p.rol]}</option>)}
                       </select>
                     </label>
                     <div><button type="submit">Crear acceso</button></div>
@@ -116,6 +124,27 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
                 <p className="muted" style={{ margin: 0 }}>Restablecer genera una contraseña temporal nueva, que se muestra una sola vez.</p>
               </>
             )}
+          </section>
+
+          <h2 className="veh-sec">Aplicaciones</h2>
+          <section className="card" style={{ display: "grid", gap: 12 }}>
+            <form method="post" action="/api/trabajadores" style={{ display: "grid", gap: 10 }}>
+              <input type="hidden" name="accion" value="apps" />
+              <input type="hidden" name="id" value={w.id} />
+              <p className="muted" style={{ margin: 0 }}>A qué aplicaciones tiene acceso y con qué nivel. Cada app consulta al hub su propio personal.</p>
+              <AppsNiveles apps={HUB_APPS.map((x) => ({ id: x.id, nombre: x.nombre }))} inicial={appsAcceso as Record<string, string>} />
+              <div><button type="submit">Guardar aplicaciones</button></div>
+            </form>
+            <form method="post" action="/api/trabajadores" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+              <input type="hidden" name="accion" value="aplicar_plantilla" />
+              <input type="hidden" name="id" value={w.id} />
+              <label>Aplicar un perfil
+                <select name="plantilla" defaultValue={plantillaSugerida}>
+                  {plantillas.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                </select>
+              </label>
+              <button className="ghost" type="submit">Aplicar perfil</button>
+            </form>
           </section>
 
           <h2 className="veh-sec">Perfil</h2>

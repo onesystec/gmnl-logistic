@@ -234,3 +234,29 @@ Header: X-Integration-Key: <clave de esa app>
   "generatedAt": "2026-11-30T10:15:02.000Z"
 }
 ```
+
+## 9. Qué personal tiene acceso a cada app
+
+En **Trabajadores → ficha → Aplicaciones** se marca, para cada persona, a qué apps tiene acceso y con qué nivel: **Ver**,
+**Editar** o **Administrar** (o ninguno), una, varias o todas. Los **perfiles predefinidos** (Administrador, Oficina, Chofer,
+Almacén, Solo lectura) fijan el rol de acceso al hub y el nivel en cada app; son editables en **Trabajadores → Plantillas
+de permisos** y se aplican al crear un acceso (o con "Aplicar perfil"). Cada cambio queda en **Actividad**.
+
+```
+GET https://gmnl-logistic.vercel.app/api/v1/apps/<app>/trabajadores
+Header: X-Integration-Key: <clave de esa app>   (la misma GMNL_API_KEYS_<APP> de la sección 8)
+```
+
+```json
+{
+  "app": "farmacia",
+  "trabajadores": [
+    { "id": 12, "nombre": "Ana", "apellidos": "Pérez", "puesto": "chofer", "telefono": "333 111 2222",
+      "email": "ana@gamonaltrasporti.com", "vehiculoHabitual": "AB123CD", "nivel": "ver" }
+  ],
+  "generatedAt": "2026-11-30T10:15:02.000Z"
+}
+```
+
+Solo trabajadores **activos** con acceso a esa app. Una app solo puede pedir los suyos (con la clave de otra, 401). El `nivel`
+es `ver`, `editar` o `admin`.

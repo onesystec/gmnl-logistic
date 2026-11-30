@@ -101,6 +101,20 @@ export function ensureSchema(): Promise<void> {
         endpoint TEXT
       )`;
     await db`
+      CREATE TABLE IF NOT EXISTS trabajador_apps (
+        worker_id INTEGER NOT NULL REFERENCES workers(id) ON DELETE CASCADE,
+        app TEXT NOT NULL,
+        nivel TEXT NOT NULL CHECK (nivel IN ('ver', 'editar', 'admin')),
+        PRIMARY KEY (worker_id, app)
+      )`;
+    await db`
+      CREATE TABLE IF NOT EXISTS plantillas_permisos (
+        id TEXT PRIMARY KEY,
+        nombre TEXT NOT NULL,
+        rol TEXT NOT NULL CHECK (rol IN ('admin', 'oficina', 'lectura')),
+        apps JSONB NOT NULL DEFAULT '{}'::jsonb
+      )`;
+    await db`
       CREATE TABLE IF NOT EXISTS vehicle_docs (
         vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
         tipo TEXT NOT NULL,

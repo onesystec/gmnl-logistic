@@ -102,7 +102,7 @@ export default async function Trabajadores({ searchParams }: { searchParams: Pro
                 </details>
               </section>
             )}
-            <p className="muted" style={{ margin: 0 }}>Los choferes importados también se ven en <Link href="/modulos/envios">Envíos</Link>.</p>
+            <p className="muted" style={{ margin: 0 }}>Los choferes importados también se ven en <Link href="/modulos/envios">Envíos</Link>. · <Link href="/trabajadores/plantillas">Plantillas de permisos</Link></p>
           </>
         )}
       </main>
