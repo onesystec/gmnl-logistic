@@ -21,6 +21,22 @@ export function ensureSchema(): Promise<void> {
         password_hash TEXT NOT NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT now()
       )`;
+    await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS activo BOOLEAN NOT NULL DEFAULT true`;
+    await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT false`;
+    await db`
+      CREATE TABLE IF NOT EXISTS workers (
+        id SERIAL PRIMARY KEY,
+        nombre TEXT NOT NULL,
+        apellidos TEXT,
+        puesto TEXT NOT NULL CHECK (puesto IN ('chofer', 'oficina', 'almacen', 'administrador')),
+        telefono TEXT,
+        email TEXT UNIQUE,
+        activo BOOLEAN NOT NULL DEFAULT true,
+        vehiculo_habitual TEXT,
+        notas TEXT,
+        trasporti_id TEXT UNIQUE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`;
     await db`
       CREATE TABLE IF NOT EXISTS vehicles (
         id SERIAL PRIMARY KEY,

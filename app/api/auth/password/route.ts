@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { createToken, getSession, sessionCookie } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
 import { authenticate, passwordProblem, setPassword } from "@/lib/users";
 
@@ -19,5 +19,7 @@ export async function POST(req: Request) {
   if (passwordProblem(nueva)) return back("corta");
   if (!(await authenticate(session.email, actual))) return back("actual_mal");
   await setPassword(session.email, nueva);
-  return back("ok");
+  const res = back("ok");
+  res.cookies.set(sessionCookie(createToken(session.email, session.role))); // ya no hace falta cambiarla
+  return res;
 }

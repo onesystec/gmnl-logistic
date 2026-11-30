@@ -43,6 +43,7 @@ const card = (v: Vehicle, mov: Movimiento): VehicleCard => {
 export default async function Flota({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   const session = await getSession();
   if (!session) redirect("/login");
+  if (session.mc) redirect("/cuenta?m=primer_ingreso");
   const { m } = await searchParams;
   const msg = m ? MENSAJES[m] : undefined;
   const puedeEditar = session.role !== "lectura";

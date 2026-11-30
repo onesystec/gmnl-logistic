@@ -37,6 +37,7 @@ const miles = (n: number | null) => (n == null ? "—" : n.toLocaleString("it-IT
 export default async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ m?: string }> }) {
   const session = await getSession();
   if (!session) redirect("/login");
+  if (session.mc) redirect("/cuenta?m=primer_ingreso");
   const { id: idRaw } = await params;
   const { m } = await searchParams;
   const id = Number(idRaw);

@@ -2,7 +2,7 @@ import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 
 export type Role = "admin" | "oficina" | "lectura";
-export type Session = { email: string; role: Role; exp: number };
+export type Session = { email: string; role: Role; exp: number; mc?: boolean };
 
 const COOKIE = "gmnl_session";
 const MAX_AGE_S = 12 * 60 * 60;
@@ -16,8 +16,9 @@ const secret = () => {
 const b64 = (s: string) => Buffer.from(s).toString("base64url");
 const sign = (body: string) => createHmac("sha256", secret()).update(body).digest("base64url");
 
-export function createToken(email: string, role: Role, now = Date.now()): string {
-  const body = b64(JSON.stringify({ email, role, exp: Math.floor(now / 1000) + MAX_AGE_S }));
+// `mustChange`: el usuario entró con una contraseña temporal y tiene que cambiarla antes de seguir.
+export function createToken(email: string, role: Role, now = Date.now(), mustChange = false): string {
+  const body = b64(JSON.stringify({ email, role, exp: Math.floor(now / 1000) + MAX_AGE_S, ...(mustChange ? { mc: true } : {}) }));
   return `${body}.${sign(body)}`;
 }
 

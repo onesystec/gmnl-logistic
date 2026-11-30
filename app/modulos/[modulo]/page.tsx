@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function Modulo({ params }: { params: Promise<{ modulo: string }> }) {
   const session = await getSession();
   if (!session) redirect("/login");
+  if (session.mc) redirect("/cuenta?m=primer_ingreso");
   const { modulo } = await params;
   const m = findModule(modulo);
   if (!m || m.id === "flota") notFound(); // Flota ya tiene su propia pantalla: el mapa y el panel

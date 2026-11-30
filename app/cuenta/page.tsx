@@ -11,6 +11,7 @@ const MENSAJES: Record<string, { texto: string; ok: boolean }> = {
   distintas: { texto: "La contraseña nueva y su repetición no coinciden.", ok: false },
   corta: { texto: `La contraseña nueva debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`, ok: false },
   actual_mal: { texto: "La contraseña actual no es correcta.", ok: false },
+  primer_ingreso: { texto: "Entraste con una contraseña temporal. Cámbiala ahora para poder seguir usando la app.", ok: false },
   sin_bd: { texto: "El cambio de contraseña necesita la base de datos, que aún no está conectada.", ok: false },
 };
 

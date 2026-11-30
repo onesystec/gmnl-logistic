@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function MapaFlota() {
   const session = await getSession();
   if (!session) redirect("/login");
+  if (session.mc) redirect("/cuenta?m=primer_ingreso");
   return (
     <>
       <Nav email={session.email} role={session.role} />
