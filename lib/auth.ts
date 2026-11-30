@@ -1,5 +1,6 @@
 import { createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { cache } from "react";
 
 export type Role = "admin" | "oficina" | "lectura";
 export type Session = { email: string; role: Role; exp: number; mc?: boolean };
@@ -66,9 +67,8 @@ export function authenticate(email: string, password: string): StoredUser | null
   return user && ok ? user : null;
 }
 
-export async function getSession(): Promise<Session | null> {
-  return verifyToken((await cookies()).get(COOKIE)?.value);
-}
+// Una sola lectura de la sesión por petición, aunque el layout y la página la pidan a la vez.
+export const getSession = cache(async (): Promise<Session | null> => verifyToken((await cookies()).get(COOKIE)?.value));
 
 export const sessionCookie = (token: string) => ({
   name: COOKIE,

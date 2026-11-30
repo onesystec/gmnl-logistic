@@ -35,17 +35,21 @@ const toDocs = (rows: DocRow[]): VehicleDoc[] =>
 export async function listVehicles(): Promise<Vehicle[]> {
   await ensureSchema();
   const db = sql();
-  const rows = (await db`SELECT * FROM vehicles ORDER BY activo DESC, targa`) as Row[];
-  const docs = (await db`SELECT vehicle_id, tipo, vence::text AS vence, numero FROM vehicle_docs`) as DocRow[];
+  const [rows, docs] = (await Promise.all([
+    db`SELECT * FROM vehicles ORDER BY activo DESC, targa`,
+    db`SELECT vehicle_id, tipo, vence::text AS vence, numero FROM vehicle_docs`,
+  ])) as [Row[], DocRow[]];
   return rows.map((r) => toVehicle(r, toDocs(docs.filter((d) => d.vehicle_id === r.id))));
 }
 
 export async function getVehicle(id: number): Promise<Vehicle | null> {
   await ensureSchema();
   const db = sql();
-  const rows = (await db`SELECT * FROM vehicles WHERE id = ${id}`) as Row[];
+  const [rows, docs] = (await Promise.all([
+    db`SELECT * FROM vehicles WHERE id = ${id}`,
+    db`SELECT vehicle_id, tipo, vence::text AS vence, numero FROM vehicle_docs WHERE vehicle_id = ${id}`,
+  ])) as [Row[], DocRow[]];
   if (!rows[0]) return null;
-  const docs = (await db`SELECT vehicle_id, tipo, vence::text AS vence, numero FROM vehicle_docs WHERE vehicle_id = ${id}`) as DocRow[];
   return toVehicle(rows[0], toDocs(docs));
 }
 

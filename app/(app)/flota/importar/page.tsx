@@ -1,0 +1,25 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import ImportarExcel from "@/components/ImportarExcel";
+import { getSession } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
+
+export default async function Importar() {
+  const session = await getSession();
+  if (!session) redirect("/login");
+  if (session.mc) redirect("/cuenta?m=primer_ingreso");
+  if (session.role !== "admin") redirect("/flota");
+  return (
+    <>
+      <main style={{ padding: 16, display: "grid", gap: 16, maxWidth: 1100 }}>
+        <Link href="/flota">← Vuelve a Flota</Link>
+        <div>
+          <h1>Importar vehículos con Excel</h1>
+          <p className="muted" style={{ margin: 0 }}>Solo administradores. Primero se revisa el archivo y se ve qué pasaría; no se guarda nada hasta que confirmes.</p>
+        </div>
+        <ImportarExcel tipo="flota" />
+      </main>
+    </>
+  );
+}
