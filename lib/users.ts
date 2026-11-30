@@ -110,6 +110,8 @@ export type Profile = {
   cargo: string | null;
   idioma: string;
   avatar: string | null; // miniatura JPEG en data URL
+  modo: string | null;
+  tema: string | null;
 };
 
 export const IDIOMAS = [
@@ -124,9 +126,9 @@ export const avatarValido = (s: string) => /^data:image\/jpeg;base64,[A-Za-z0-9+
 export async function getProfile(email: string): Promise<Profile | null> {
   if (!dbEnabled()) return null;
   await ensureSchema();
-  const rows = (await sql()`SELECT email, role, nombre, apellidos, telefono, cargo, idioma, avatar FROM users WHERE email = ${clean(email)}`) as {
+  const rows = (await sql()`SELECT email, role, nombre, apellidos, telefono, cargo, idioma, avatar, modo, tema FROM users WHERE email = ${clean(email)}`) as {
     email: string; role: Role; nombre: string | null; apellidos: string | null; telefono: string | null; cargo: string | null;
-    idioma: string | null; avatar: string | null;
+    idioma: string | null; avatar: string | null; modo: string | null; tema: string | null;
   }[];
   const r = rows[0];
   return r ? { ...r, idioma: r.idioma ?? "es" } : null;

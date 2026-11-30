@@ -1,10 +1,35 @@
 :root {
-  --bg: #f3f5f4; --panel: #fff; --ink: #14212b; --muted: #5d6b73; --line: #dde3e1;
-  --accent: #0f6e64; --ok: #2f7d32; --warn: #9a6200; --bad: #b3261e;
+  --bg: #f3f6f9; --panel: #ffffff; --ink: #0f1f33; --muted: #4a5c70; --line: #d5dde6;
+  --primary: #0b2a4a; --on-primary: #ffffff; --link: #0b4a8a;
+  --accent: var(--primary);
+  --ok: #15803d; --warn: #8a5a00; --bad: #c81d29;
+  --verde: #1e9e3a; --rojo: #e5202e; /* tricolor del logo (solo para detalles, no para texto) */
+  --season: #1e9e3a; --season-icon: "";
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #0f171c; --panel: #162229; --ink: #e4ecea; --muted: #94a5aa; --line: #26353d; --accent: #4cc2b2; --ok: #7fcf83; --warn: #f0bb5a; --bad: #f2928a; }
+  :root:not([data-modo="claro"]) {
+    --bg: #0a1522; --panel: #112136; --ink: #e8eff7; --muted: #a3b4c7; --line: #26405c;
+    --primary: #2f74b5; --on-primary: #ffffff; --link: #8dbbea;
+    --accent: var(--primary);
+    --ok: #5fd07a; --warn: #f0bb5a; --bad: #ff8a91;
+  }
 }
+:root[data-modo="oscuro"] {
+  --bg: #0a1522; --panel: #112136; --ink: #e8eff7; --muted: #a3b4c7; --line: #26405c;
+  --primary: #2f74b5; --on-primary: #ffffff; --link: #8dbbea;
+  --accent: var(--primary);
+  --ok: #5fd07a; --warn: #f0bb5a; --bad: #ff8a91;
+}
+:root { color-scheme: light dark; }
+:root[data-modo="claro"] { color-scheme: light; }
+:root[data-modo="oscuro"] { color-scheme: dark; }
+
+/* Temas por época: solo cambian el acento del encabezado y un detalle pequeño; el azul marino, el verde y el rojo del logo no se tocan. */
+:root[data-tema="primavera"] { --season: #e0679a; --season-icon: "🌸"; }
+:root[data-tema="verano"] { --season: #f2b01e; --season-icon: "☀️"; }
+:root[data-tema="otono"] { --season: #d9822b; --season-icon: "🍂"; }
+:root[data-tema="invierno"] { --season: #5ba4e6; --season-icon: "❄️"; }
+:root[data-tema="navidad"] { --season: #c8102e; --season-icon: "🎄"; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
 .login { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
@@ -13,12 +38,15 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 syste
 h1 { margin: 0; font-size: 22px; }
 label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
 input, select { font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
-button { font: inherit; cursor: pointer; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; }
+button { font: inherit; cursor: pointer; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--primary); background: var(--primary); color: var(--on-primary); }
 button.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .err { color: var(--bad); margin: 0; }
-.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
-.layout { display: grid; grid-template-columns: 1fr 340px; height: calc(100vh - 102px); }
+.top { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--season) 7%, var(--panel)); border-top: 4px solid var(--season); }
+.top::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: linear-gradient(90deg, var(--verde) 0 33.3%, #fff 33.3% 66.6%, var(--rojo) 66.6% 100%); opacity: .85; }
+.brand strong::after { content: " " var(--season-icon); }
+a { color: var(--link); }
+.layout { display: grid; grid-template-columns: 1fr 340px; height: calc(100vh - 106px); }
 .map { min-height: 300px; }
 .list { overflow: auto; border-left: 1px solid var(--line); background: var(--panel); }
 .row { padding: 10px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 2px; cursor: pointer; }
@@ -45,7 +73,7 @@ button.ghost { background: transparent; color: var(--ink); border-color: var(--l
   .menu a { padding: 10px 4px; }
   .menu-user { margin-left: 0; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--line); }
 }
-.btn { display: inline-block; text-align: center; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; text-decoration: none; }
+.btn { display: inline-block; text-align: center; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--primary); background: var(--primary); color: var(--on-primary); text-decoration: none; }
 .btn:hover { filter: brightness(1.1); }
 
 /* Flota: lista y ficha de vehículos (aspecto de la pantalla Vehículos de One Driver Salute) */
@@ -82,3 +110,13 @@ textarea { font: inherit; padding: 8px; border: 1px solid var(--line); border-ra
 .menu a.menu-yo { display: inline-flex; align-items: center; gap: 8px; border-bottom: 0; }
 .menu a.campana { position: relative; display: inline-flex; align-items: center; border-bottom: 0; font-size: 18px; }
 .campana-n { position: absolute; top: -6px; right: -10px; background: var(--bad); color: #fff; border-radius: 999px; font-size: 11px; font-weight: 700; padding: 0 5px; min-width: 18px; text-align: center; line-height: 18px; }
+
+/* Selector de modo y tema */
+.tema-ctl { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.tema-ctl select { padding: 4px 6px; font-size: 13px; }
+.menu .tema-ctl label { flex-direction: row; align-items: center; gap: 4px; font-size: 12px; }
+/* Contraseña con ojo */
+.pw { position: relative; display: flex; }
+.pw input { flex: 1; padding-right: 44px; }
+.pw button { position: absolute; right: 2px; top: 2px; bottom: 2px; width: 40px; padding: 0; background: transparent; border: 0; color: var(--muted); font-size: 18px; line-height: 1; }
+.pw button:hover { color: var(--ink); }

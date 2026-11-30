@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Campana from "./Campana";
+import ThemeControls from "./ThemeControls";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -12,7 +13,7 @@ export default function Nav({ email, role }: Props) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
   // Nombre y foto del usuario (si los tiene); mientras tanto se muestra el correo.
-  const [yo, setYo] = useState<{ nombre: string | null; avatar: string | null } | null>(null);
+  const [yo, setYo] = useState<{ nombre: string | null; avatar: string | null; modo: string | null; tema: string | null } | null>(null);
   useEffect(() => {
     let vivo = true;
     fetch("/api/me", { cache: "no-store" })
@@ -60,6 +61,7 @@ export default function Nav({ email, role }: Props) {
           </Link>
         ))}
         {role !== "lectura" && <Campana />}
+        <ThemeControls compacto modoBase={yo?.modo} temaBase={yo?.tema} />
         <form method="post" action="/api/auth/logout" className="menu-user">
           <Link href="/cuenta" className="menu-yo" onClick={() => setOpen(false)}>
             {yo?.avatar && (

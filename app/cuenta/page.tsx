@@ -2,6 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import AvatarPicker from "@/components/AvatarPicker";
 import Nav from "@/components/Nav";
+import PasswordInput from "@/components/PasswordInput";
+import ThemeControls from "@/components/ThemeControls";
 import { getSession } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
 import { getProfile, IDIOMAS, MIN_PASSWORD_LENGTH } from "@/lib/users";
@@ -93,23 +95,31 @@ export default async function Cuenta({ searchParams }: { searchParams: Promise<{
                 <input name="correo" type="email" defaultValue={session.email} required maxLength={120} autoComplete="email" />
               </label>
               <label>Contraseña actual (para confirmar)
-                <input name="actual" type="password" autoComplete="current-password" required />
+                <PasswordInput name="actual" autoComplete="current-password" required />
               </label>
               <div><button type="submit">Cambiar correo</button></div>
             </form>
           </>
         )}
 
+        <section className="card" style={{ display: "grid", gap: 10 }}>
+          <h2 style={{ margin: 0, fontSize: 16 }}>Apariencia</h2>
+          <ThemeControls modoBase={perfil?.modo} temaBase={perfil?.tema} />
+          <p className="muted" style={{ margin: 0 }}>
+            "Automático" sigue la configuración de tu dispositivo (claro u oscuro) y la época del año (la Navidad va del 1 de diciembre al 6 de enero).
+          </p>
+        </section>
+
         <form method="post" action="/api/auth/password" className="card" style={{ display: "grid", gap: 12 }}>
           <h2 style={{ margin: 0, fontSize: 16 }}>Cambiar contraseña</h2>
           <label htmlFor="actual">Contraseña actual
-            <input id="actual" name="actual" type="password" autoComplete="current-password" required />
+            <PasswordInput id="actual" name="actual" autoComplete="current-password" required />
           </label>
           <label htmlFor="nueva">Contraseña nueva
-            <input id="nueva" name="nueva" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} required />
+            <PasswordInput id="nueva" name="nueva" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} required />
           </label>
           <label htmlFor="repetir">Repetir contraseña nueva
-            <input id="repetir" name="repetir" type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} required />
+            <PasswordInput id="repetir" name="repetir" autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} required />
           </label>
           <div><button type="submit">Guardar contraseña</button></div>
         </form>

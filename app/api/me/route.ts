@@ -8,5 +8,5 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   const p = await getProfile(session.email).catch(() => null);
   const nombre = [p?.nombre, p?.apellidos].filter(Boolean).join(" ") || null;
-  return NextResponse.json({ nombre, avatar: p?.avatar ?? null }, { headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json({ nombre, avatar: p?.avatar ?? null, modo: p?.modo ?? null, tema: p?.tema ?? null }, { headers: { "Cache-Control": "private, no-store" } });
 }

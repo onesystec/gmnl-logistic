@@ -29,6 +29,8 @@ export function ensureSchema(): Promise<void> {
     await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS cargo TEXT`;
     await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS idioma TEXT`;
     await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar TEXT`;
+    await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS modo TEXT`;
+    await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS tema TEXT`;
     await db`
       CREATE TABLE IF NOT EXISTS workers (
         id SERIAL PRIMARY KEY,

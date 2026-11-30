@@ -1,3 +1,4 @@
+import PasswordInput from "@/components/PasswordInput";
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
   return (
@@ -10,7 +11,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <input id="email" name="email" type="email" autoComplete="username" required />
         </label>
         <label htmlFor="password">Contraseña
-          <input id="password" name="password" type="password" autoComplete="current-password" required />
+          <PasswordInput id="password" name="password" autoComplete="current-password" required />
         </label>
         {error && <p className="err" role="alert">Correo o contraseña incorrectos.</p>}
         <button type="submit">Entrar</button>
