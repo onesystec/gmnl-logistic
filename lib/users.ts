@@ -1,0 +1,87 @@
+import { randomBytes, scryptSync } from "node:crypto";
+import { checkPassword, loadUsers, type Role } from "./auth";
+import { dbEnabled, ensureSchema, sql } from "./db";
+
+export type UserRecord = { email: string; role: Role; hash: string };
+export type PublicUser = { email: string; role: Role; createdAt: string | null };
+
+export const ROLES: Role[] = ["admin", "oficina", "lectura"];
+export const MIN_PASSWORD_LENGTH = 8;
+
+const clean = (email: string) => email.trim().toLowerCase();
+
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString("hex");
+  return `${salt}:${scryptSync(password, salt, 64).toString("hex")}`;
+}
+
+// Devuelve el motivo si la contraseña no sirve, o null si es válida.
+export function passwordProblem(password: string): string | null {
+  if (password.length < MIN_PASSWORD_LENGTH) return `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`;
+  return null;
+}
+
+// Si la tabla está vacía, copia los usuarios de USERS_JSON para no quedarse sin acceso la primera vez.
+async function seedFromEnv() {
+  const db = sql();
+  const rows = (await db`SELECT 1 FROM users LIMIT 1`) as unknown[];
+  if (rows.length > 0) return;
+  for (const u of loadUsers()) {
+    await db`INSERT INTO users (email, role, password_hash) VALUES (${clean(u.email)}, ${u.role}, ${u.hash}) ON CONFLICT (email) DO NOTHING`;
+  }
+}
+
+export async function findUser(email: string): Promise<UserRecord | null> {
+  const e = clean(email);
+  if (dbEnabled()) {
+    try {
+      await ensureSchema();
+      await seedFromEnv();
+      const rows = (await sql()`SELECT email, role, password_hash FROM users WHERE email = ${e}`) as {
+        email: string; role: Role; password_hash: string;
+      }[];
+      const r = rows[0];
+      return r ? { email: r.email, role: r.role, hash: r.password_hash } : null;
+    } catch (err) {
+      console.error("No se pudo leer la base de datos; se usa USERS_JSON", err);
+    }
+  }
+  return loadUsers().find((u) => clean(u.email) === e) ?? null;
+}
+
+export async function authenticate(email: string, password: string): Promise<UserRecord | null> {
+  const user = await findUser(email);
+  // Se calcula el hash aunque el usuario no exista, para no revelar qué correos existen por el tiempo de respuesta.
+  const ok = checkPassword(password, user?.hash ?? "00:00");
+  return user && ok ? user : null;
+}
+
+export async function listUsers(): Promise<PublicUser[]> {
+  if (!dbEnabled()) return loadUsers().map((u) => ({ email: u.email, role: u.role, createdAt: null }));
+  await ensureSchema();
+  await seedFromEnv();
+  const rows = (await sql()`SELECT email, role, created_at FROM users ORDER BY email`) as {
+    email: string; role: Role; created_at: string;
+  }[];
+  return rows.map((r) => ({ email: r.email, role: r.role, createdAt: new Date(r.created_at).toISOString() }));
+}
+
+export async function createUser(email: string, role: Role, password: string): Promise<void> {
+  await ensureSchema();
+  await sql()`INSERT INTO users (email, role, password_hash) VALUES (${clean(email)}, ${role}, ${hashPassword(password)})`;
+}
+
+export async function setPassword(email: string, password: string): Promise<void> {
+  await ensureSchema();
+  await sql()`UPDATE users SET password_hash = ${hashPassword(password)} WHERE email = ${clean(email)}`;
+}
+
+export async function setRole(email: string, role: Role): Promise<void> {
+  await ensureSchema();
+  await sql()`UPDATE users SET role = ${role} WHERE email = ${clean(email)}`;
+}
+
+export async function deleteUser(email: string): Promise<void> {
+  await ensureSchema();
+  await sql()`DELETE FROM users WHERE email = ${clean(email)}`;
+}

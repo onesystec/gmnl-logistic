@@ -1,0 +1,29 @@
+import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
+
+// La base de datos es opcional: sin DATABASE_URL la app sigue funcionando con USERS_JSON y sin historial.
+export const dbEnabled = () => Boolean(process.env.DATABASE_URL);
+
+type Sql = NeonQueryFunction<false, false>;
+let client: Sql | null = null;
+export const sql = (): Sql => (client ??= neon(process.env.DATABASE_URL as string));
+
+let ready: Promise<void> | null = null;
+
+// Crea las tablas la primera vez que se usa la base. Es seguro repetirlo.
+export function ensureSchema(): Promise<void> {
+  ready ??= (async () => {
+    const db = sql();
+    await db`
+      CREATE TABLE IF NOT EXISTS users (
+        id SERIAL PRIMARY KEY,
+        email TEXT NOT NULL UNIQUE,
+        role TEXT NOT NULL CHECK (role IN ('admin', 'oficina', 'lectura')),
+        password_hash TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`;
+  })().catch((e) => {
+    ready = null; // si falla, se reintenta en la siguiente petición
+    throw e;
+  });
+  return ready;
+}
