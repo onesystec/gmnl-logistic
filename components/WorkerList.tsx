@@ -56,7 +56,7 @@ export default function WorkerList({ items, puedeActivar = false }: { items: Wor
               )}
               <div className="veh-card-fila">
                 <div className="veh-card-izq">
-                  <div className="veh-mini">{w.tieneFoto ? <img src={`/api/trabajadores/${w.id}/foto`} alt="" loading="lazy" /> : <span aria-hidden="true">👤</span>}</div>
+                  <div className="veh-mini">{w.tieneFoto ? <img src={`/api/trabajadores/${w.id}/foto`} alt="" loading="lazy" /> : <Icono name="persona" size={28} strokeWidth={1.4} />}</div>
                   <div className="veh-card-texto">
                     <strong>{w.nombre}</strong>
                     <span className="muted" style={{ fontSize: 12 }}>{w.puesto}{w.contacto ? ` · ${w.contacto}` : ""}</span>
