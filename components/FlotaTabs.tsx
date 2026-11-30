@@ -5,7 +5,7 @@ export default function FlotaTabs({ active }: { active: "lista" | "mapa" }) {
   return (
     <div className="tabs" role="navigation" aria-label="Flota">
       <Link href="/flota" aria-current={active === "lista" ? "page" : undefined}>Lista</Link>
-      <Link href="/" aria-current={active === "mapa" ? "page" : undefined}>Mapa</Link>
+      <Link href="/flota/mapa" aria-current={active === "mapa" ? "page" : undefined}>Mapa</Link>
     </div>
   );
 }

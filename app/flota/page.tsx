@@ -92,7 +92,7 @@ export default async function Flota({ searchParams }: { searchParams: Promise<{ 
             </div>
           </section>
         )}
-        <p className="muted" style={{ margin: 0 }}><Link href="/">Ver el mapa en vivo</Link></p>
+        <p className="muted" style={{ margin: 0 }}><Link href="/flota/mapa">Ver el mapa en vivo</Link></p>
       </main>
     </>
   );
