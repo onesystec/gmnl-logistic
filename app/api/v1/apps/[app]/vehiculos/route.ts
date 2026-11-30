@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { listAssignments, touchApp } from "@/lib/assignDb";
 import { dbEnabled } from "@/lib/db";
-import { getProviders, mergePositions } from "@/lib/gps";
+import { leerPosiciones } from "@/lib/gps";
 import { appForKey, isHubApp } from "@/lib/hubApps";
 import { listVehicles } from "@/lib/vehiclesDb";
 
@@ -18,7 +18,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ app: string }> 
   const [vehiculos, asig, gps] = await Promise.all([
     listVehicles(),
     listAssignments(),
-    mergePositions(getProviders()).catch(() => null),
+    leerPosiciones().catch(() => null),
   ]);
   const posiciones = new Map((gps?.positions ?? []).map((p) => [p.targa, p]));
   const lista = vehiculos

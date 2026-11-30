@@ -63,11 +63,11 @@ export function joinServicios(usos: Uso[], choferes: Chofer[]): Servicio[] {
 
 type Envelope<T> = { success?: boolean; data?: T };
 
-async function get<T>(url: string, key: string): Promise<T> {
+async function get<T>(url: string, key: string, timeoutMs: number): Promise<T> {
   const res = await fetch(url, {
     headers: { "X-Integration-Key": key, Accept: "application/json" },
     cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new Error(`Trasporti respondió ${res.status}`);
   const json = (await res.json()) as Envelope<T>;
@@ -77,14 +77,14 @@ async function get<T>(url: string, key: string): Promise<T> {
 
 export type TrasportiData = { servicios: Servicio[]; choferes: Chofer[]; desde: string; hasta: string };
 
-export async function loadTrasporti(env: Record<string, string | undefined> = process.env, now = new Date()): Promise<TrasportiData> {
+export async function loadTrasporti(env: Record<string, string | undefined> = process.env, now = new Date(), timeoutMs = 10_000): Promise<TrasportiData> {
   const base = baseUrl(env.TRASPORTI_API_URL);
   const key = env.TRASPORTI_INTEGRATION_KEY?.trim();
   if (!base || !key) throw new Error("Falta TRASPORTI_API_URL o TRASPORTI_INTEGRATION_KEY");
   const { desde, hasta } = defaultRange(now);
   const [ch, us] = await Promise.all([
-    get<{ choferes: Chofer[] }>(choferesUrl(base), key),
-    get<{ usos: Uso[] }>(usosUrl(base, desde, hasta), key),
+    get<{ choferes: Chofer[] }>(choferesUrl(base), key, timeoutMs),
+    get<{ usos: Uso[] }>(usosUrl(base, desde, hasta), key, timeoutMs),
   ]);
   const choferes = ch.choferes ?? [];
   return {

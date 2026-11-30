@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { allowedTargas, gpsPreferences, touchApp } from "@/lib/assignDb";
 import { dbEnabled } from "@/lib/db";
-import { getProviders, mergePositions } from "@/lib/gps";
+import { leerPosiciones } from "@/lib/gps";
 import { appForKey } from "@/lib/hubApps";
 
 // Para las otras apps (Trasporti, Farmacia, OneTrack...): header `X-Integration-Key`. Solo lectura.
@@ -14,7 +14,7 @@ export async function GET(req: Request) {
   if (!who) return NextResponse.json({ error: "Clave de integración inválida" }, { status: 401 });
 
   const preferred = dbEnabled() ? await gpsPreferences().catch(() => undefined) : undefined;
-  const data = await mergePositions(getProviders(), preferred);
+  const data = await leerPosiciones(preferred);
   let positions = data.positions;
   if (who.app) {
     // Una app con clave propia solo ve lo que se le asignó (sin base de datos no hay asignaciones: no ve nada).

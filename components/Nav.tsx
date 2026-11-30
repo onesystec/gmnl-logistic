@@ -33,12 +33,21 @@ export default function Nav({ email, role }: Props) {
   const [yo, setYo] = useState<{ nombre: string | null; avatar: string | null; modo: string | null; tema: string | null; datosPrueba?: boolean } | null>(null);
   useEffect(() => {
     let vivo = true;
+    // Una sola consulta cada 2 minutos (se guarda en sessionStorage): navegar entre páginas no repite la petición.
+    try {
+      const guardado = JSON.parse(sessionStorage.getItem("gmnl-me") ?? "null") as { en: number; v: typeof yo } | null;
+      if (guardado && Date.now() - guardado.en < 120_000) { setYo(guardado.v); return; }
+    } catch { /* sin almacenamiento: se consulta */ }
     fetch("/api/me", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j) => { if (vivo && j) setYo(j); })
+      .then((j) => {
+        if (!vivo || !j) return;
+        setYo(j);
+        try { sessionStorage.setItem("gmnl-me", JSON.stringify({ en: Date.now(), v: j })); } catch { /* ignorar */ }
+      })
       .catch(() => undefined);
     return () => { vivo = false; };
-  }, [path]);
+  }, []);
 
   // Estado guardado del menú y tamaño de pantalla.
   useEffect(() => {

@@ -26,8 +26,18 @@ export function buildProviders(env: NodeJS.ProcessEnv = process.env): GpsProvide
 // Une las posiciones de todos los proveedores. Si una placa aparece en varios, gana el primero de la lista.
 // Un proveedor caído no rompe a los demás: se devuelve su error aparte.
 // `preferred`: matrícula -> proveedor que se prefiere para ese vehículo (si ese proveedor tiene su posición, gana).
+export const PROVEEDOR_TIMEOUT_MS = 5000; // un proveedor lento o caído no cuelga la página: se le espera como mucho 5 s
+
+export function conTiempo<T>(p: Promise<T>, ms: number, nombre: string): Promise<T> {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const limite = new Promise<never>((_, rechazar) => {
+    t = setTimeout(() => rechazar(new Error(`${nombre} tardó más de ${ms / 1000} s en responder`)), ms);
+  });
+  return Promise.race([p, limite]).finally(() => clearTimeout(t));
+}
+
 export async function mergePositions(providers: GpsProvider[], preferred?: Map<string, string>) {
-  const results = await Promise.allSettled(providers.map((p) => p.listPositions()));
+  const results = await Promise.allSettled(providers.map((p) => conTiempo(p.listPositions(), PROVEEDOR_TIMEOUT_MS, p.name)));
   const byTarga = new Map<string, VehiclePosition>();
   const byProvider = new Map<string, Map<string, VehiclePosition>>(); // matrícula -> proveedor -> posición
   const errors: { provider: string; message: string }[] = [];
@@ -61,3 +71,17 @@ export async function mergePositions(providers: GpsProvider[], preferred?: Map<s
 
 let shared: GpsProvider[] | null = null;
 export const getProviders = () => (shared ??= buildProviders());
+
+type Merged = Awaited<ReturnType<typeof mergePositions>>;
+let cache: { clave: string; en: number; valor: Promise<Merged> } | null = null;
+
+// Posiciones con una caché corta en memoria (15 s por defecto): el Panel, Flota y las apps no esperan al GPS en cada visita.
+export function leerPosiciones(preferred?: Map<string, string>, ttlMs = 15_000): Promise<Merged> {
+  const providers = getProviders();
+  const clave = `${providers.map((p) => p.name).join(",")}|${[...(preferred ?? [])].sort().join(";")}`;
+  if (cache && cache.clave === clave && Date.now() - cache.en < ttlMs) return cache.valor;
+  const valor = mergePositions(providers, preferred);
+  cache = { clave, en: Date.now(), valor };
+  valor.catch(() => { if (cache?.valor === valor) cache = null; });
+  return valor;
+}
