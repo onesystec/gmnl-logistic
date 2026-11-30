@@ -7,6 +7,12 @@ import { createUser, getUser, setActivo, setPassword, setRole, ROLES } from "@/l
 import { emailValido, escapeHtml, isPuesto, nombreCompleto, passwordTemporal, ROL_NOMBRE, rolSugerido } from "@/lib/workers";
 import { appsDeForm, PLANTILLA_POR_PUESTO } from "@/lib/permisos";
 import { getPlantilla, saveWorkerApps, savePlantilla } from "@/lib/permisosDb";
+import { audit } from "@/lib/auditDb";
+import { MAX_DOC, MAX_FOTO, validarDataUrl } from "@/lib/dataUrl";
+import { isPersonaDocTipo } from "@/lib/personaDocs";
+import { canon } from "@/lib/verification";
+import { docEstado, parseFecha } from "@/lib/vehicles";
+import { aplicarDatosPersona, listWorkerDocs, saveWorkerDoc, setWorkerFoto } from "@/lib/workerDocsDb";
 import { duplicadoTrabajador, createWorker, getWorker, importChoferes, updateWorker, type WorkerData } from "@/lib/workersDb";
 
 const texto = (v: FormDataEntryValue | null, max = 120) => {
@@ -86,12 +92,78 @@ export async function POST(req: Request) {
     if (!w) return go("/trabajadores", "no_existe");
     const user = w.email ? await getUser(w.email) : null;
 
+    if (accion === "foto") {
+      const foto = validarDataUrl(String(form.get("foto") ?? ""), MAX_FOTO, false);
+      if (!foto) return back("archivo");
+      await setWorkerFoto(id, foto);
+      await audit({ usuario: session.email, entidad: "foto_trabajador", entidadId: nombreCompleto(w), accion: "editar", despues: { foto: "nueva" } });
+      return back("foto_ok");
+    }
+    if (accion === "documento") {
+      const tipo = String(form.get("tipo") ?? "");
+      const vence = parseFecha(String(form.get("vence") ?? ""));
+      const inicio = parseFecha(String(form.get("inicio") ?? ""));
+      if (!isPersonaDocTipo(tipo) || vence === undefined || inicio === undefined) return back("fecha");
+      const crudo = String(form.get("archivo") ?? "");
+      const archivo = crudo ? validarDataUrl(crudo, MAX_DOC, true) : null;
+      if (crudo && !archivo) return back("archivo");
+
+      // Lo que se leyó: nombre, codice fiscale y nacimiento deben ser de ESTA persona.
+      const lecNombre = String(form.get("lectura_nombre") ?? "").trim();
+      const lecCF = canon(String(form.get("lectura_cf") ?? ""));
+      const lecNac = String(form.get("lectura_nacimiento") ?? "").trim();
+      const mismaPersona = String(form.get("misma_persona") ?? "") !== "0"; // el navegador lo marca según la comparación del servidor
+      let destino = w;
+      if (!mismaPersona) {
+        const moverA = Number(form.get("mover_a"));
+        if (Number.isInteger(moverA) && moverA > 0 && moverA !== id) {
+          const t = await getWorker(moverA);
+          if (!t) return back("doc_otra_persona");
+          destino = t;
+        } else if (form.get("forzar") !== "1") {
+          return back("doc_otra_persona");
+        }
+        await audit({
+          usuario: session.email, entidad: "alerta_documento_personal", entidadId: nombreCompleto(destino), accion: "crear",
+          despues: { tipo, nombre_en_documento: lecNombre || null, codice_fiscale_en_documento: lecCF ? "indicado" : null, nacimiento_en_documento: lecNac || null, ficha_donde_se_subio: nombreCompleto(w) },
+          detalles: { resultado: destino.id !== id ? `movido a ${nombreCompleto(destino)}` : "guardado de todos modos, confirmado por el admin" },
+        });
+      }
+      const actual = (await listWorkerDocs(destino.id)).find((d) => d.tipo === tipo);
+      if (actual?.vence && vence && vence < actual.vence && docEstado(actual.vence).estado !== "vencido" && form.get("confirmo_reemplazo") !== "1") return back("doc_reemplazo");
+      const numero = texto(form.get("numero"), 64);
+      await saveWorkerDoc(destino.id, tipo, vence, numero, { inicio, autoridad: texto(form.get("autoridad"), 80), archivo, nombreOriginal: archivo ? texto(form.get("nombre_original"), 120) : null, actor: session.email });
+      await audit({
+        usuario: session.email, entidad: "documento_personal", entidadId: `${nombreCompleto(destino)}/${tipo}`, accion: actual ? "editar" : "crear",
+        antes: actual ? { vence: actual.vence } : null, despues: { vence, inicio, numero: numero ? "indicado" : null },
+        detalles: { archivo: archivo ? "nuevo" : "sin cambio", leido_con_ia: form.get("leido") === "1" },
+      });
+      const aplicar: Record<string, string> = {};
+      for (const campo of ["documento", "fechaNacimiento", "lugarNacimiento", "nacionalidad", "direccion"] as const) {
+        if (form.get(`aplicar_${campo}`) !== "1") continue;
+        const val = String(form.get(`leido_${campo}`) ?? "").trim().slice(0, 160);
+        if (!val) continue;
+        if (campo === "fechaNacimiento") { if (parseFecha(val)) aplicar[campo] = val; } else aplicar[campo] = campo === "documento" ? canon(val).slice(0, 20) : val;
+      }
+      if (Object.keys(aplicar).length) {
+        if (aplicar.documento && await duplicadoTrabajador({ email: null, documento: aplicar.documento }, destino.id)) return go(`/trabajadores/${destino.id}`, "doc_cf_duplicado");
+        const antes: Record<string, unknown> = { documento: destino.documento ? "indicado" : null, fechaNacimiento: destino.fechaNacimiento, lugarNacimiento: destino.lugarNacimiento, nacionalidad: destino.nacionalidad, direccion: destino.direccion ? "indicada" : null };
+        await aplicarDatosPersona(destino.id, aplicar);
+        await audit({ usuario: session.email, entidad: "trabajador", entidadId: nombreCompleto(destino), accion: "editar", antes: Object.fromEntries(Object.keys(aplicar).map((k) => [k, antes[k]])), despues: Object.fromEntries(Object.keys(aplicar).map((k) => [k, k === "documento" || k === "direccion" ? "actualizado" : aplicar[k]])), detalles: { origen: "lectura de documento", tipo } });
+      }
+      return go(`/trabajadores/${destino.id}`, "doc_ok");
+    }
     if (accion === "editar") {
       const d = datos();
       if (!d) return back("datos");
       if (user && d.email !== w.email) return back("email_acceso"); // el acceso está ligado al correo
       if (await duplicadoTrabajador(d, id)) return back("existe");
       await updateWorker(id, d);
+      if (form.has("lugar_nacimiento")) {
+        const fn = parseFecha(String(form.get("fecha_nacimiento") ?? ""));
+        if (fn === undefined) return back("datos");
+        await aplicarDatosPersona(id, { fechaNacimiento: fn, lugarNacimiento: texto(form.get("lugar_nacimiento"), 80), nacionalidad: texto(form.get("nacionalidad"), 60), direccion: texto(form.get("direccion"), 160) });
+      }
       return back("guardado");
     }
     if (accion === "crear_acceso") {

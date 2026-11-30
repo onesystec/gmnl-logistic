@@ -7,6 +7,11 @@ import { dbEnabled } from "@/lib/db";
 import { getUser, ROLES } from "@/lib/users";
 import { nombreCompleto, puestoNombre, ROL_NOMBRE } from "@/lib/workers";
 import { getWorker } from "@/lib/workersDb";
+import FotoTrabajador from "@/components/FotoTrabajador";
+import FormDocumentoPersona from "@/components/FormDocumentoPersona";
+import { listWorkerDocs, listWorkerHistorial } from "@/lib/workerDocsDb";
+import { PERSONA_DOC_TIPOS } from "@/lib/personaDocs";
+import { docEstado } from "@/lib/vehicles";
 import AppsNiveles from "@/components/AppsNiveles";
 import { HUB_APPS } from "@/lib/hubApps";
 import { PLANTILLA_POR_PUESTO } from "@/lib/permisos";
@@ -27,7 +32,14 @@ const MENSAJES: Record<string, { texto: string; ok: boolean }> = {
   email_acceso: { texto: "No se puede cambiar el correo mientras tenga acceso: el acceso usa ese correo.", ok: false },
   tu_acceso: { texto: "No puedes desactivar ni borrar tu propio acceso.", ok: false },
   tu_rol: { texto: "No puedes quitarte a ti mismo el rol de administrador.", ok: false },
-  existe: { texto: "Ya existe alguien con ese correo.", ok: false },
+  existe: { texto: "Ya existe otra persona con ese correo o ese documento.", ok: false },
+  foto_ok: { texto: "Foto guardada.", ok: true },
+  doc_ok: { texto: "Documento guardado.", ok: true },
+  fecha: { texto: "La fecha no es válida.", ok: false },
+  archivo: { texto: "El archivo no es válido (foto o PDF de hasta unos 600 KB).", ok: false },
+  doc_otra_persona: { texto: "No se guardó: el documento parece de otra persona. Elige «moverlo» o «guardar de todos modos» al subirlo.", ok: false },
+  doc_reemplazo: { texto: "No se guardó: el documento nuevo vence antes que el actual (vigente). Marca que quieres reemplazarlo.", ok: false },
+  doc_cf_duplicado: { texto: "El documento se guardó, pero el codice fiscale ya lo tiene otra persona: no se copió a la ficha.", ok: false },
   sin_permiso: { texto: "Solo los administradores pueden hacer eso.", ok: false },
   apps_ok: { texto: "Aplicaciones guardadas. El cambio queda en la actividad.", ok: true },
   plantilla_aplicada: { texto: "Perfil aplicado (rol y aplicaciones). El cambio queda en la actividad.", ok: true },
@@ -47,7 +59,9 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
   const w = await getWorker(id);
   if (!w) notFound();
   const user = w.email ? await getUser(w.email) : null;
-  const [plantillas, appsAcceso] = await Promise.all([listPlantillas(), getWorkerApps(w.id)]);
+  const [plantillas, appsAcceso, docs, historial] = await Promise.all([listPlantillas(), getWorkerApps(w.id), listWorkerDocs(w.id), listWorkerHistorial(w.id)]);
+  const docPorTipo = new Map(docs.map((d) => [d.tipo, d]));
+  const fechaTxt = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
   const plantillaSugerida = PLANTILLA_POR_PUESTO[w.puesto] ?? "oficina";
   const msg = m ? MENSAJES[m] : undefined;
   const esYo = !!user && user.email.toLowerCase() === session.email.toLowerCase();
@@ -59,13 +73,75 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
           <Link href="/trabajadores">← Volver a trabajadores</Link>
           {msg && <p className={msg.ok ? "ok" : "err"} role="status">{msg.texto}</p>}
           <div className="veh-cabecera">
-            <div>
-              <h1>{nombreCompleto(w)}</h1>
+            <div className="veh-foto grande">{w.tieneFoto ? <img src={`/api/trabajadores/${w.id}/foto`} alt="" /> : <span aria-hidden="true">👤</span>}</div>
+            <div className="veh-cabecera-datos">
+              <h1 style={{ margin: "2px 0" }}>{nombreCompleto(w)}</h1>
               <span className="muted">{puestoNombre(w.puesto)}{w.vehiculoHabitual ? ` · ${w.vehiculoHabitual}` : ""}</span>
+              <div className="veh-chips">
+                {!w.activo && <span className="veh-badge veh-gris">Inactivo</span>}
+                {w.trasportiId && <span className="veh-badge veh-gris">Importado de Trasporti</span>}
+              </div>
+              <div className="veh-botones">
+                <a className="btn ghost" href="#editar-perfil">✏️ Editar</a>
+                <FotoTrabajador id={w.id} />
+                {w.tieneFoto && <BotonBorrar accion="trabajador_foto" id={w.id} etiqueta="🗑 Quitar foto" mensaje="¿Quitar la foto de esta persona? Esto no se puede deshacer." />}
+              </div>
             </div>
-            {!w.activo && <span className="veh-badge veh-gris">Inactivo</span>}
-            {w.trasportiId && <span className="veh-badge veh-gris">Importado de Trasporti</span>}
           </div>
+
+          <h2 className="veh-sec">Datos</h2>
+          <dl className="veh-datos card">
+            <dt>Codice fiscale</dt><dd>{w.documento ?? "—"}</dd>
+            <dt>Fecha de nacimiento</dt><dd>{fechaTxt(w.fechaNacimiento)}</dd>
+            <dt>Lugar de nacimiento</dt><dd>{w.lugarNacimiento ?? "—"}</dd>
+            <dt>Nacionalidad</dt><dd>{w.nacionalidad ?? "—"}</dd>
+            <dt>Dirección</dt><dd>{w.direccion ?? "—"}</dd>
+            <dt>Teléfono</dt><dd>{w.telefono ?? "—"}</dd>
+            <dt>Correo</dt><dd>{w.email ?? "—"}</dd>
+          </dl>
+
+          <h2 className="veh-sec">Documentos</h2>
+          <p className="muted" style={{ margin: 0 }}>Datos personales sensibles: solo la administración puede ver los archivos, y cada vez que se abren queda anotado en Actividad.</p>
+          {PERSONA_DOC_TIPOS.map(({ tipo, nombre, icono, sinVencimiento }) => {
+            const d = docPorTipo.get(tipo);
+            const e = docEstado(d?.vence ?? null);
+            const clase = e.estado === "vencido" ? "veh-aviso" : e.estado === "por_vencer" ? "veh-aviso" : "veh-ok";
+            const esFoto = !d?.nombreOriginal || /\.(jpe?g|png|webp|gif)$/i.test(d.nombreOriginal);
+            return (
+              <details key={tipo} className={d ? "veh-doc" : "veh-doc vacio"}>
+                <summary>
+                  <span aria-hidden="true">{icono}</span>
+                  <span className="veh-doc-nombre">{nombre}{d?.numero ? <small className="muted"> · {d.numero}</small> : null}</span>
+                  <span className="muted">{d ? (d.vence ? `vence ${fechaTxt(d.vence)}` : sinVencimiento ? "sin vencimiento" : "—") : "sin cargar"}</span>
+                  {d && (sinVencimiento && !d.vence ? <span className="veh-badge veh-ok">Sin vencimiento</span> : <span className={`veh-badge ${clase}`}>{e.estado === "vencido" ? "vencido" : e.estado === "por_vencer" ? `vence en ${e.dias} d` : e.estado === "sin_fecha" ? "sin fecha" : "vigente"}</span>)}
+                  {d?.tieneArchivo && <span aria-hidden="true" title={d.nombreOriginal ?? ""}>📎</span>}
+                </summary>
+                <div style={{ marginTop: 8 }}>
+                  {d?.tieneArchivo && (
+                    <a className="veh-doc-vista" href={`/api/trabajadores/${w.id}/documento/${tipo}`} target="_blank" rel="noopener noreferrer">
+                      {esFoto ? <img src={`/api/trabajadores/${w.id}/documento/${tipo}`} alt={nombre} /> : <span>📄 {d.nombreOriginal ?? "Documento"}</span>}
+                      <small className="muted">Abrir documento</small>
+                    </a>
+                  )}
+                  {d && (
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                      {d.tieneArchivo && <BotonBorrar accion="trabajador_archivo_doc" id={w.id} tipo={tipo} etiqueta="🗑 Quitar archivo" discreto mensaje={`¿Quitar el archivo de «${nombre}»? Se conservan la fecha y el número. Esto no se puede deshacer.`} />}
+                      <BotonBorrar accion="trabajador_documento" id={w.id} tipo={tipo} etiqueta="🗑 Borrar documento" discreto mensaje={`¿Borrar «${nombre}» completo (fecha, número y archivo)? Esto no se puede deshacer.`} />
+                    </div>
+                  )}
+                  <FormDocumentoPersona workerId={w.id} tipo={tipo} sinVencimiento={Boolean(sinVencimiento)} conInicio={tipo !== "codice_fiscale"} vence={d?.vence ?? ""} numero={d?.numero ?? ""} inicio={d?.inicio ?? ""} autoridad={d?.autoridad ?? ""} />
+                </div>
+              </details>
+            );
+          })}
+          {historial.length > 0 && (
+            <details className="card">
+              <summary>Historial de documentos reemplazados ({historial.length})</summary>
+              <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
+                {historial.map((h, i) => <li key={i}>{h.tipo}: venció {fechaTxt(h.vence)} — reemplazado el {fechaTxt(h.archivadoEn)}{h.archivadoPor ? ` por ${h.archivadoPor}` : ""}</li>)}
+              </ul>
+            </details>
+          )}
 
           <h2 className="veh-sec">Acceso a la app</h2>
           <section className="card" style={{ display: "grid", gap: 10 }}>
@@ -153,7 +229,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             <dt>Vehículo habitual</dt><dd>{w.vehiculoHabitual ?? "—"}</dd>
             <dt>Notas</dt><dd>{w.notas ?? "—"}</dd>
           </dl>
-          <details className="card">
+          <details className="card" id="editar-perfil">
             <summary>Editar perfil</summary>
             <div style={{ marginTop: 12 }}><WorkerForm worker={w} /></div>
           </details>

@@ -1,8 +1,9 @@
 import { getSession } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
 import { isAccionEliminar } from "@/lib/eliminar";
-import { archivarTrabajador, archivarVehiculo, borrarDocumento, eliminarTrabajador, eliminarVehiculo, quitarArchivoDoc, quitarFoto } from "@/lib/eliminarDb";
+import { archivarTrabajador, borrarDocumentoTrabajador, quitarArchivoDocTrabajador, quitarFotoTrabajador, archivarVehiculo, borrarDocumento, eliminarTrabajador, eliminarVehiculo, quitarArchivoDoc, quitarFoto } from "@/lib/eliminarDb";
 import { isDocTipo } from "@/lib/vehicles";
+import { isPersonaDocTipo } from "@/lib/personaDocs";
 
 const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
@@ -23,6 +24,9 @@ export async function POST(req: Request) {
       : b.accion === "documento" ? (isDocTipo(tipo) ? await borrarDocumento(id, tipo, s.email) : null)
       : b.accion === "vehiculo_archivar" ? await archivarVehiculo(id, s.email)
       : b.accion === "vehiculo_eliminar" ? await eliminarVehiculo(id, String(b.confirmacion ?? ""), s.email)
+      : b.accion === "trabajador_foto" ? await quitarFotoTrabajador(id, s.email)
+      : b.accion === "trabajador_archivo_doc" ? (isPersonaDocTipo(tipo) ? await quitarArchivoDocTrabajador(id, tipo, s.email) : null)
+      : b.accion === "trabajador_documento" ? (isPersonaDocTipo(tipo) ? await borrarDocumentoTrabajador(id, tipo, s.email) : null)
       : b.accion === "trabajador_archivar" ? await archivarTrabajador(id, s.email)
       : await eliminarTrabajador(id, String(b.confirmacion ?? ""), s.email);
     if (!r) return json({ error: "Tipo de documento no válido." }, 400);

@@ -116,6 +116,37 @@ async function crearTodo(db: Sql): Promise<void> {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )`;
   await db`ALTER TABLE workers ADD COLUMN IF NOT EXISTS documento TEXT`;
+  await db`ALTER TABLE workers ADD COLUMN IF NOT EXISTS foto TEXT`;
+  await db`ALTER TABLE workers ADD COLUMN IF NOT EXISTS fecha_nacimiento DATE`;
+  await db`ALTER TABLE workers ADD COLUMN IF NOT EXISTS lugar_nacimiento TEXT`;
+  await db`ALTER TABLE workers ADD COLUMN IF NOT EXISTS nacionalidad TEXT`;
+  await db`ALTER TABLE workers ADD COLUMN IF NOT EXISTS direccion TEXT`;
+  await db`
+    CREATE TABLE IF NOT EXISTS worker_docs (
+      worker_id INTEGER NOT NULL REFERENCES workers(id) ON DELETE CASCADE,
+      tipo TEXT NOT NULL,
+      vence DATE,
+      numero TEXT,
+      inicio DATE,
+      autoridad TEXT,
+      archivo TEXT,
+      nombre_original TEXT,
+      PRIMARY KEY (worker_id, tipo)
+    )`;
+  await db`
+    CREATE TABLE IF NOT EXISTS worker_docs_historial (
+      id SERIAL PRIMARY KEY,
+      worker_id INTEGER NOT NULL REFERENCES workers(id) ON DELETE CASCADE,
+      tipo TEXT NOT NULL,
+      vence DATE,
+      numero TEXT,
+      inicio DATE,
+      autoridad TEXT,
+      archivo TEXT,
+      nombre_original TEXT,
+      archivado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+      archivado_por TEXT
+    )`;
   await db`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS gps_provider TEXT`;
   await db`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS codigo TEXT`;
   await db`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS empresa TEXT`;

@@ -28,6 +28,22 @@ export default function WorkerForm({ worker, emailInicial }: { worker?: Worker; 
       <label>Documento / código fiscal (único por persona)
         <input name="documento" defaultValue={w?.documento ?? ""} maxLength={40} />
       </label>
+      {w && (
+        <>
+      <label>Fecha de nacimiento
+        <input name="fecha_nacimiento" type="date" defaultValue={w?.fechaNacimiento ?? ""} />
+      </label>
+      <label>Lugar de nacimiento
+        <input name="lugar_nacimiento" defaultValue={w?.lugarNacimiento ?? ""} maxLength={80} />
+      </label>
+      <label>Nacionalidad
+        <input name="nacionalidad" defaultValue={w?.nacionalidad ?? ""} maxLength={60} />
+      </label>
+      <label>Dirección / residencia
+        <input name="direccion" defaultValue={w?.direccion ?? ""} maxLength={160} />
+      </label>
+        </>
+      )}
       <label>Vehículo habitual (matrícula)
         <input name="vehiculo_habitual" defaultValue={w?.vehiculoHabitual ?? ""} maxLength={40} />
       </label>

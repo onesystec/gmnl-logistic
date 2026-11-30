@@ -3,6 +3,8 @@ import { aplicar, cargarItems } from "./activacionDb";
 import { ensureSchema, sql } from "./db";
 import { bloqueoPorApps, coincideConfirmacion } from "./eliminar";
 import { type DocTipo } from "./vehicles";
+import { listWorkerDocs } from "./workerDocsDb";
+import { type PersonaDocTipo } from "./personaDocs";
 import { deleteDoc, deleteVehicle, getVehicle } from "./vehiclesDb";
 import { deleteWorker, getWorker } from "./workersDb";
 import { deleteUser, getUser, setActivo } from "./users";
@@ -94,4 +96,31 @@ export async function eliminarTrabajador(id: number, escrito: string, actor: str
   await deleteWorker(id);
   await audit({ usuario: actor, entidad: "trabajador", entidadId: nombreCompleto(w), accion: "borrar", antes: { nombre: nombreCompleto(w), puesto: w.puesto, email: w.email, tenia_acceso: user ? "sí" : "no" }, detalles: { origen: "eliminar definitivamente" } });
   return { ok: true, resumen: `${nombreCompleto(w)} eliminado definitivamente${user ? " junto con su acceso" : ""}.` };
+}
+
+// ---- Documentos y foto de personas (datos sensibles) ----
+export async function quitarFotoTrabajador(id: number, actor: string): Promise<Resultado> {
+  const w = await getWorker(id);
+  if (!w) return no(404, "No existe.");
+  if (!w.tieneFoto) return no(400, "Esta persona no tiene foto.");
+  await sql()`UPDATE workers SET foto = NULL WHERE id = ${id}`;
+  await audit({ usuario: actor, entidad: "foto_trabajador", entidadId: nombreCompleto(w), accion: "borrar", antes: { foto: "sí" }, despues: { foto: "no" } });
+  return { ok: true, resumen: "Foto eliminada." };
+}
+export async function quitarArchivoDocTrabajador(id: number, tipo: PersonaDocTipo, actor: string): Promise<Resultado> {
+  const w = await getWorker(id);
+  const d = (await listWorkerDocs(id)).find((x) => x.tipo === tipo);
+  if (!w || !d) return no(404, "No existe.");
+  if (!d.tieneArchivo) return no(400, "Ese documento no tiene archivo.");
+  await sql()`UPDATE worker_docs SET archivo = NULL, nombre_original = NULL WHERE worker_id = ${id} AND tipo = ${tipo}`;
+  await audit({ usuario: actor, entidad: "archivo_documento_personal", entidadId: `${nombreCompleto(w)}/${tipo}`, accion: "borrar", antes: { archivo: "sí" }, despues: { archivo: "no" }, detalles: { conserva: "fechas y número" } });
+  return { ok: true, resumen: "Archivo eliminado (se conservan fecha y número)." };
+}
+export async function borrarDocumentoTrabajador(id: number, tipo: PersonaDocTipo, actor: string): Promise<Resultado> {
+  const w = await getWorker(id);
+  const d = (await listWorkerDocs(id)).find((x) => x.tipo === tipo);
+  if (!w || !d) return no(404, "No existe.");
+  await sql()`DELETE FROM worker_docs WHERE worker_id = ${id} AND tipo = ${tipo}`;
+  await audit({ usuario: actor, entidad: "documento_personal", entidadId: `${nombreCompleto(w)}/${tipo}`, accion: "borrar", antes: { vence: d.vence, archivo: d.tieneArchivo ? "sí" : "no" } });
+  return { ok: true, resumen: "Documento eliminado." };
 }

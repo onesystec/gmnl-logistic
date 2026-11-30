@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { chipsPersona, type PersonaDocTipo } from "@/lib/personaDocs";
+import { listAllWorkerDocs } from "@/lib/workerDocsDb";
 import { appsDeTrabajadores } from "@/lib/activacionDb";
 import WorkerForm from "@/components/WorkerForm";
 import WorkerList, { type WorkerCard } from "@/components/WorkerList";
@@ -37,7 +39,7 @@ export default async function Trabajadores({ searchParams }: { searchParams: Pro
   const { m } = await searchParams;
   const msg = mensaje(m);
   const hayBd = dbEnabled();
-  const [workers, users, appsOp] = hayBd ? await Promise.all([listWorkers(), listUsers(), appsDeTrabajadores()]) : [[], [], new Map<number, string[]>()];
+  const [workers, users, appsOp, docsAll] = hayBd ? await Promise.all([listWorkers(), listUsers(), appsDeTrabajadores(), listAllWorkerDocs()]) : [[], [], new Map<number, string[]>(), new Map<number, { tipo: PersonaDocTipo; vence: string | null }[]>()];
   const porEmail = new Map(users.map((u) => [u.email.toLowerCase(), u]));
   const items: WorkerCard[] = workers.map((w) => {
     const u = w.email ? porEmail.get(w.email.toLowerCase()) : undefined;
@@ -49,6 +51,8 @@ export default async function Trabajadores({ searchParams }: { searchParams: Pro
       activo: w.activo,
       acceso: !u ? "sin_acceso" : u.activo ? "activo" : "desactivado",
       apps: appsOp.get(w.id) ?? [],
+      tieneFoto: w.tieneFoto,
+      docs: chipsPersona(docsAll.get(w.id) ?? []),
     };
   });
   const conFicha = new Set(workers.map((w) => w.email?.toLowerCase()).filter(Boolean));
