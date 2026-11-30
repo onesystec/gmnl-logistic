@@ -5,8 +5,9 @@ import VehicleForm from "@/components/VehicleForm";
 import { getSession } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
 import { leerPosiciones } from "@/lib/gps";
-import { DOC_ICONOS, DOC_TIPOS, docEstado, movimiento, MOVIMIENTO_TEXTO, type DocEstado } from "@/lib/vehicles";
+import { DOC_TIPOS, docEstado, movimiento, MOVIMIENTO_TEXTO, type DocEstado } from "@/lib/vehicles";
 import { getVehicle, listHistorial } from "@/lib/vehiclesDb";
+import { Icono, IconoDoc } from "@/components/Iconos";
 import BotonBorrar from "@/components/BotonBorrar";
 import FotoVehiculo from "@/components/FotoVehiculo";
 import FormDocumento from "@/components/FormDocumento";
@@ -109,7 +110,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             <span className={`veh-badge ${pos || v.gpsProvider ? "veh-ok" : "veh-gris"}`}>{pos ? `GPS ${pos.provider} · ${MOVIMIENTO_TEXTO[mov]}` : v.gpsProvider ? `GPS ${v.gpsProvider}` : "Sin GPS"}</span>
           </div>
           <div className="veh-cabecera">
-            <div className="veh-foto grande">{v.tieneFoto ? <img src={`/api/vehiculos/${v.id}/foto`} alt="" /> : <span aria-hidden="true">🚐</span>}</div>
+            <div className="veh-foto grande">{v.tieneFoto ? <img src={`/api/vehiculos/${v.id}/foto`} alt="" /> : <Icono name="vehiculo" size={56} strokeWidth={1.2} />}</div>
             <div className="veh-cabecera-datos">
               <span className="veh-placa">{v.placaPendiente ? "Placa pendiente" : v.targa}</span>
               {v.placaPendiente && <span className="veh-badge veh-aviso">Edita la placa cuando la tengas (guardada como {v.targa})</span>}
@@ -121,7 +122,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
               <div className="muted">{choferHoy ? <>Hoy lo maneja <b>{choferHoy}</b></> : "Libre hoy"}</div>
               {puedeEditar && (
                 <div className="veh-botones">
-                  <a className="btn ghost" href="#editar-datos">✏️ Editar</a>
+                  <a className="btn ghost" href="#editar-datos"><Icono name="editar" size={16} /> Editar</a>
                   <FotoVehiculo id={v.id} />
                   {session.role === "admin" && v.tieneFoto && <BotonBorrar accion="foto" id={v.id} etiqueta="🗑 Quitar foto" mensaje="¿Quitar la foto de este vehículo? Esto no se puede deshacer." />}
                 </div>
@@ -243,11 +244,11 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             return (
               <details key={tipo} className={d ? "veh-doc" : "veh-doc vacio"}>
                 <summary>
-                  <span aria-hidden="true">{DOC_ICONOS[tipo]}</span>
+                  <IconoDoc tipo={tipo} />
                   <span className="veh-doc-nombre">{nombre}{d?.numero ? <small className="muted"> · {d.numero}</small> : null}</span>
                   <span className="muted">{d ? (d.vence ? `vence ${fecha(d.vence)}` : tipo === "libretto" ? "sin vencimiento" : "—") : "sin cargar"}</span>
                   {d && (tipo === "libretto" && !d.vence ? <span className="veh-badge veh-ok">Sin vencimiento</span> : <span className={`veh-badge ${ETIQUETA[e.estado].clase}`}>{ETIQUETA[e.estado].texto(e.dias)}</span>)}
-                  {d?.tieneArchivo && <span aria-hidden="true" title={d.nombreOriginal ?? ""}>📎</span>}
+                  {d?.tieneArchivo && <span title={d.nombreOriginal ?? ""}><Icono name="clip" size={16} /></span>}
                 </summary>
                 <div style={{ marginTop: 8 }}>
                   {d?.tieneArchivo && (

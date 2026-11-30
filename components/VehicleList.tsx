@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import BarraActivacion from "./BarraActivacion";
 import BotonBorrar from "./BotonBorrar";
+import { Icono, Vacio } from "./Iconos";
 
 export type VehicleCard = {
   id: number;
@@ -91,7 +92,7 @@ export default function VehicleList({ items, apps, puedeActivar = false }: { ite
         </div>
       )}
       {shown.length === 0 ? (
-        <p className="muted">{items.length === 0 ? "Todavía no hay vehículos. Añade el primero." : "Ningún vehículo coincide con la búsqueda."}</p>
+        <Vacio icono="vehiculo">{items.length === 0 ? "Todavía no hay vehículos. Añade el primero." : "Ningún vehículo coincide con la búsqueda."}</Vacio>
       ) : (
         <div className="veh-grid">
           {shown.map((v) => (
@@ -113,12 +114,12 @@ export default function VehicleList({ items, apps, puedeActivar = false }: { ite
               )}
               <div className="veh-card-fila">
                 <div className="veh-card-izq">
-                  <div className="veh-mini">{v.tieneFoto ? <img src={`/api/vehiculos/${v.id}/foto`} alt="" loading="lazy" /> : <span aria-hidden="true">🚐</span>}</div>
+                  <div className="veh-mini">{v.tieneFoto ? <img src={`/api/vehiculos/${v.id}/foto`} alt="" loading="lazy" /> : <Icono name="vehiculo" size={28} strokeWidth={1.4} />}</div>
                   <div className="veh-card-texto">
                     <span className="veh-placa">{v.pendiente ? "Placa pendiente" : v.targa}</span>
                     <strong>{v.titulo}</strong>
                     <span className="muted" style={{ fontSize: 12 }}>{[v.codigo, v.empresa, v.detalle !== "Sin datos" ? v.detalle : null].filter(Boolean).join(" · ")}</span>
-                    <span className="muted" style={{ fontSize: 12 }}>{v.chofer ? `👤 ${v.chofer}` : "Libre hoy"}</span>
+                    <span className="muted" style={{ fontSize: 12 }}>{v.chofer ? <><Icono name="persona" size={12} /> {v.chofer}</> : "Libre hoy"}</span>
                   </div>
                 </div>
                 <div className="veh-card-chips">

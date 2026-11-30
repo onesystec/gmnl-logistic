@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Icono } from "./Iconos";
 import { comprimirImagen } from "./imagen";
 
-// Botón "📷 Cambiar foto": elige o toma una foto, la reduce en el navegador y la guarda en la ficha.
+// Botón «Cambiar foto»: elige o toma una foto, la reduce en el navegador y la guarda en la ficha.
 export default function FotoVehiculo({ id }: { id: number }) {
   const ref = useRef<HTMLInputElement>(null);
   const [estado, setEstado] = useState<"" | "guardando" | "error">("");
@@ -27,7 +28,7 @@ export default function FotoVehiculo({ id }: { id: number }) {
   return (
     <>
       <button type="button" className="ghost" disabled={estado === "guardando"} onClick={() => ref.current?.click()}>
-        {estado === "guardando" ? "Guardando…" : "📷 Cambiar foto"}
+        {estado === "guardando" ? "Guardando…" : <><Icono name="camara" size={16} /> Cambiar foto</>}
       </button>
       {estado === "error" && <span className="err" role="alert">No se pudo guardar la foto.</span>}
       <input ref={ref} type="file" accept="image/*" hidden onChange={(e) => { void elegir(e.target.files?.[0]); e.target.value = ""; }} />

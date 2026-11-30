@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Icono } from "./Iconos";
 
 type Props = Omit<React.InputHTMLAttributes<HTMLInputElement>, "type">;
 
@@ -17,7 +18,7 @@ export default function PasswordInput(props: Props) {
         aria-pressed={visible}
         title={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
       >
-        <span aria-hidden="true">{visible ? "🙈" : "👁"}</span>
+        <Icono name={visible ? "ojoTachado" : "ojo"} size={20} />
       </button>
     </span>
   );

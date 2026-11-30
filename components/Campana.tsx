@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Icono } from "./Iconos";
 
 // Campana de avisos: cuántos cambios nuevos hicieron las apps desde la última vez que se miró /actividad.
 export default function Campana() {
@@ -21,7 +22,7 @@ export default function Campana() {
 
   return (
     <Link href="/actividad" className="campana" aria-label={nuevos > 0 ? `Actividad: ${nuevos} avisos nuevos` : "Actividad: sin avisos nuevos"}>
-      <span aria-hidden="true">🔔</span>
+      <Icono name="campana" size={20} />
       {nuevos > 0 && <span className="campana-n">{nuevos > 99 ? "99+" : nuevos}</span>}
     </Link>
   );

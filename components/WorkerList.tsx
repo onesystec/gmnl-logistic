@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import BarraActivacion from "./BarraActivacion";
+import { Icono, Vacio } from "./Iconos";
 
 export type WorkerCard = {
   id: number;
@@ -44,7 +45,7 @@ export default function WorkerList({ items, puedeActivar = false }: { items: Wor
         </div>
       )}
       {shown.length === 0 ? (
-        <p className="muted">{items.length === 0 ? "Todavía no hay trabajadores." : "Nadie coincide con la búsqueda."}</p>
+        <Vacio icono="persona">{items.length === 0 ? "Todavía no hay trabajadores." : "Nadie coincide con la búsqueda."}</Vacio>
       ) : (
         <div className="veh-grid">
           {shown.map((w) => (
