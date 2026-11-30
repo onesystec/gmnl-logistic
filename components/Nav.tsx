@@ -1,17 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import Campana from "./Campana";
-import ThemeControls from "./ThemeControls";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Campana from "./Campana";
+import { ICONOS } from "./NavIcons";
+import ThemeControls from "./ThemeControls";
 
 type Props = { email: string; role: string };
+type Item = { href: string; label: string; icono: keyof typeof ICONOS };
 
-// Cabecera común con logo y menú. En pantallas pequeñas el menú se abre con un botón.
+const CLAVE_SB = "gmnl-sidebar";
+const MOVIL = "(max-width: 900px)";
+
+const leer = (k: string) => {
+  try { return localStorage.getItem(k); } catch { return null; }
+};
+const guardar = (k: string, v: string) => {
+  try { localStorage.setItem(k, v); } catch { /* sin almacenamiento: vale solo para esta visita */ }
+};
+
+// Menú lateral (escritorio: barra fija que se pliega a iconos; móvil: cajón que se desliza) y barra superior con avisos, tema y usuario.
 export default function Nav({ email, role }: Props) {
-  const [open, setOpen] = useState(false);
   const path = usePathname();
+  const [plegado, setPlegado] = useState(false); // escritorio: solo iconos
+  const [abierto, setAbierto] = useState(false); // móvil: cajón abierto
+  const [movil, setMovil] = useState(false);
+  const boton = useRef<HTMLButtonElement>(null);
+  const lateral = useRef<HTMLElement>(null);
+
   // Nombre y foto del usuario (si los tiene); mientras tanto se muestra el correo.
   const [yo, setYo] = useState<{ nombre: string | null; avatar: string | null; modo: string | null; tema: string | null } | null>(null);
   useEffect(() => {
@@ -22,57 +39,128 @@ export default function Nav({ email, role }: Props) {
       .catch(() => undefined);
     return () => { vivo = false; };
   }, [path]);
-  const links = [
-    { href: "/panel", label: "Panel" },
-    { href: "/flota", label: "Flota" },
-    { href: "/modulos/envios", label: "Envíos" },
-    { href: "/modulos/almacen", label: "Almacén" },
-    { href: "/modulos/facturacion", label: "Facturación" },
-    { href: "/aplicaciones", label: "Aplicaciones" },
-    { href: "/cuenta", label: "Mi cuenta" },
-    ...(role === "admin" ? [{ href: "/trabajadores", label: "Trabajadores" }, { href: "/propagacion", label: "Propagación" }] : []),
+
+  // Estado guardado del menú y tamaño de pantalla.
+  useEffect(() => {
+    setPlegado(leer(CLAVE_SB) === "plegado");
+    const mq = window.matchMedia(MOVIL);
+    const act = () => setMovil(mq.matches);
+    act();
+    mq.addEventListener("change", act);
+    return () => mq.removeEventListener("change", act);
+  }, []);
+
+  useEffect(() => {
+    const el = document.documentElement;
+    if (plegado) el.setAttribute("data-sb", "plegado");
+    else el.removeAttribute("data-sb");
+  }, [plegado]);
+
+  const cerrar = useCallback((devolverFoco: boolean) => {
+    setAbierto(false);
+    if (devolverFoco) boton.current?.focus();
+  }, []);
+
+  // Al navegar, el cajón se cierra.
+  useEffect(() => { setAbierto(false); }, [path]);
+
+  // Esc cierra el cajón; al abrirlo el foco pasa al primer enlace.
+  useEffect(() => {
+    if (!abierto) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") cerrar(true); };
+    document.addEventListener("keydown", onKey);
+    lateral.current?.querySelector<HTMLElement>("a")?.focus();
+    return () => document.removeEventListener("keydown", onKey);
+  }, [abierto, cerrar]);
+
+  const alternar = () => {
+    if (movil) {
+      setAbierto((a) => !a);
+    } else {
+      const nuevo = !plegado;
+      setPlegado(nuevo);
+      guardar(CLAVE_SB, nuevo ? "plegado" : "abierto");
+    }
+  };
+
+  const items: Item[] = [
+    { href: "/panel", label: "Panel", icono: "panel" },
+    { href: "/flota", label: "Flota", icono: "flota" },
+    { href: "/modulos/envios", label: "Envíos", icono: "envios" },
+    { href: "/modulos/almacen", label: "Almacén", icono: "almacen" },
+    { href: "/modulos/facturacion", label: "Facturación", icono: "facturacion" },
+    { href: "/aplicaciones", label: "Aplicaciones", icono: "aplicaciones" },
+    ...(role !== "lectura" ? [{ href: "/actividad", label: "Actividad", icono: "actividad" } as Item] : []),
+    ...(role === "admin"
+      ? ([{ href: "/trabajadores", label: "Trabajadores", icono: "trabajadores" }, { href: "/propagacion", label: "Propagación", icono: "propagacion" }] as Item[])
+      : []),
+    { href: "/cuenta", label: "Mi cuenta", icono: "cuenta" },
   ];
+  const activo = (href: string) => path === href || path.startsWith(`${href}/`);
+  const expandido = movil ? abierto : !plegado;
 
   return (
-    <header className="top">
-      <Link href="/" className="brand" onClick={() => setOpen(false)}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" width={36} height={36} alt="" />
-        <strong>GMNL Logística</strong>
-      </Link>
-      <button
-        type="button"
-        className="ghost menu-btn"
-        aria-expanded={open}
-        aria-controls="menu-principal"
-        onClick={() => setOpen((o) => !o)}
-      >
-        {open ? "✕ Cerrar" : "☰ Menú"}
-      </button>
-      <nav id="menu-principal" className={open ? "menu open" : "menu"} aria-label="Principal">
-        {links.map((l) => (
-          <Link
-            key={l.href}
-            href={l.href}
-            aria-current={path === l.href || (l.href !== "/" && path.startsWith(`${l.href}/`)) ? "page" : undefined}
-            onClick={() => setOpen(false)}
-          >
-            {l.label}
-          </Link>
-        ))}
-        {role !== "lectura" && <Campana />}
-        <ThemeControls compacto modoBase={yo?.modo} temaBase={yo?.tema} />
-        <form method="post" action="/api/auth/logout" className="menu-user">
-          <Link href="/cuenta" className="menu-yo" onClick={() => setOpen(false)}>
+    <>
+      <header className="top">
+        <button
+          ref={boton}
+          type="button"
+          className="ghost sb-boton"
+          aria-expanded={expandido}
+          aria-controls="menu-lateral"
+          aria-label={movil ? (abierto ? "Cerrar el menú" : "Abrir el menú") : plegado ? "Mostrar el menú completo" : "Plegar el menú a iconos"}
+          onClick={alternar}
+        >
+          <span aria-hidden="true">{movil && abierto ? "✕" : "☰"}</span>
+        </button>
+        <Link href="/panel" className="brand brand-top">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" width={32} height={32} alt="" />
+          <strong>GMNL Logística</strong>
+        </Link>
+        <div className="top-acciones">
+          {role !== "lectura" && <Campana />}
+          <ThemeControls compacto modoBase={yo?.modo} temaBase={yo?.tema} />
+          <Link href="/cuenta" className="menu-yo">
             {yo?.avatar && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={yo.avatar} width={28} height={28} alt="" style={{ borderRadius: "50%", objectFit: "cover" }} />
             )}
-            <span className="muted">{yo?.nombre ?? email} · {role}</span>
+            <span className="muted yo-texto">{yo?.nombre ?? email} · {role}</span>
           </Link>
-          <button className="ghost" type="submit">Salir</button>
-        </form>
-      </nav>
-    </header>
+          <form method="post" action="/api/auth/logout">
+            <button className="ghost" type="submit">Salir</button>
+          </form>
+        </div>
+      </header>
+
+      {movil && abierto && <div className="sb-fondo" onClick={() => cerrar(false)} aria-hidden="true" />}
+
+      <aside ref={lateral} id="menu-lateral" className={abierto ? "sidebar abierto" : "sidebar"} aria-label="Menú principal">
+        <Link href="/panel" className="brand sb-marca" title="GMNL Logística">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" width={40} height={40} alt="" />
+          <strong className="sb-texto">GMNL Logística</strong>
+        </Link>
+        <nav>
+          <ul className="sb-lista">
+            {items.map((i) => (
+              <li key={i.href}>
+                <Link
+                  href={i.href}
+                  className="sb-enlace"
+                  title={i.label}
+                  aria-label={i.label}
+                  aria-current={activo(i.href) ? "page" : undefined}
+                >
+                  <span className="sb-icono">{ICONOS[i.icono]}</span>
+                  <span className="sb-texto">{i.label}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </aside>
+    </>
   );
 }
