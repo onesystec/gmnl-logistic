@@ -3,6 +3,11 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { getProviders, mergePositions } from "@/lib/gps";
 import { speedLimit, summarizeFleet } from "@/lib/alerts";
+import EstadoFuentes from "@/components/EstadoFuentes";
+import { dbEnabled } from "@/lib/db";
+import { cargar } from "@/lib/sources";
+import { contarPendientes, verificar } from "@/lib/verification";
+import { listReviewed } from "@/lib/verificationDb";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +19,14 @@ export default async function Panel() {
   const { positions, errors } = await mergePositions(getProviders());
   const limit = speedLimit();
   const s = summarizeFleet(positions, limit);
+
+  // Estado de las conexiones (administración y oficina) y número de incoherencias por revisar (administración).
+  const datos = session.role !== "lectura" ? await cargar().catch(() => null) : null;
+  let incoherencias: number | null = null;
+  if (datos && session.role === "admin") {
+    const revisadas = dbEnabled() ? await listReviewed().catch(() => new Set<string>()) : new Set<string>();
+    incoherencias = contarPendientes(verificar(datos.entrada), revisadas);
+  }
 
   const kpis = [
     { label: "Camiones", value: s.total },
@@ -39,7 +52,15 @@ export default async function Panel() {
               <div style={{ fontSize: 28, fontWeight: 700 }}>{k.value}</div>
             </div>
           ))}
+          {incoherencias !== null && (
+            <a className="card" href="/verificacion" style={{ color: "inherit", textDecoration: "none" }}>
+              <div className="muted">Incoherencias por revisar</div>
+              <div style={{ fontSize: 28, fontWeight: 700, color: incoherencias > 0 ? "var(--warn)" : "var(--ok)" }}>{incoherencias}</div>
+              <div className="muted">Ver la verificación de datos →</div>
+            </a>
+          )}
         </section>
+        {datos && <EstadoFuentes estados={datos.estados} />}
         <section className="card">
           <h2 style={{ marginTop: 0, fontSize: 16 }}>Alertas ({s.alertas.length})</h2>
           {s.alertas.length === 0 ? (

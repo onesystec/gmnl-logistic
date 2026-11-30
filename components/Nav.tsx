@@ -30,7 +30,7 @@ export default function Nav({ email, role }: Props) {
   const lateral = useRef<HTMLElement>(null);
 
   // Nombre y foto del usuario (si los tiene); mientras tanto se muestra el correo.
-  const [yo, setYo] = useState<{ nombre: string | null; avatar: string | null; modo: string | null; tema: string | null } | null>(null);
+  const [yo, setYo] = useState<{ nombre: string | null; avatar: string | null; modo: string | null; tema: string | null; datosPrueba?: boolean } | null>(null);
   useEffect(() => {
     let vivo = true;
     fetch("/api/me", { cache: "no-store" })
@@ -92,7 +92,7 @@ export default function Nav({ email, role }: Props) {
     { href: "/aplicaciones", label: "Aplicaciones", icono: "aplicaciones" },
     ...(role !== "lectura" ? [{ href: "/actividad", label: "Actividad", icono: "actividad" } as Item] : []),
     ...(role === "admin"
-      ? ([{ href: "/trabajadores", label: "Trabajadores", icono: "trabajadores" }, { href: "/propagacion", label: "Propagación", icono: "propagacion" }] as Item[])
+      ? ([{ href: "/verificacion", label: "Verificación", icono: "verificacion" }, { href: "/trabajadores", label: "Trabajadores", icono: "trabajadores" }, { href: "/propagacion", label: "Propagación", icono: "propagacion" }] as Item[])
       : []),
     { href: "/cuenta", label: "Mi cuenta", icono: "cuenta" },
   ];
@@ -133,6 +133,12 @@ export default function Nav({ email, role }: Props) {
           </form>
         </div>
       </header>
+
+      {yo?.datosPrueba && (
+        <div className="aviso-prueba" role="status">
+          <strong>Datos de prueba.</strong> El GPS está en modo de prueba (<code>GPS_PROVIDERS</code> incluye <code>mock</code>): los camiones que ves no son reales.
+        </div>
+      )}
 
       {movil && abierto && <div className="sb-fondo" onClick={() => cerrar(false)} aria-hidden="true" />}
 
