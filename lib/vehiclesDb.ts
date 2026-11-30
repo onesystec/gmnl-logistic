@@ -88,8 +88,13 @@ export async function deleteVehicle(id: number): Promise<void> {
 export type DocExtra = { inicio?: string | null; archivo?: string | null; nombreOriginal?: string | null };
 
 // Guarda el documento. Si no llega archivo nuevo, se conserva el que ya había.
-export async function saveDoc(id: number, tipo: DocTipo, vence: string | null, numero: string | null, extra: DocExtra = {}): Promise<void> {
+export async function saveDoc(id: number, tipo: DocTipo, vence: string | null, numero: string | null, extra: DocExtra & { actor?: string } = {}): Promise<void> {
   await ensureSchema();
+  // El documento anterior de ese tipo no se pierde: pasa al historial antes de reemplazarlo.
+  await sql()`
+    INSERT INTO vehicle_docs_historial (vehicle_id, tipo, vence, numero, inicio, archivo, nombre_original, archivado_por)
+    SELECT vehicle_id, tipo, vence, numero, inicio, archivo, nombre_original, ${extra.actor ?? null}
+    FROM vehicle_docs WHERE vehicle_id = ${id} AND tipo = ${tipo} AND (archivo IS NOT NULL OR vence IS NOT NULL OR numero IS NOT NULL)`;
   await sql()`
     INSERT INTO vehicle_docs (vehicle_id, tipo, vence, numero, inicio, archivo, nombre_original)
     VALUES (${id}, ${tipo}, ${vence}, ${numero}, ${extra.inicio ?? null}, ${extra.archivo ?? null}, ${extra.nombreOriginal ?? null})
@@ -123,4 +128,22 @@ export async function placaDuplicada(targa: string, exceptId = 0): Promise<boole
   if (!k) return false;
   const r = (await sql()`SELECT id FROM vehicles WHERE upper(regexp_replace(targa, '[^A-Za-z0-9]', '', 'g')) = ${k} AND id <> ${exceptId}`) as unknown[];
   return r.length > 0;
+}
+
+export type HistorialDoc = { tipo: string; vence: string | null; numero: string | null; archivadoEn: string; archivadoPor: string | null };
+export async function listHistorial(id: number): Promise<HistorialDoc[]> {
+  await ensureSchema();
+  const r = (await sql()`SELECT tipo, vence::text AS vence, numero, archivado_en::text AS en, archivado_por FROM vehicle_docs_historial WHERE vehicle_id = ${id} ORDER BY archivado_en DESC LIMIT 20`) as { tipo: string; vence: string | null; numero: string | null; en: string; archivado_por: string | null }[];
+  return r.map((x) => ({ tipo: x.tipo, vence: x.vence, numero: x.numero, archivadoEn: x.en.slice(0, 10), archivadoPor: x.archivado_por }));
+}
+
+// Aplica a la ficha los datos que el admin aceptó del documento (solo los campos indicados).
+export async function aplicarDatosLeidos(id: number, d: { vin?: string; marca?: string; modelo?: string; anio?: number; combustible?: string }): Promise<void> {
+  await ensureSchema();
+  const db = sql();
+  if (d.vin !== undefined) await db`UPDATE vehicles SET vin = ${d.vin} WHERE id = ${id}`;
+  if (d.marca !== undefined) await db`UPDATE vehicles SET marca = ${d.marca} WHERE id = ${id}`;
+  if (d.modelo !== undefined) await db`UPDATE vehicles SET modelo = ${d.modelo} WHERE id = ${id}`;
+  if (d.anio !== undefined) await db`UPDATE vehicles SET anio = ${d.anio} WHERE id = ${id}`;
+  if (d.combustible !== undefined) await db`UPDATE vehicles SET combustible = ${d.combustible} WHERE id = ${id}`;
 }

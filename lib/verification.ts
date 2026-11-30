@@ -15,7 +15,7 @@ export type Hallazgo = {
 };
 
 export type GpsFuente = { proveedor: string; ok: boolean; posiciones: VehiclePosition[] };
-export type VehiculoFlota = { targa: string; activo: boolean; apps: string[]; gpsProvider: string | null };
+export type VehiculoFlota = { targa: string; activo: boolean; apps: string[]; gpsProvider: string | null; docs?: { tipo: string; vence: string | null }[] };
 export type TrabajadorFuente = {
   id: number; nombre: string; apellidos: string | null; telefono: string | null; email: string | null;
   trasportiId: string | null; activo: boolean; vehiculoHabitual: string | null;
@@ -280,6 +280,22 @@ export function verificar(e: Entrada): Hallazgo[] {
           fuentes: [{ fuente: "Trabajadores", dice: w.vehiculoHabitual ?? "—" }, { fuente: "Trasporti", dice: c.vehiculoHabitual ?? "—" }],
         });
       }
+    }
+  }
+
+  // ---- Documentos del vehículo vencidos o por vencer (30 días) ----
+  for (const v of e.flota) {
+    if (!v.activo) continue;
+    for (const d of v.docs ?? []) {
+      if (!d.vence) continue;
+      const dias = Math.floor((Date.parse(`${d.vence}T00:00:00Z`) - Date.UTC(e.ahora.getUTCFullYear(), e.ahora.getUTCMonth(), e.ahora.getUTCDate())) / 86_400_000);
+      if (Number.isNaN(dias) || dias > 30) continue;
+      add({
+        id: `doc_${dias < 0 ? "vencido" : "por_vencer"}:${d.tipo}:${canon(v.targa)}`, tipo: dias < 0 ? "doc_vencido" : "doc_por_vencer", severidad: dias < 0 ? "alta" : "media",
+        titulo: `${v.targa}: ${d.tipo} ${dias < 0 ? `vencido hace ${-dias} día(s)` : dias === 0 ? "vence hoy" : `vence en ${dias} día(s)`}`,
+        detalle: "Sube el documento nuevo en la ficha del vehículo: se lee solo y se guarda el anterior en el historial.",
+        fuentes: [{ fuente: "Flota", dice: `${d.tipo}: ${d.vence}` }],
+      });
     }
   }
 

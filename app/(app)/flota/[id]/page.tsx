@@ -6,9 +6,9 @@ import { getSession } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
 import { leerPosiciones } from "@/lib/gps";
 import { DOC_ICONOS, DOC_TIPOS, docEstado, movimiento, MOVIMIENTO_TEXTO, type DocEstado } from "@/lib/vehicles";
-import { getVehicle } from "@/lib/vehiclesDb";
+import { getVehicle, listHistorial } from "@/lib/vehiclesDb";
 import FotoVehiculo from "@/components/FotoVehiculo";
-import ArchivoDocumento from "@/components/ArchivoDocumento";
+import FormDocumento from "@/components/FormDocumento";
 import { cargar } from "@/lib/sources";
 import { canon } from "@/lib/verification";
 import KmGrafico from "@/components/KmGrafico";
@@ -23,6 +23,8 @@ const MENSAJES: Record<string, { texto: string; ok: boolean }> = {
   creado: { texto: "Vehículo creado. Completa sus datos y documentos.", ok: true },
   guardado: { texto: "Datos guardados.", ok: true },
   asignado: { texto: "Aplicaciones y GPS guardados. El cambio queda en la actividad.", ok: true },
+  doc_otra_placa: { texto: "No se guardó: el documento es de otra placa o telaio. Elige «mover» o «guardar de todos modos» al subirlo.", ok: false },
+  doc_reemplazo: { texto: "No se guardó: el documento nuevo vence antes que el actual (vigente). Marca que quieres reemplazarlo.", ok: false },
   foto_ok: { texto: "Foto guardada.", ok: true },
   archivo: { texto: "El archivo o la fecha no son válidos (foto o PDF de hasta unos 600 KB).", ok: false },
   doc_ok: { texto: "Documento guardado.", ok: true },
@@ -61,9 +63,9 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
 
   const hoy = hoyRoma();
   const inicioKm = sumarDias(hoy, -29);
-  const [asignacion, gps, kmTodo, base] = await Promise.all([
+  const [asignacion, gps, kmTodo, base, historial] = await Promise.all([
     getAssignment(v.id), leerPosiciones().catch(() => null),
-    kmDeVehiculo(v.targa, "2000-01-01", hoy), leerKmBase(v.id),
+    kmDeVehiculo(v.targa, "2000-01-01", hoy), leerKmBase(v.id), listHistorial(v.id),
   ]);
   const trasporti = (await cargar().catch(() => null))?.entrada.trasporti ?? null;
   const misServicios = (trasporti?.servicios ?? []).filter((x) => canon(x.placa) === canon(v.targa) || canon(x.placaFinal) === canon(v.targa)).sort((a, b) => b.desde.localeCompare(a.desde));
@@ -253,24 +255,21 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
                     </a>
                   )}
                   {puedeEditar ? (
-                    <form method="post" action="/api/vehiculos" className="veh-doc-form">
-                      <input type="hidden" name="accion" value="documento" />
-                      <input type="hidden" name="id" value={v.id} />
-                      <input type="hidden" name="tipo" value={tipo} />
-                      {tipo === "seguro" && <label>Inicio<input name="inicio" type="date" defaultValue={d?.inicio ?? ""} /></label>}
-                      <label>Vence<input name="vence" type="date" defaultValue={d?.vence ?? ""} /></label>
-                      <label>Número<input name="numero" defaultValue={d?.numero ?? ""} maxLength={60} /></label>
-                      <ArchivoDocumento />
-                      <span style={{ display: "flex", gap: 8 }}>
-                        <button type="submit">Guardar</button>
-                        {d && <button className="ghost" type="submit" formAction="/api/vehiculos" name="accion" value="quitar_documento">Borrar</button>}
-                      </span>
-                    </form>
+                    <FormDocumento vehicleId={v.id} tipo={tipo} esSeguro={tipo === "seguro"} vence={d?.vence ?? ""} numero={d?.numero ?? ""} inicio={d?.inicio ?? ""} tieneDoc={Boolean(d)} />
                   ) : <p className="muted">Tu rol solo permite ver.</p>}
                 </div>
               </details>
             );
           })}
+
+          {historial.length > 0 && (
+            <details className="card">
+              <summary>Historial de documentos reemplazados ({historial.length})</summary>
+              <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
+                {historial.map((h, i) => <li key={i}>{h.tipo}: venció {fecha(h.vence)}{h.numero ? ` · Nº ${h.numero}` : ""} — reemplazado el {fecha(h.archivadoEn)}{h.archivadoPor ? ` por ${h.archivadoPor}` : ""}</li>)}
+              </ul>
+            </details>
+          )}
 
           <h2 className="veh-sec">Datos</h2>
           <dl className="veh-datos card">
