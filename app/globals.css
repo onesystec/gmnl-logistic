@@ -208,3 +208,6 @@ button.enviando::after { content: " …"; }
 .veh-card-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; align-items: flex-start; }
 .veh-card-chips { display: flex; flex-wrap: wrap; gap: 4px; align-content: flex-start; flex: 1 1 170px; min-width: 0; padding-right: 22px; }
 .veh-card-chips .veh-badge { font-size: 11px; }
+.veh-menu { position: absolute; right: 6px; bottom: 6px; z-index: 3; }
+.veh-menu-btn { padding: 0 8px; line-height: 20px; font-size: 16px; }
+.veh-menu-lista { position: absolute; right: 0; bottom: 28px; display: grid; gap: 4px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px #0003; white-space: nowrap; }

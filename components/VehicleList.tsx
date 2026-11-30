@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import BarraActivacion from "./BarraActivacion";
+import BotonBorrar from "./BotonBorrar";
 
 export type VehicleCard = {
   id: number;
@@ -35,6 +36,7 @@ export type AppOpcion = { id: string; nombre: string };
 // Lista con buscador por matrícula, marca, modelo o chofer.
 export default function VehicleList({ items, apps, puedeActivar = false }: { items: VehicleCard[]; apps: AppOpcion[]; puedeActivar?: boolean }) {
   const [sel, setSel] = useState<number[]>([]);
+  const [menu, setMenu] = useState<number | null>(null);
   const [q, setQ] = useState("");
   const [app, setApp] = useState("");
   const [gps, setGps] = useState("");
@@ -97,6 +99,17 @@ export default function VehicleList({ items, apps, puedeActivar = false }: { ite
               {puedeActivar && (
                 <input type="checkbox" aria-label={`Seleccionar ${v.targa}`} checked={sel.includes(v.id)} style={{ position: "absolute", top: 6, right: 6, zIndex: 2, width: 18, height: 18 }}
                   onClick={(e) => e.stopPropagation()} onChange={(e) => setSel(e.target.checked ? [...sel, v.id] : sel.filter((x) => x !== v.id))} />
+              )}
+              {puedeActivar && (
+                <span className="veh-menu" onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+                  <button type="button" className="ghost veh-menu-btn" aria-label={`Más acciones de ${v.targa}`} aria-expanded={menu === v.id} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMenu(menu === v.id ? null : v.id); }}>⋯</button>
+                  {menu === v.id && (
+                    <span className="veh-menu-lista" role="menu">
+                      <BotonBorrar accion="vehiculo_archivar" id={v.id} etiqueta="Archivar (dar de baja)" discreto mensaje={`¿Archivar ${v.targa}? Quedará de baja y se desactivará en Trasporti y Farmacia.`} />
+                      <BotonBorrar accion="vehiculo_eliminar" id={v.id} peligro discreto etiqueta="Eliminar definitivamente…" escribir={v.targa} mensaje={`Esto no se puede deshacer.\nSe borrará ${v.targa} con su foto, sus documentos y su historial.`} />
+                    </span>
+                  )}
+                </span>
               )}
               <div className="veh-card-fila">
                 <div className="veh-card-izq">

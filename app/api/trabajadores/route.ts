@@ -3,11 +3,11 @@ import { getSession, type Role } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
 import { moduleStatus, findModule } from "@/lib/modules";
 import { loadTrasporti } from "@/lib/trasporti";
-import { createUser, deleteUser, getUser, setActivo, setPassword, setRole, ROLES } from "@/lib/users";
+import { createUser, getUser, setActivo, setPassword, setRole, ROLES } from "@/lib/users";
 import { emailValido, escapeHtml, isPuesto, nombreCompleto, passwordTemporal, ROL_NOMBRE, rolSugerido } from "@/lib/workers";
 import { appsDeForm, PLANTILLA_POR_PUESTO } from "@/lib/permisos";
 import { getPlantilla, saveWorkerApps, savePlantilla } from "@/lib/permisosDb";
-import { duplicadoTrabajador, createWorker, deleteWorker, getWorker, importChoferes, updateWorker, type WorkerData } from "@/lib/workersDb";
+import { duplicadoTrabajador, createWorker, getWorker, importChoferes, updateWorker, type WorkerData } from "@/lib/workersDb";
 
 const texto = (v: FormDataEntryValue | null, max = 120) => {
   const s = String(v ?? "").trim().slice(0, max);
@@ -93,12 +93,6 @@ export async function POST(req: Request) {
       if (await duplicadoTrabajador(d, id)) return back("existe");
       await updateWorker(id, d);
       return back("guardado");
-    }
-    if (accion === "borrar") {
-      if (user && user.email.toLowerCase() === yo) return back("tu_acceso");
-      if (user) await deleteUser(user.email);
-      await deleteWorker(id);
-      return go("/trabajadores", "borrado");
     }
     if (accion === "crear_acceso") {
       if (user) return back("ya_tiene_acceso");
