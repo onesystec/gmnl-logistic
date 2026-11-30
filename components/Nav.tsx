@@ -30,7 +30,7 @@ export default function Nav({ email, role }: Props) {
     { href: "/modulos/facturacion", label: "Facturación" },
     { href: "/aplicaciones", label: "Aplicaciones" },
     { href: "/cuenta", label: "Mi cuenta" },
-    ...(role === "admin" ? [{ href: "/trabajadores", label: "Trabajadores" }] : []),
+    ...(role === "admin" ? [{ href: "/trabajadores", label: "Trabajadores" }, { href: "/propagacion", label: "Propagación" }] : []),
   ];
 
   return (

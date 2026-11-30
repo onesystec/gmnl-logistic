@@ -66,6 +66,29 @@ export function ensureSchema(): Promise<void> {
         email TEXT PRIMARY KEY,
         last_id BIGINT NOT NULL DEFAULT 0
       )`;
+    await db`
+      CREATE TABLE IF NOT EXISTS reglas_propagacion (
+        id SERIAL PRIMARY KEY,
+        entidad TEXT NOT NULL,
+        origen TEXT NOT NULL,
+        destino TEXT NOT NULL,
+        activa BOOLEAN NOT NULL DEFAULT true,
+        UNIQUE (entidad, origen, destino)
+      )`;
+    await db`
+      CREATE TABLE IF NOT EXISTS propagacion_cola (
+        id BIGSERIAL PRIMARY KEY,
+        evento_pk BIGINT NOT NULL REFERENCES eventos(id) ON DELETE CASCADE,
+        regla_id INTEGER,
+        destino TEXT NOT NULL,
+        estado TEXT NOT NULL CHECK (estado IN ('pendiente', 'ok', 'fallo', 'conflicto', 'apagado')),
+        intentos INTEGER NOT NULL DEFAULT 0,
+        proximo_intento TIMESTAMPTZ NOT NULL DEFAULT now(),
+        ultimo_error TEXT,
+        creado TIMESTAMPTZ NOT NULL DEFAULT now(),
+        enviado TIMESTAMPTZ
+      )`;
+    await db`CREATE INDEX IF NOT EXISTS propagacion_pend ON propagacion_cola (estado, proximo_intento)`;
     await db`CREATE INDEX IF NOT EXISTS eventos_app_fecha ON eventos (app, fecha DESC)`;
     await db`CREATE INDEX IF NOT EXISTS eventos_entidad ON eventos (entidad, entidad_id)`;
     await db`CREATE INDEX IF NOT EXISTS eventos_usuario ON eventos (usuario)`;

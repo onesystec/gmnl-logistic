@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { dbEnabled } from "@/lib/db";
 import { isEventApp, MAX_BODY_BYTES, secretFor, validateEvent, verifySignature } from "@/lib/events";
 import { saveEvent } from "@/lib/eventsDb";
+import { encolar, procesarPendientes } from "@/lib/propagationDb";
 
 // Las apps (Trasporti, Farmacia, OneTrack, Finanzas, MY SECRETARY) avisan aquí de cada cambio.
 // Cabeceras: X-GMNL-App, X-GMNL-Timestamp (segundos Unix) y X-GMNL-Signature (HMAC-SHA256 de "<timestamp>.<cuerpo>").
@@ -32,6 +33,17 @@ export async function POST(req: Request) {
 
   try {
     const r = await saveEvent(v.event);
+    if (!r.duplicado && r.id !== null) {
+      const eventoPk = r.id;
+      // Propagar a otras apps es secundario: se hace después de responder y nunca hace fallar el aviso.
+      after(async () => {
+        try {
+          if ((await encolar(eventoPk, v.event)) > 0) await procesarPendientes(10);
+        } catch (e) {
+          console.error("No se pudo propagar el evento", e);
+        }
+      });
+    }
     return NextResponse.json({ recibido: true, duplicado: r.duplicado }, { status: r.duplicado ? 200 : 201 });
   } catch (e) {
     console.error("No se pudo guardar el evento", e);

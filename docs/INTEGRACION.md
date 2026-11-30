@@ -260,3 +260,44 @@ Header: X-Integration-Key: <clave de esa app>   (la misma GMNL_API_KEYS_<APP> de
 
 Solo trabajadores **activos** con acceso a esa app. Una app solo puede pedir los suyos (con la clave de otra, 401). El `nivel`
 es `ver`, `editar` o `admin`.
+
+## 10. Propagación: que un cambio en una app llegue a las otras
+
+El hub puede **reenviar** un cambio a otra app. Es opcional y está **apagado por defecto**.
+
+1. Una app avisa del cambio con un evento (sección 7).
+2. El hub busca **reglas** activas (`Propagación` en el menú, solo administradores): "cuando *Trasporti* cambie un *chofer*, avisar a *One Driver Salute*".
+3. Si el **interruptor de la app destino** está encendido (`HUB_PROPAGAR_<APP>=1` en Vercel) y tiene webhook
+   (`HUB_WEBHOOK_URL_<APP>` y `HUB_WEBHOOK_KEY_<APP>`, clave de 24+ caracteres), envía un **webhook firmado**. Si el interruptor
+   está apagado, la entrega queda anotada como "no enviada" y no sale nada.
+4. Cada intento queda registrado en la pantalla Propagación (enviado / falló / conflicto), con botón **Reintentar**. Los fallos
+   se reintentan con espera creciente (1, 5, 30 min, 2 h, 12 h; 5 intentos). Un programador puede llamar a
+   `GET /api/v1/propagacion/reintentar` con `Authorization: Bearer <HUB_CRON_KEY>` para reintentar solo.
+
+### Webhook que recibe la app destino
+
+```
+POST <HUB_WEBHOOK_URL_<APP>>
+Content-Type: application/json
+X-GMNL-Destino: farmacia
+X-GMNL-Timestamp: 1780000000
+X-GMNL-Signature: <hex>      (HMAC-SHA256 de "<timestamp>.<cuerpo>" con HUB_WEBHOOK_KEY_<APP>)
+```
+
+```json
+{ "evento": { "id": "...", "app": "trasporti", "entidad": "chofer", "entidadId": "7", "accion": "editar",
+              "usuario": "ana@...", "fecha": "...", "antes": {}, "despues": {}, "detalles": {} },
+  "origen": "trasporti", "destino": "farmacia", "reglaId": 3, "entregaId": 41 }
+```
+
+La app destino debe **verificar la firma y la fecha** (no más de 5 minutos), aplicar el cambio solo si no pisa datos suyos más
+recientes y responder:
+
+| Código | Significado |
+|---|---|
+| 2xx | Aplicado (o ya lo tenía) |
+| 409 | **Conflicto**: no lo aplicó para no pisar sus datos. El hub lo marca como conflicto, **lo anota en Actividad** y no reintenta |
+| otro | Error: el hub reintenta con espera creciente |
+
+**Sin pisar datos**: el hub nunca escribe en otra app por su cuenta; solo avisa, y cada app decide si aplica el cambio. Un fallo
+de una app no afecta al hub ni a las demás.
