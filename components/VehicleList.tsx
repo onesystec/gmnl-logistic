@@ -19,6 +19,8 @@ export type VehicleCard = {
   empresa: string | null;
   estado: string | null; // clave: activo, en_mecanica, prestamo, leasing, baja, otro
   pendiente: boolean; // placa pendiente
+  tieneFoto: boolean;
+  chofer: string | null;
 };
 
 const ESTADOS: Record<string, { t: string; c: string }> = {
@@ -80,10 +82,12 @@ export default function VehicleList({ items, apps }: { items: VehicleCard[]; app
         <div className="veh-grid">
           {shown.map((v) => (
             <Link key={v.id} href={`/flota/${v.id}`} className={v.activo ? "veh-card" : "veh-card inactivo"}>
+              <div className="veh-foto">{v.tieneFoto ? <img src={`/api/vehiculos/${v.id}/foto`} alt="" loading="lazy" /> : <span aria-hidden="true">🚐</span>}</div>
               <span className="veh-placa">{v.pendiente ? "Placa pendiente" : v.targa}</span>
               {(v.codigo || v.empresa) && <span className="muted" style={{ fontSize: 12 }}>{[v.codigo, v.empresa].filter(Boolean).join(" · ")}</span>}
               <strong>{v.titulo}</strong>
               <span className="muted">{v.detalle}</span>
+              <span className="muted" style={{ fontSize: 12 }}>{v.chofer ? `👤 ${v.chofer}` : "Libre hoy"}</span>
               <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 <span className={`veh-badge ${v.movimientoClase}`}>{v.movimiento}</span>
                 {!v.activo && <span className="veh-badge veh-gris">Inactivo</span>}

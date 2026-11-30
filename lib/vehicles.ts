@@ -1,10 +1,10 @@
 // Ficha de vehículos de la flota (como la pantalla Vehículos de One Driver Salute): datos, documentos con vencimiento y aviso.
 export type DocTipo = "seguro" | "revision" | "bollo" | "libretto" | "otro";
 export const DOC_TIPOS: { tipo: DocTipo; nombre: string }[] = [
-  { tipo: "seguro", nombre: "Seguro" },
+  { tipo: "seguro", nombre: "Seguro (RCA)" },
   { tipo: "revision", nombre: "Revisión" },
-  { tipo: "bollo", nombre: "Bollo (impuesto)" },
-  { tipo: "libretto", nombre: "Libretto (documento del vehículo)" },
+  { tipo: "bollo", nombre: "Bollo" },
+  { tipo: "libretto", nombre: "Libretto (carta de circulación)" },
   { tipo: "otro", nombre: "Otro documento" },
 ];
 export const docNombre = (t: DocTipo) => DOC_TIPOS.find((d) => d.tipo === t)?.nombre ?? t;
@@ -33,7 +33,8 @@ export function docEstado(vence: string | null, now = new Date()): { estado: Doc
   return { estado: "al_dia", dias };
 }
 
-export type VehicleDoc = { tipo: DocTipo; vence: string | null; numero: string | null };
+export const DOC_ICONOS: Record<DocTipo, string> = { seguro: "🛡", revision: "🔧", bollo: "🧾", libretto: "📄", otro: "📎" };
+export type VehicleDoc = { tipo: DocTipo; vence: string | null; numero: string | null; inicio?: string | null; nombreOriginal?: string | null; tieneArchivo?: boolean };
 export type Aviso = { tipo: DocTipo; estado: DocEstado; dias: number | null } | null;
 
 const ORDEN: Record<DocEstado, number> = { vencido: 0, por_vencer: 1, al_dia: 2, sin_fecha: 3 };

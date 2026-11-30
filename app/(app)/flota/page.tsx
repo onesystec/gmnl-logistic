@@ -40,7 +40,7 @@ const card = (v: Vehicle, mov: Movimiento, asig: Matriz | undefined): VehicleCar
     avisoClase: aviso ? (aviso.estado === "vencido" ? "veh-mal" : "veh-aviso") : null,
     apps: asig ? HUB_APPS.filter((a) => asig[a.id].ver).map((a) => a.id) : [],
     tieneGps: mov !== "sin_gps" || Boolean(v.gpsProvider),
-    codigo: v.codigo, empresa: v.empresa, estado: v.estado, pendiente: v.placaPendiente,
+    codigo: v.codigo, empresa: v.empresa, estado: v.estado, pendiente: v.placaPendiente, tieneFoto: v.tieneFoto, chofer: v.choferHabitual,
   };
 };
 
