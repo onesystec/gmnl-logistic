@@ -79,3 +79,4 @@ button.ghost { background: transparent; color: var(--ink); border-color: var(--l
 details.card > summary { cursor: pointer; font-weight: 600; }
 button.danger { background: var(--bad); border-color: var(--bad); }
 textarea { font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
+.menu a.menu-yo { display: inline-flex; align-items: center; gap: 8px; border-bottom: 0; }

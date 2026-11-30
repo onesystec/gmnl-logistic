@@ -99,3 +99,56 @@ export async function deleteUser(email: string): Promise<void> {
   await ensureSchema();
   await sql()`DELETE FROM users WHERE email = ${clean(email)}`;
 }
+
+// ---- Perfil de cada usuario (pantalla "Mi cuenta") ----
+export type Profile = {
+  email: string;
+  role: Role;
+  nombre: string | null;
+  apellidos: string | null;
+  telefono: string | null;
+  cargo: string | null;
+  idioma: string;
+  avatar: string | null; // miniatura JPEG en data URL
+};
+
+export const IDIOMAS = [
+  { codigo: "es", nombre: "Español" },
+  { codigo: "it", nombre: "Italiano" },
+];
+
+// La foto es una miniatura pequeña (JPEG en base64) que se guarda en la propia base.
+export const AVATAR_MAX_CHARS = 60_000;
+export const avatarValido = (s: string) => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s) && s.length <= AVATAR_MAX_CHARS;
+
+export async function getProfile(email: string): Promise<Profile | null> {
+  if (!dbEnabled()) return null;
+  await ensureSchema();
+  const rows = (await sql()`SELECT email, role, nombre, apellidos, telefono, cargo, idioma, avatar FROM users WHERE email = ${clean(email)}`) as {
+    email: string; role: Role; nombre: string | null; apellidos: string | null; telefono: string | null; cargo: string | null;
+    idioma: string | null; avatar: string | null;
+  }[];
+  const r = rows[0];
+  return r ? { ...r, idioma: r.idioma ?? "es" } : null;
+}
+
+export async function saveProfile(
+  email: string,
+  d: { nombre: string | null; apellidos: string | null; telefono: string | null; cargo: string | null; idioma: string },
+): Promise<void> {
+  await ensureSchema();
+  await sql()`UPDATE users SET nombre = ${d.nombre}, apellidos = ${d.apellidos}, telefono = ${d.telefono}, cargo = ${d.cargo}, idioma = ${d.idioma} WHERE email = ${clean(email)}`;
+}
+
+export async function setAvatar(email: string, avatar: string | null): Promise<void> {
+  await ensureSchema();
+  await sql()`UPDATE users SET avatar = ${avatar} WHERE email = ${clean(email)}`;
+}
+
+// Cambia el correo de acceso (y el del trabajador ligado, si lo hay). Falla si el nuevo ya existe.
+export async function changeEmail(oldEmail: string, newEmail: string): Promise<void> {
+  await ensureSchema();
+  const db = sql();
+  await db`UPDATE users SET email = ${clean(newEmail)} WHERE email = ${clean(oldEmail)}`;
+  await db`UPDATE workers SET email = ${clean(newEmail)} WHERE email = ${clean(oldEmail)}`;
+}

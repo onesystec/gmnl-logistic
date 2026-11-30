@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Props = { email: string; role: string };
 
@@ -10,6 +10,16 @@ type Props = { email: string; role: string };
 export default function Nav({ email, role }: Props) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
+  // Nombre y foto del usuario (si los tiene); mientras tanto se muestra el correo.
+  const [yo, setYo] = useState<{ nombre: string | null; avatar: string | null } | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    fetch("/api/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (vivo && j) setYo(j); })
+      .catch(() => undefined);
+    return () => { vivo = false; };
+  }, [path]);
   const links = [
     { href: "/panel", label: "Panel" },
     { href: "/flota", label: "Flota" },
@@ -49,7 +59,13 @@ export default function Nav({ email, role }: Props) {
           </Link>
         ))}
         <form method="post" action="/api/auth/logout" className="menu-user">
-          <span className="muted">{email} · {role}</span>
+          <Link href="/cuenta" className="menu-yo" onClick={() => setOpen(false)}>
+            {yo?.avatar && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={yo.avatar} width={28} height={28} alt="" style={{ borderRadius: "50%", objectFit: "cover" }} />
+            )}
+            <span className="muted">{yo?.nombre ?? email} · {role}</span>
+          </Link>
           <button className="ghost" type="submit">Salir</button>
         </form>
       </nav>

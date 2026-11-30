@@ -80,3 +80,9 @@ export async function importChoferes(
   }
   return { creados, actualizados };
 }
+
+export async function findWorkerIdByEmail(email: string): Promise<number | null> {
+  await ensureSchema();
+  const rows = (await sql()`SELECT id FROM workers WHERE email = ${email.trim().toLowerCase()}`) as { id: number }[];
+  return rows[0]?.id ?? null;
+}

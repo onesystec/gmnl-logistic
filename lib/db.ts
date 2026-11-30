@@ -23,6 +23,12 @@ export function ensureSchema(): Promise<void> {
       )`;
     await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS activo BOOLEAN NOT NULL DEFAULT true`;
     await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT false`;
+    await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS nombre TEXT`;
+    await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS apellidos TEXT`;
+    await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS telefono TEXT`;
+    await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS cargo TEXT`;
+    await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS idioma TEXT`;
+    await db`ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar TEXT`;
     await db`
       CREATE TABLE IF NOT EXISTS workers (
         id SERIAL PRIMARY KEY,
