@@ -3,11 +3,11 @@ import { getSession, type Role } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
 import { moduleStatus, findModule } from "@/lib/modules";
 import { loadTrasporti } from "@/lib/trasporti";
-import { createUser, deleteUser, getUser, setActivo, setPassword, setRole, ROLES } from "@/lib/users";
+import { createUser, getUser, setActivo, setPassword, setRole, ROLES } from "@/lib/users";
 import { emailValido, escapeHtml, isPuesto, nombreCompleto, passwordTemporal, ROL_NOMBRE, rolSugerido } from "@/lib/workers";
 import { appsDeForm, PLANTILLA_POR_PUESTO } from "@/lib/permisos";
 import { getPlantilla, saveWorkerApps, savePlantilla } from "@/lib/permisosDb";
-import { duplicadoTrabajador, createWorker, deleteWorker, getWorker, importChoferes, updateWorker, type WorkerData } from "@/lib/workersDb";
+import { duplicadoTrabajador, createWorker, getWorker, importChoferes, updateWorker, type WorkerData } from "@/lib/workersDb";
 
 const texto = (v: FormDataEntryValue | null, max = 120) => {
   const s = String(v ?? "").trim().slice(0, max);

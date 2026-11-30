@@ -256,14 +256,14 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
                       <small className="muted">Abrir documento</small>
                     </a>
                   )}
-                  {puedeEditar ? (
-                    <FormDocumento vehicleId={v.id} tipo={tipo} esSeguro={tipo === "seguro"} esLibretto={tipo === "libretto"} vence={d?.vence ?? ""} numero={d?.numero ?? ""} inicio={d?.inicio ?? ""} tieneDoc={false} />
                   {session.role === "admin" && d && (
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
                       {d.tieneArchivo && <BotonBorrar accion="archivo_doc" id={v.id} tipo={tipo} etiqueta="🗑 Quitar archivo" discreto mensaje={`¿Quitar el archivo de «${nombre}»? Se conservan la fecha y el número. Esto no se puede deshacer.`} />}
                       <BotonBorrar accion="documento" id={v.id} tipo={tipo} etiqueta="🗑 Borrar documento" discreto mensaje={`¿Borrar «${nombre}» completo (fecha, número y archivo)? Esto no se puede deshacer.`} />
                     </div>
                   )}
+                  {puedeEditar ? (
+                    <FormDocumento vehicleId={v.id} tipo={tipo} esSeguro={tipo === "seguro"} esLibretto={tipo === "libretto"} vence={d?.vence ?? ""} numero={d?.numero ?? ""} inicio={d?.inicio ?? ""} tieneDoc={false} />
                   ) : <p className="muted">Tu rol solo permite ver.</p>}
                 </div>
               </details>
