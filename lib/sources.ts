@@ -2,6 +2,8 @@ import { listAssignments, ultimasComunicaciones } from "./assignDb";
 import { dbEnabled } from "./db";
 import { buildProviders, conTiempo, PROVEEDOR_TIMEOUT_MS } from "./gps";
 import { HUB_APPS } from "./hubApps";
+import { hoyRoma, sumarDias } from "./km";
+import { kmDeTodos } from "./kmDb";
 import { baseUrl, loadTrasporti } from "./trasporti";
 import { listVehicles } from "./vehiclesDb";
 import { listWorkers } from "./workersDb";
@@ -128,7 +130,11 @@ export async function cargar(env: Record<string, string | undefined> = process.e
         : { id: "farmacia", nombre: "One Driver Salute (Farmacia)", estado: "inactivo", latenciaMs: null, ultimoDato: null, detalle: `Configurada (${que}); todavía no ha hablado con el hub`, faltan: [] },
   );
 
-  const valor: Cargado = { entrada: { ahora, gps, flota, trasporti, trabajadores }, estados, generado: ahora.toISOString() };
+  let km: Entrada["km"];
+  if (dbEnabled()) {
+    try { const hoy = hoyRoma(); km = await kmDeTodos(sumarDias(hoy, -13), hoy); } catch { /* sin km: no se cruza */ }
+  }
+  const valor: Cargado = { entrada: { ahora, gps, flota, trasporti, trabajadores, km }, estados, generado: ahora.toISOString() };
   cache = { en: Date.now(), valor };
   return valor;
 }
