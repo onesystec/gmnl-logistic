@@ -29,6 +29,7 @@ export const CLAVE_TEMA = "gmnl-tema";
 // Se ejecuta en <head> antes de pintar, para que no haya parpadeo. Misma lógica que temaPorFecha (hay una prueba que lo comprueba).
 export const SCRIPT_TEMA = `(function(){try{var h=document.documentElement,m=localStorage.getItem("${CLAVE_MODO}"),t=localStorage.getItem("${CLAVE_TEMA}");
 if(m==="claro"||m==="oscuro")h.setAttribute("data-modo",m);
+if(localStorage.getItem("gmnl-sidebar")==="plegado")h.setAttribute("data-sb","plegado");
 var d=new Date(),mo=d.getMonth()+1,di=d.getDate(),md=mo*100+di,r;
 if(t!=="primavera"&&t!=="verano"&&t!=="otono"&&t!=="invierno"&&t!=="navidad"){r=(mo===12||(mo===1&&di<=6))?"navidad":md<320?"invierno":md<621?"primavera":md<923?"verano":"otono";}else{r=t;}
 h.setAttribute("data-tema",r);}catch(e){}})();`;
