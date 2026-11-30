@@ -13,6 +13,7 @@ export default function Nav({ email, role }: Props) {
   const links = [
     { href: "/", label: "Mapa" },
     { href: "/panel", label: "Panel" },
+    { href: "/aplicaciones", label: "Aplicaciones" },
     { href: "/cuenta", label: "Mi cuenta" },
     ...(role === "admin" ? [{ href: "/usuarios", label: "Usuarios" }] : []),
   ];
