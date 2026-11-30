@@ -40,12 +40,12 @@ export default function ThemeControls({ compacto = false, modoBase, temaBase }: 
   return (
     <div className="tema-ctl">
       <label>{compacto ? "Modo" : "Modo claro u oscuro"}
-        <select value={modo} onChange={(e) => cambiarModo(e.target.value as Modo)} aria-label="Modo claro u oscuro">
+        <select value={modo} onChange={(e) => cambiarModo(e.target.value as Modo)} aria-label="Modo claro u oscuro" title="Modo claro u oscuro">
           {MODOS.map((m) => <option key={m} value={m}>{MODO_TEXTO[m]}</option>)}
         </select>
       </label>
       <label>{compacto ? "Tema" : "Tema de época"}
-        <select value={tema} onChange={(e) => cambiarTema(e.target.value as Tema)} aria-label="Tema de época">
+        <select value={tema} onChange={(e) => cambiarTema(e.target.value as Tema)} aria-label="Tema de época" title="Tema de época">
           {TEMAS.map((t) => <option key={t} value={t}>{TEMA_TEXTO[t]}</option>)}
         </select>
       </label>
