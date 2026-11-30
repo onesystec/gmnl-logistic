@@ -51,8 +51,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ tipo: string; 
     }
     const existentes = (await listWorkers()).map((w) => ({ id: w.id, email: w.email, nombre: w.nombre, apellidos: w.apellidos }));
     const r = parseTrabajadores(matriz, existentes, mapeo);
-    if (!r.ok) return json({ error: r.error, columnas: r.columnas, ...meta, campos: tipo === "flota" ? CAMPOS_VEHICULOS : CAMPOS_TRABAJADORES }, 422);
-    if (accion === "vista-previa") return json({ tipo, ...resumen(r.filas), totalFilas: r.totalFilas, filas: r.filas, columnas: r.columnas, ...meta, campos: tipo === "flota" ? CAMPOS_VEHICULOS : CAMPOS_TRABAJADORES });
+    if (!r.ok) return json({ error: r.error, columnas: r.columnas, ...meta, campos: CAMPOS_TRABAJADORES }, 422);
+    if (accion === "vista-previa") return json({ tipo, ...resumen(r.filas), totalFilas: r.totalFilas, filas: r.filas, columnas: r.columnas, ...meta, campos: CAMPOS_TRABAJADORES });
     const crearAccesos = String(form?.get("crearAccesos") ?? "") === "1";
     const res = await confirmarTrabajadores(r.filas, modo, crearAccesos, session.email, archivo.name);
     return json({ tipo, ...res, errores: resumen(r.filas).errores });
