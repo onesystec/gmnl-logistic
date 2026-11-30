@@ -7,6 +7,7 @@ import { dbEnabled } from "@/lib/db";
 import { leerPosiciones } from "@/lib/gps";
 import { DOC_ICONOS, DOC_TIPOS, docEstado, movimiento, MOVIMIENTO_TEXTO, type DocEstado } from "@/lib/vehicles";
 import { getVehicle, listHistorial } from "@/lib/vehiclesDb";
+import BotonBorrar from "@/components/BotonBorrar";
 import FotoVehiculo from "@/components/FotoVehiculo";
 import FormDocumento from "@/components/FormDocumento";
 import { cargar } from "@/lib/sources";
@@ -122,6 +123,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
                 <div className="veh-botones">
                   <a className="btn ghost" href="#editar-datos">✏️ Editar</a>
                   <FotoVehiculo id={v.id} />
+                  {session.role === "admin" && v.tieneFoto && <BotonBorrar accion="foto" id={v.id} etiqueta="🗑 Quitar foto" mensaje="¿Quitar la foto de este vehículo? Esto no se puede deshacer." />}
                 </div>
               )}
             </div>
@@ -255,7 +257,13 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
                     </a>
                   )}
                   {puedeEditar ? (
-                    <FormDocumento vehicleId={v.id} tipo={tipo} esSeguro={tipo === "seguro"} esLibretto={tipo === "libretto"} vence={d?.vence ?? ""} numero={d?.numero ?? ""} inicio={d?.inicio ?? ""} tieneDoc={Boolean(d)} />
+                    <FormDocumento vehicleId={v.id} tipo={tipo} esSeguro={tipo === "seguro"} esLibretto={tipo === "libretto"} vence={d?.vence ?? ""} numero={d?.numero ?? ""} inicio={d?.inicio ?? ""} tieneDoc={false} />
+                  {session.role === "admin" && d && (
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                      {d.tieneArchivo && <BotonBorrar accion="archivo_doc" id={v.id} tipo={tipo} etiqueta="🗑 Quitar archivo" discreto mensaje={`¿Quitar el archivo de «${nombre}»? Se conservan la fecha y el número. Esto no se puede deshacer.`} />}
+                      <BotonBorrar accion="documento" id={v.id} tipo={tipo} etiqueta="🗑 Borrar documento" discreto mensaje={`¿Borrar «${nombre}» completo (fecha, número y archivo)? Esto no se puede deshacer.`} />
+                    </div>
+                  )}
                   ) : <p className="muted">Tu rol solo permite ver.</p>}
                 </div>
               </details>
@@ -322,11 +330,15 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             </details>
           )}
           {session.role === "admin" && (
-            <form method="post" action="/api/vehiculos">
-              <input type="hidden" name="accion" value="borrar" />
-              <input type="hidden" name="id" value={v.id} />
-              <button className="danger" type="submit">Borrar vehículo</button>
-            </form>
+            <section className="card" id="zona-peligro" style={{ display: "grid", gap: 8 }}>
+              <strong>Dar de baja o eliminar</strong>
+              <p className="muted" style={{ margin: 0 }}>«Archivar» lo deja de baja y lo desactiva en Trasporti y Farmacia (no borra nada). «Eliminar definitivamente» borra el vehículo con su foto, documentos e historial, no se puede deshacer y no se permite si sigue activo en esas apps.</p>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <BotonBorrar accion="vehiculo_archivar" id={v.id} etiqueta="Archivar (dar de baja)" mensaje={`¿Archivar ${v.targa}? Quedará de baja y se desactivará en Trasporti y Farmacia.`} />
+                <BotonBorrar accion="vehiculo_eliminar" id={v.id} peligro etiqueta="Eliminar definitivamente…" volver="/flota" escribir={v.targa}
+                  mensaje={`Esto no se puede deshacer.\nSe borrará ${v.targa} con su foto, ${v.docs.length} documento(s) y su historial.`} />
+              </div>
+            </section>
           )}
         </div>
       </main>

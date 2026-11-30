@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import BotonBorrar from "@/components/BotonBorrar";
 import WorkerForm from "@/components/WorkerForm";
 import { getSession } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
@@ -156,11 +157,14 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             <summary>Editar perfil</summary>
             <div style={{ marginTop: 12 }}><WorkerForm worker={w} /></div>
           </details>
-          <form method="post" action="/api/trabajadores">
-            <input type="hidden" name="accion" value="borrar" />
-            <input type="hidden" name="id" value={w.id} />
-            <button className="danger" type="submit">Borrar trabajador{user ? " y su acceso" : ""}</button>
-          </form>
+          <section className="card" style={{ display: "grid", gap: 8 }}>
+            <strong>Dar de baja o eliminar</strong>
+            <p className="muted" style={{ margin: 0 }}>«Archivar» lo deja inactivo, le quita el acceso y lo desactiva en Trasporti y Farmacia (no borra nada). «Eliminar definitivamente» no se puede deshacer y no se permite si sigue activo en alguna de esas apps.</p>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <BotonBorrar accion="trabajador_archivar" id={w.id} etiqueta="Archivar (dar de baja)" mensaje={`¿Archivar a ${nombreCompleto(w)}? Quedará inactivo${user ? ", sin acceso" : ""} y se desactivará en Trasporti y Farmacia.`} />
+              <BotonBorrar accion="trabajador_eliminar" id={w.id} peligro etiqueta="Eliminar definitivamente…" volver="/trabajadores" escribir={nombreCompleto(w)} mensaje={`Esto no se puede deshacer.\nSe borrará a ${nombreCompleto(w)}${user ? " y su acceso (usuario)" : ""}.`} />
+            </div>
+          </section>
         </div>
       </main>
     </>

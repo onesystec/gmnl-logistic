@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import BarraActivacion from "./BarraActivacion";
+import BotonBorrar from "./BotonBorrar";
 
 export type VehicleCard = {
   id: number;
@@ -34,6 +35,7 @@ export type AppOpcion = { id: string; nombre: string };
 // Lista con buscador por matrícula, marca, modelo o chofer.
 export default function VehicleList({ items, apps, puedeActivar = false }: { items: VehicleCard[]; apps: AppOpcion[]; puedeActivar?: boolean }) {
   const [sel, setSel] = useState<number[]>([]);
+  const [menu, setMenu] = useState<number | null>(null);
   const [q, setQ] = useState("");
   const [app, setApp] = useState("");
   const [gps, setGps] = useState("");

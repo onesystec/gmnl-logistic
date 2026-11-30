@@ -94,12 +94,6 @@ export async function POST(req: Request) {
       await updateWorker(id, d);
       return back("guardado");
     }
-    if (accion === "borrar") {
-      if (user && user.email.toLowerCase() === yo) return back("tu_acceso");
-      if (user) await deleteUser(user.email);
-      await deleteWorker(id);
-      return go("/trabajadores", "borrado");
-    }
     if (accion === "crear_acceso") {
       if (user) return back("ya_tiene_acceso");
       if (!w.email) return back("sin_email");
