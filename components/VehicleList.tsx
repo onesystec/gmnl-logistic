@@ -15,6 +15,15 @@ export type VehicleCard = {
   avisoClase: string | null;
   apps: string[]; // ids de las apps en las que se ve
   tieneGps: boolean;
+  codigo: string | null;
+  empresa: string | null;
+  estado: string | null; // clave: activo, en_mecanica, prestamo, leasing, baja, otro
+  pendiente: boolean; // placa pendiente
+};
+
+const ESTADOS: Record<string, { t: string; c: string }> = {
+  activo: { t: "Activo", c: "veh-ok" }, en_mecanica: { t: "En mecánica", c: "veh-mal" }, prestamo: { t: "En préstamo", c: "veh-aviso" },
+  leasing: { t: "Leasing", c: "veh-gris" }, baja: { t: "De baja", c: "veh-gris" }, otro: { t: "Otro estado", c: "veh-gris" },
 };
 
 export type AppOpcion = { id: string; nombre: string };
@@ -24,10 +33,15 @@ export default function VehicleList({ items, apps }: { items: VehicleCard[]; app
   const [q, setQ] = useState("");
   const [app, setApp] = useState("");
   const [gps, setGps] = useState("");
+  const [estado, setEstado] = useState("");
+  const [empresa, setEmpresa] = useState("");
+  const empresas = [...new Set(items.map((v) => v.empresa).filter((x): x is string => !!x))].sort();
   const needle = q.trim().toLowerCase().replace(/\s+/g, "");
   const shown = items
-    .filter((v) => !needle || `${v.targa}${v.titulo}${v.detalle}`.toLowerCase().replace(/\s+/g, "").includes(needle))
+    .filter((v) => !needle || `${v.targa}${v.titulo}${v.detalle}${v.codigo ?? ""}`.toLowerCase().replace(/\s+/g, "").includes(needle))
     .filter((v) => !app || v.apps.includes(app))
+    .filter((v) => !estado || v.estado === estado)
+    .filter((v) => !empresa || v.empresa === empresa)
     .filter((v) => !gps || (gps === "con" ? v.tieneGps : !v.tieneGps));
 
   return (
@@ -44,6 +58,16 @@ export default function VehicleList({ items, apps }: { items: VehicleCard[]; app
           <option value="">Todas las apps</option>
           {apps.map((a) => <option key={a.id} value={a.id}>Visible en {a.nombre}</option>)}
         </select>
+        <select value={estado} onChange={(e) => setEstado(e.target.value)} aria-label="Filtrar por estado">
+          <option value="">Todos los estados</option>
+          {Object.entries(ESTADOS).map(([k, e]) => <option key={k} value={k}>{e.t}</option>)}
+        </select>
+        {empresas.length > 0 && (
+          <select value={empresa} onChange={(e) => setEmpresa(e.target.value)} aria-label="Filtrar por empresa">
+            <option value="">Todas las empresas</option>
+            {empresas.map((e) => <option key={e} value={e}>{e}</option>)}
+          </select>
+        )}
         <select value={gps} onChange={(e) => setGps(e.target.value)} aria-label="Filtrar por GPS">
           <option value="">Con y sin GPS</option>
           <option value="con">Con GPS</option>
@@ -56,12 +80,14 @@ export default function VehicleList({ items, apps }: { items: VehicleCard[]; app
         <div className="veh-grid">
           {shown.map((v) => (
             <Link key={v.id} href={`/flota/${v.id}`} className={v.activo ? "veh-card" : "veh-card inactivo"}>
-              <span className="veh-placa">{v.targa}</span>
+              <span className="veh-placa">{v.pendiente ? "Placa pendiente" : v.targa}</span>
+              {(v.codigo || v.empresa) && <span className="muted" style={{ fontSize: 12 }}>{[v.codigo, v.empresa].filter(Boolean).join(" · ")}</span>}
               <strong>{v.titulo}</strong>
               <span className="muted">{v.detalle}</span>
               <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 <span className={`veh-badge ${v.movimientoClase}`}>{v.movimiento}</span>
                 {!v.activo && <span className="veh-badge veh-gris">Inactivo</span>}
+                {v.estado && v.estado !== "activo" && ESTADOS[v.estado] && <span className={`veh-badge ${ESTADOS[v.estado].c}`}>{ESTADOS[v.estado].t}</span>}
                 <span className={`veh-badge ${v.tieneGps ? "veh-ok" : "veh-gris"}`}>{v.tieneGps ? "GPS" : "Sin GPS"}</span>
                 {v.apps.length > 0 && <span className="veh-badge veh-gris">{v.apps.length} {v.apps.length === 1 ? "app" : "apps"}</span>}
                 {v.avisoTexto && <span className={`veh-badge ${v.avisoClase}`}>{v.avisoTexto}</span>}

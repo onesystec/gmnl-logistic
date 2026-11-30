@@ -4,10 +4,12 @@ import { useState } from "react";
 
 type Tipo = "flota" | "trabajadores";
 type Fila = {
-  fila: number; estado: "nuevo" | "existe" | "error"; motivo: string | null; targa?: string; nombre?: string;
+  fila: number; estado: "nuevo" | "existe" | "error"; motivo: string | null; aviso?: string | null; targa?: string; nombre?: string;
   datos: Record<string, unknown> | null;
 };
-type Vista = { nuevos: number; existentes: number; errores: number; totalFilas: number; filas: Fila[] };
+type Columna = { indice: number; titulo: string; campo: string | null };
+type Meta = { hojas: { nombre: string; filas: number }[]; hoja: string; columnas: Columna[]; campos: { id: string; nombre: string }[] };
+type Vista = Meta & { nuevos: number; existentes: number; errores: number; totalFilas: number; filas: Fila[] };
 type Resultado = {
   creados: number; actualizados: number; omitidos: number; errores: number; sinAcceso?: number;
   accesos?: { email: string; password: string }[];
@@ -15,6 +17,7 @@ type Resultado = {
 
 const ESTADO = { nuevo: { t: "Nuevo", c: "veh-ok" }, existe: { t: "Ya existe", c: "veh-aviso" }, error: { t: "Error", c: "veh-mal" } } as const;
 const MAX_MOSTRAR = 300;
+const ESTADOS: Record<string, string> = { activo: "Activo", en_mecanica: "En mecánica", prestamo: "En préstamo", leasing: "Leasing", baja: "De baja", otro: "Otro" };
 
 const listaApps = (d: Record<string, unknown> | null) => {
   if (!d) return "";
@@ -32,6 +35,9 @@ export default function ImportarExcel({ tipo }: { tipo: Tipo }) {
   const [crearAccesos, setCrearAccesos] = useState(false);
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [meta, setMeta] = useState<Meta | null>(null);
+  const [hoja, setHoja] = useState("");
+  const [mapeo, setMapeo] = useState<Record<string, string>>({});
   const esFlota = tipo === "flota";
 
   async function enviar(accion: "vista-previa" | "confirmar") {
@@ -42,10 +48,14 @@ export default function ImportarExcel({ tipo }: { tipo: Tipo }) {
       const fd = new FormData();
       fd.append("archivo", archivo);
       fd.append("modo", modo);
+      if (hoja) fd.append("hoja", hoja);
+      fd.append("mapeo", JSON.stringify(mapeo));
       if (crearAccesos) fd.append("crearAccesos", "1");
       const r = await fetch(`/api/importar/${tipo}/${accion}`, { method: "POST", body: fd });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setError(j.error ?? "No se pudo completar. Inténtalo de nuevo."); return; }
+      if (j.columnas) setMeta({ hojas: j.hojas ?? [], hoja: j.hoja ?? "", columnas: j.columnas, campos: j.campos ?? [] });
+      if (j.hoja) setHoja(j.hoja);
+      if (!r.ok) { setError(j.error ?? "No se pudo completar. Inténtalo de nuevo."); setVista(null); return; }
       if (accion === "vista-previa") { setVista(j as Vista); setResultado(null); }
       else { setResultado(j as Resultado); setVista(null); }
     } catch {
@@ -55,9 +65,42 @@ export default function ImportarExcel({ tipo }: { tipo: Tipo }) {
     }
   }
 
-  const reiniciar = () => { setArchivo(null); setVista(null); setResultado(null); setError(null); setCrearAccesos(false); };
+  const reiniciar = () => { setMeta(null); setHoja(""); setMapeo({}); setArchivo(null); setVista(null); setResultado(null); setError(null); setCrearAccesos(false); };
   const aImportar = vista ? vista.nuevos + (modo === "actualizar" ? vista.existentes : 0) : 0;
   const filas = vista ? [...vista.filas].sort((a, b) => (a.estado === "error" ? 0 : 1) - (b.estado === "error" ? 0 : 1) || a.fila - b.fila) : [];
+
+
+  const panelColumnas = meta && (
+    <section className="card" style={{ display: "grid", gap: 10 }}>
+      <h2 style={{ margin: 0, fontSize: 16 }}>Columnas del archivo</h2>
+      {meta.hojas.length > 1 && (
+        <label>Hoja del Excel
+          <select value={hoja} onChange={(e) => { setHoja(e.target.value); setMapeo({}); }}>
+            {meta.hojas.map((h) => <option key={h.nombre} value={h.nombre}>{h.nombre} ({h.filas} filas)</option>)}
+          </select>
+        </label>
+      )}
+      <p className="muted" style={{ margin: 0 }}>
+        Reconocidas: <strong>{meta.columnas.filter((c) => c.campo).length}</strong> · Sin reconocer: <strong>{meta.columnas.filter((c) => !c.campo).length}</strong>.
+        Si alguna está mal, elige a qué campo del hub corresponde y pulsa «Aplicar».
+      </p>
+      <div style={{ display: "grid", gap: 6, gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
+        {meta.columnas.map((c) => {
+          const valor = mapeo[String(c.indice)] ?? c.campo ?? "";
+          return (
+            <label key={c.indice}>
+              <span><span className={`veh-badge ${valor ? "veh-ok" : "veh-gris"}`}>{valor ? "Reconocida" : "Sin reconocer"}</span> «{c.titulo || `Columna ${c.indice + 1}`}»</span>
+              <select value={valor} onChange={(e) => setMapeo({ ...mapeo, [String(c.indice)]: e.target.value })}>
+                <option value="">— Ignorar esta columna —</option>
+                {meta.campos.map((f) => <option key={f.id} value={f.id}>{f.nombre}</option>)}
+              </select>
+            </label>
+          );
+        })}
+      </div>
+      <div><button type="button" disabled={trabajando} onClick={() => void enviar("vista-previa")}>{trabajando ? "Revisando…" : "Aplicar y revisar de nuevo"}</button></div>
+    </section>
+  );
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
@@ -75,8 +118,11 @@ export default function ImportarExcel({ tipo }: { tipo: Tipo }) {
         </section>
       )}
 
+      {!vista && !resultado && panelColumnas}
+
       {vista && (
         <>
+          {panelColumnas}
           <section className="card" style={{ display: "grid", gap: 10 }}>
             <h2 style={{ margin: 0, fontSize: 16 }}>2. Revisa antes de guardar</h2>
             <p style={{ margin: 0 }}>
@@ -114,7 +160,7 @@ export default function ImportarExcel({ tipo }: { tipo: Tipo }) {
             <table style={{ borderCollapse: "collapse", width: "100%" }}>
               <thead>
                 <tr>
-                  {["Fila", "Estado", esFlota ? "Placa" : "Nombre", esFlota ? "Vehículo" : "Puesto", esFlota ? "Chofer · GPS" : "Correo", "Apps", "Motivo"].map((h) => (
+                  {(esFlota ? ["Fila", "Estado", "Código", "Placa", "Tipo", "Marca / modelo", "Empresa", "Situación", "Chofer · GPS", "Apps", "Motivo"] : ["Fila", "Estado", "Nombre", "Puesto", "Correo", "Apps", "Motivo"]).map((h) => (
                     <th key={h} style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid var(--line)", whiteSpace: "nowrap" }}>{h}</th>
                   ))}
                 </tr>
@@ -127,11 +173,25 @@ export default function ImportarExcel({ tipo }: { tipo: Tipo }) {
                     <tr key={f.fila}>
                       <td style={td}>{f.fila}</td>
                       <td style={td}><span className={`veh-badge ${ESTADO[f.estado].c}`}>{ESTADO[f.estado].t}</span></td>
-                      <td style={td}>{esFlota ? f.targa : f.nombre}</td>
-                      <td style={td}>{esFlota ? [d.marca, d.modelo, d.anio].filter(Boolean).join(" ") : String(d.puesto ?? "")}</td>
-                      <td style={td}>{esFlota ? [d.choferHabitual, d.gps].filter((x) => x !== undefined && x !== null && x !== "").join(" · ") : String(d.email ?? "")}</td>
-                      <td style={td}>{listaApps(f.datos)}</td>
-                      <td style={{ ...td, color: f.estado === "error" ? "var(--bad)" : undefined }}>{f.motivo ?? ""}</td>
+                      {esFlota ? (
+                        <>
+                          <td style={td}>{String(d.codigo ?? "—")}</td>
+                          <td style={td}>{d.pendiente ? <span className="veh-badge veh-aviso">Pendiente</span> : (f.targa || "—")}</td>
+                          <td style={td}>{String(d.tipo ?? "—")}</td>
+                          <td style={td}>{[d.marca, d.modelo, d.anio].filter(Boolean).join(" ") || "—"}</td>
+                          <td style={td}>{String(d.empresa ?? "—")}</td>
+                          <td style={td}>{ESTADOS[String(d.estado ?? "")] ?? "—"}</td>
+                          <td style={td}>{[d.choferHabitual, d.gps].filter((x) => x !== undefined && x !== null && x !== "").join(" · ") || "—"}</td>
+                        </>
+                      ) : (
+                        <>
+                          <td style={td}>{f.nombre}</td>
+                          <td style={td}>{String(d.puesto ?? "—")}</td>
+                          <td style={td}>{String(d.email ?? "—")}</td>
+                        </>
+                      )}
+                      <td style={td}>{listaApps(f.datos) || "—"}</td>
+                      <td style={{ ...td, color: f.estado === "error" ? "var(--bad)" : f.aviso ? "var(--warn, #b45309)" : undefined }}>{f.motivo ?? f.aviso ?? ""}</td>
                     </tr>
                   );
                 })}

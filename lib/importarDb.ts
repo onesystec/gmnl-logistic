@@ -32,23 +32,32 @@ export async function confirmarVehiculos(filas: FilaVehiculo[], modo: Modo, acto
   for (const f of filas) {
     const d = f.datos;
     if (f.estado === "error" || !d) continue;
-    const ya = existentes.get(d.targa); // se vuelve a mirar ahora, por si alguien creó el vehículo entre la vista previa y la confirmación
+    const ya = existentes.get(canon(d.targa)); // se vuelve a mirar ahora, por si alguien creó el vehículo entre la vista previa y la confirmación
     if (ya && modo === "omitir") { omitidos++; continue; }
     let clave = d.targa;
     if (ya) {
       clave = ya.targa;
       ops.push((tx) => tx`
         UPDATE vehicles SET marca = COALESCE(${d.marca}, marca), modelo = COALESCE(${d.modelo}, modelo), anio = COALESCE(${d.anio}::integer, anio),
-          tipo = COALESCE(${d.tipo}, tipo), chofer_habitual = COALESCE(${d.choferHabitual}, chofer_habitual), activo = COALESCE(${d.activo}::boolean, activo)
+          tipo = COALESCE(${d.tipo}, tipo), chofer_habitual = COALESCE(${d.choferHabitual}, chofer_habitual), activo = COALESCE(${d.activo}::boolean, activo),
+          codigo = COALESCE(${d.codigo}, codigo), empresa = COALESCE(${d.empresa}, empresa), estado = COALESCE(${d.estado}, estado),
+          estado_nota = COALESCE(${d.estadoNota}, estado_nota), fecha_compra = COALESCE(${d.fechaCompra}::date, fecha_compra)
         WHERE id = ${ya.id}`);
       if (d.gps !== undefined) ops.push((tx) => tx`UPDATE vehicles SET gps_provider = ${d.gps} WHERE id = ${ya.id}`);
       actualizados++;
     } else {
       ops.push((tx) => tx`
-        INSERT INTO vehicles (targa, marca, modelo, activo, tipo, anio, chofer_habitual, gps_provider)
-        VALUES (${d.targa}, ${d.marca}, ${d.modelo}, ${d.activo ?? true}, ${d.tipo}, ${d.anio}, ${d.choferHabitual}, ${d.gps ?? null})
+        INSERT INTO vehicles (targa, marca, modelo, activo, tipo, anio, chofer_habitual, gps_provider, codigo, empresa, estado, estado_nota, fecha_compra, placa_pendiente)
+        VALUES (${d.targa}, ${d.marca}, ${d.modelo}, ${d.activo ?? true}, ${d.tipo}, ${d.anio}, ${d.choferHabitual}, ${d.gps ?? null},
+          ${d.codigo}, ${d.empresa}, ${d.estado}, ${d.estadoNota}, ${d.fechaCompra}::date, ${d.pendiente})
         ON CONFLICT (targa) DO NOTHING`);
       creados++;
+    }
+    for (const [tipo, vence, numero] of [["seguro", d.seguroVence, d.seguroNota], ["revision", d.revisionVence, null]] as const) {
+      if (!vence && !numero) continue;
+      ops.push((tx) => tx`
+        INSERT INTO vehicle_docs (vehicle_id, tipo, vence, numero) SELECT id, ${tipo}, ${vence}::date, ${numero} FROM vehicles WHERE targa = ${clave}
+        ON CONFLICT (vehicle_id, tipo) DO UPDATE SET vence = COALESCE(EXCLUDED.vence, vehicle_docs.vence), numero = COALESCE(EXCLUDED.numero, vehicle_docs.numero)`);
     }
     for (const app of d.ver) {
       const editar = d.editar.includes(app);
