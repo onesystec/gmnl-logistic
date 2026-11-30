@@ -17,6 +17,7 @@ export type VehicleData = {
 export type Vehicle = VehicleData & {
   id: number; targa: string; docs: VehicleDoc[]; gpsProvider: string | null;
   codigo: string | null; empresa: string | null; estado: string | null; estadoNota: string | null; placaPendiente: boolean;
+  fechaCompra: string | null; tieneFoto: boolean;
 };
 
 type Row = {
@@ -24,25 +25,27 @@ type Row = {
   anio: number | null; combustible: string | null; vin: string | null; chofer_habitual: string | null;
   km_registrados: number | null; proximo_service_km: number | null; notas: string | null; gps_provider: string | null;
   codigo: string | null; empresa: string | null; estado: string | null; estado_nota: string | null; placa_pendiente: boolean;
+  fecha_compra: string | null; tiene_foto: boolean;
 };
-type DocRow = { vehicle_id: number; tipo: string; vence: string | null; numero: string | null };
+type DocRow = { vehicle_id: number; tipo: string; vence: string | null; numero: string | null; inicio: string | null; nombre_original: string | null; tiene_archivo: boolean };
 
 const toVehicle = (r: Row, docs: VehicleDoc[]): Vehicle => ({
   id: r.id, targa: r.targa, marca: r.marca, modelo: r.modelo, activo: r.activo, tipo: r.tipo, anio: r.anio,
   combustible: r.combustible, vin: r.vin, choferHabitual: r.chofer_habitual, kmRegistrados: r.km_registrados,
   proximoServiceKm: r.proximo_service_km, notas: r.notas, docs, gpsProvider: r.gps_provider,
   codigo: r.codigo ?? null, empresa: r.empresa ?? null, estado: r.estado ?? null, estadoNota: r.estado_nota ?? null, placaPendiente: r.placa_pendiente ?? false,
+  fechaCompra: r.fecha_compra ?? null, tieneFoto: r.tiene_foto ?? false,
 });
 
 const toDocs = (rows: DocRow[]): VehicleDoc[] =>
-  rows.filter((d) => isDocTipo(d.tipo)).map((d) => ({ tipo: d.tipo as DocTipo, vence: d.vence, numero: d.numero }));
+  rows.filter((d) => isDocTipo(d.tipo)).map((d) => ({ tipo: d.tipo as DocTipo, vence: d.vence, numero: d.numero, inicio: d.inicio, nombreOriginal: d.nombre_original, tieneArchivo: d.tiene_archivo }));
 
 export async function listVehicles(): Promise<Vehicle[]> {
   await ensureSchema();
   const db = sql();
   const [rows, docs] = (await Promise.all([
-    db`SELECT * FROM vehicles ORDER BY activo DESC, targa`,
-    db`SELECT vehicle_id, tipo, vence::text AS vence, numero FROM vehicle_docs`,
+    db`SELECT id, targa, marca, modelo, activo, tipo, anio, combustible, vin, chofer_habitual, km_registrados, proximo_service_km, notas, gps_provider, codigo, empresa, estado, estado_nota, placa_pendiente, fecha_compra::text AS fecha_compra, (foto IS NOT NULL) AS tiene_foto FROM vehicles ORDER BY activo DESC, targa`,
+    db`SELECT vehicle_id, tipo, vence::text AS vence, numero, inicio::text AS inicio, nombre_original, (archivo IS NOT NULL) AS tiene_archivo FROM vehicle_docs`,
   ])) as [Row[], DocRow[]];
   return rows.map((r) => toVehicle(r, toDocs(docs.filter((d) => d.vehicle_id === r.id))));
 }
@@ -51,8 +54,8 @@ export async function getVehicle(id: number): Promise<Vehicle | null> {
   await ensureSchema();
   const db = sql();
   const [rows, docs] = (await Promise.all([
-    db`SELECT * FROM vehicles WHERE id = ${id}`,
-    db`SELECT vehicle_id, tipo, vence::text AS vence, numero FROM vehicle_docs WHERE vehicle_id = ${id}`,
+    db`SELECT id, targa, marca, modelo, activo, tipo, anio, combustible, vin, chofer_habitual, km_registrados, proximo_service_km, notas, gps_provider, codigo, empresa, estado, estado_nota, placa_pendiente, fecha_compra::text AS fecha_compra, (foto IS NOT NULL) AS tiene_foto FROM vehicles WHERE id = ${id}`,
+    db`SELECT vehicle_id, tipo, vence::text AS vence, numero, inicio::text AS inicio, nombre_original, (archivo IS NOT NULL) AS tiene_archivo FROM vehicle_docs WHERE vehicle_id = ${id}`,
   ])) as [Row[], DocRow[]];
   if (!rows[0]) return null;
   return toVehicle(rows[0], toDocs(docs));
@@ -82,11 +85,30 @@ export async function deleteVehicle(id: number): Promise<void> {
   await sql()`DELETE FROM vehicles WHERE id = ${id}`;
 }
 
-export async function saveDoc(id: number, tipo: DocTipo, vence: string | null, numero: string | null): Promise<void> {
+export type DocExtra = { inicio?: string | null; archivo?: string | null; nombreOriginal?: string | null };
+
+// Guarda el documento. Si no llega archivo nuevo, se conserva el que ya había.
+export async function saveDoc(id: number, tipo: DocTipo, vence: string | null, numero: string | null, extra: DocExtra = {}): Promise<void> {
   await ensureSchema();
   await sql()`
-    INSERT INTO vehicle_docs (vehicle_id, tipo, vence, numero) VALUES (${id}, ${tipo}, ${vence}, ${numero})
-    ON CONFLICT (vehicle_id, tipo) DO UPDATE SET vence = EXCLUDED.vence, numero = EXCLUDED.numero`;
+    INSERT INTO vehicle_docs (vehicle_id, tipo, vence, numero, inicio, archivo, nombre_original)
+    VALUES (${id}, ${tipo}, ${vence}, ${numero}, ${extra.inicio ?? null}, ${extra.archivo ?? null}, ${extra.nombreOriginal ?? null})
+    ON CONFLICT (vehicle_id, tipo) DO UPDATE SET vence = EXCLUDED.vence, numero = EXCLUDED.numero, inicio = EXCLUDED.inicio,
+      archivo = COALESCE(EXCLUDED.archivo, vehicle_docs.archivo), nombre_original = COALESCE(EXCLUDED.nombre_original, vehicle_docs.nombre_original)`;
+}
+
+export async function setFoto(id: number, dataUrl: string): Promise<void> {
+  await ensureSchema();
+  await sql()`UPDATE vehicles SET foto = ${dataUrl} WHERE id = ${id}`;
+}
+export async function getFoto(id: number): Promise<string | null> {
+  await ensureSchema();
+  return ((await sql()`SELECT foto FROM vehicles WHERE id = ${id}`) as { foto: string | null }[])[0]?.foto ?? null;
+}
+export async function getDocArchivo(id: number, tipo: DocTipo): Promise<{ archivo: string; nombre: string | null } | null> {
+  await ensureSchema();
+  const r = (await sql()`SELECT archivo, nombre_original FROM vehicle_docs WHERE vehicle_id = ${id} AND tipo = ${tipo}`) as { archivo: string | null; nombre_original: string | null }[];
+  return r[0]?.archivo ? { archivo: r[0].archivo, nombre: r[0].nombre_original } : null;
 }
 
 export async function deleteDoc(id: number, tipo: DocTipo): Promise<void> {

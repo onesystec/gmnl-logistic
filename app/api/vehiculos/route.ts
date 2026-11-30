@@ -6,7 +6,8 @@ import { esDia, hoyRoma } from "@/lib/km";
 import { ponerKmBase } from "@/lib/kmDb";
 import { isGpsProveedor, matrizDeForm } from "@/lib/hubApps";
 import { isDocTipo, normalizeTargaInput, parseEntero, parseFecha } from "@/lib/vehicles";
-import { createVehicle, deleteDoc, deleteVehicle, getVehicle, saveDoc, updateVehicle, type VehicleData } from "@/lib/vehiclesDb";
+import { MAX_DOC, MAX_FOTO, validarDataUrl } from "@/lib/dataUrl";
+import { createVehicle, deleteDoc, setFoto, deleteVehicle, getVehicle, saveDoc, updateVehicle, type VehicleData } from "@/lib/vehiclesDb";
 
 const texto = (v: FormDataEntryValue | null, max = 120) => {
   const s = String(v ?? "").trim().slice(0, max);
@@ -61,8 +62,18 @@ export async function POST(req: Request) {
       const tipo = String(form.get("tipo") ?? "");
       const vence = parseFecha(String(form.get("vence") ?? ""));
       if (!isDocTipo(tipo) || vence === undefined) return back("fecha");
-      await saveDoc(id, tipo, vence, texto(form.get("numero"), 60));
+      const inicio = parseFecha(String(form.get("inicio") ?? ""));
+      const crudo = String(form.get("archivo") ?? "");
+      const archivo = crudo ? validarDataUrl(crudo, MAX_DOC, true) : null;
+      if (inicio === undefined || (crudo && !archivo)) return back("archivo");
+      await saveDoc(id, tipo, vence, texto(form.get("numero"), 60), { inicio, archivo, nombreOriginal: archivo ? texto(form.get("nombre_original"), 120) : null });
       return back("doc_ok");
+    }
+    if (accion === "foto") {
+      const foto = validarDataUrl(String(form.get("foto") ?? ""), MAX_FOTO, false);
+      if (!foto) return back("archivo");
+      await setFoto(id, foto);
+      return back("foto_ok");
     }
     if (accion === "quitar_documento") {
       const tipo = String(form.get("tipo") ?? "");

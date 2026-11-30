@@ -5,8 +5,12 @@ import VehicleForm from "@/components/VehicleForm";
 import { getSession } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
 import { leerPosiciones } from "@/lib/gps";
-import { DOC_TIPOS, docEstado, movimiento, MOVIMIENTO_TEXTO, type DocEstado } from "@/lib/vehicles";
+import { DOC_ICONOS, DOC_TIPOS, docEstado, movimiento, MOVIMIENTO_TEXTO, type DocEstado } from "@/lib/vehicles";
 import { getVehicle } from "@/lib/vehiclesDb";
+import FotoVehiculo from "@/components/FotoVehiculo";
+import ArchivoDocumento from "@/components/ArchivoDocumento";
+import { cargar } from "@/lib/sources";
+import { canon } from "@/lib/verification";
 import KmGrafico from "@/components/KmGrafico";
 import { diasRango, hoyRoma, odometroEstimado, resumenKm, sumarDias } from "@/lib/km";
 import { kmDeVehiculo, leerKmBase } from "@/lib/kmDb";
@@ -19,6 +23,8 @@ const MENSAJES: Record<string, { texto: string; ok: boolean }> = {
   creado: { texto: "Vehículo creado. Completa sus datos y documentos.", ok: true },
   guardado: { texto: "Datos guardados.", ok: true },
   asignado: { texto: "Aplicaciones y GPS guardados. El cambio queda en la actividad.", ok: true },
+  foto_ok: { texto: "Foto guardada.", ok: true },
+  archivo: { texto: "El archivo o la fecha no son válidos (foto o PDF de hasta unos 600 KB).", ok: false },
   doc_ok: { texto: "Documento guardado.", ok: true },
   doc_quitado: { texto: "Documento quitado.", ok: true },
   fecha: { texto: "La fecha no es válida. Usa el formato AAAA-MM-DD.", ok: false },
@@ -59,6 +65,16 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
     getAssignment(v.id), leerPosiciones().catch(() => null),
     kmDeVehiculo(v.targa, "2000-01-01", hoy), leerKmBase(v.id),
   ]);
+  const trasporti = (await cargar().catch(() => null))?.entrada.trasporti ?? null;
+  const misServicios = (trasporti?.servicios ?? []).filter((x) => canon(x.placa) === canon(v.targa) || canon(x.placaFinal) === canon(v.targa)).sort((a, b) => b.desde.localeCompare(a.desde));
+  const nombreChofer = new Map((trasporti?.choferes ?? []).map((c) => [String(c.id), c.nombre]));
+  const mesTxt = hoy.slice(0, 7);
+  const delMes = misServicios.filter((x) => x.desde.slice(0, 7) === mesTxt);
+  const horasMes = Math.round(delMes.reduce((t, x) => t + (x.hasta ? Math.max(0, Date.parse(x.hasta) - Date.parse(x.desde)) : 0), 0) / 3_600_000);
+  const choferesMes = new Set(delMes.map((x) => x.choferId).filter((c) => c != null)).size;
+  const enCurso = misServicios.find((x) => Date.parse(x.desde) <= Date.now() && (!x.hasta || Date.parse(x.hasta) >= Date.now()));
+  const choferHoy = (enCurso?.choferId != null ? nombreChofer.get(String(enCurso.choferId)) : null) ?? v.choferHabitual;
+  const duracion = (a: string, b: string | null) => (b ? `${Math.floor((Date.parse(b) - Date.parse(a)) / 3_600_000)}:${String(Math.floor(((Date.parse(b) - Date.parse(a)) % 3_600_000) / 60_000)).padStart(2, "0")}` : "—");
   const resKm = resumenKm(kmTodo, hoy);
   const porDia = new Map<string, number>();
   for (const f of kmTodo) porDia.set(f.dia, (porDia.get(f.dia) ?? 0) + f.km);
@@ -80,20 +96,43 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
           <Link href="/flota">← Volver a la lista</Link>
           {msg && <p className={msg.ok ? "ok" : "err"} role="status">{msg.texto}</p>}
 
-          <div className="veh-cabecera">
-            <div>
-              {(v.codigo || v.empresa || v.estado) && (
-                <span className="muted" style={{ display: "block", fontSize: 12 }}>
-                  {[v.codigo, v.empresa, v.estado ? ESTADO_TEXTO[v.estado] : null].filter(Boolean).join(" · ")}{v.estadoNota ? ` — ${v.estadoNota}` : ""}
-                </span>
-              )}
-              <span className="veh-placa">{v.placaPendiente ? "Placa pendiente" : v.targa}</span>
-              {v.placaPendiente && <span className="veh-badge veh-aviso" style={{ marginLeft: 8 }}>Edita la placa cuando la tengas (se guarda como {v.targa})</span>}
-              <h1>{titulo}</h1>
-              <span className="muted">{[v.tipo, v.anio, v.combustible].filter(Boolean).join(" · ") || "Sin datos"}</span>
-            </div>
-            {!v.activo && <span className="veh-badge veh-gris">Inactivo</span>}
+          {(v.codigo || v.empresa || v.estado) && (
+            <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+              {[v.codigo, v.empresa, v.estado ? ESTADO_TEXTO[v.estado] : null].filter(Boolean).join(" · ")}{v.estadoNota ? ` — ${v.estadoNota}` : ""}
+            </p>
+          )}
+          <div className="veh-chips">
+            {HUB_APPS.filter((a) => asignacion[a.id].ver).map((a) => <span key={a.id} className="veh-badge veh-gris">{a.nombre}: {asignacion[a.id].editar ? "Ver y editar" : "Ver"}</span>)}
+            <span className={`veh-badge ${pos || v.gpsProvider ? "veh-ok" : "veh-gris"}`}>{pos ? `GPS ${pos.provider} · ${MOVIMIENTO_TEXTO[mov]}` : v.gpsProvider ? `GPS ${v.gpsProvider}` : "Sin GPS"}</span>
           </div>
+          <div className="veh-cabecera">
+            <div className="veh-foto grande">{v.tieneFoto ? <img src={`/api/vehiculos/${v.id}/foto`} alt="" /> : <span aria-hidden="true">🚐</span>}</div>
+            <div className="veh-cabecera-datos">
+              <span className="veh-placa">{v.placaPendiente ? "Placa pendiente" : v.targa}</span>
+              {v.placaPendiente && <span className="veh-badge veh-aviso">Edita la placa cuando la tengas (guardada como {v.targa})</span>}
+              <h1 style={{ margin: "2px 0" }}>{titulo}</h1>
+              <div className="muted">
+                {[v.tipo, v.anio, v.combustible].filter(Boolean).join(" · ") || "Sin datos"}
+                {!v.activo && " · de baja"}
+              </div>
+              <div className="muted">{choferHoy ? <>Hoy lo maneja <b>{choferHoy}</b></> : "Libre hoy"}</div>
+              {puedeEditar && (
+                <div className="veh-botones">
+                  <a className="btn ghost" href="#editar-datos">✏️ Editar</a>
+                  <FotoVehiculo id={v.id} />
+                </div>
+              )}
+            </div>
+          </div>
+
+          <h2 className="veh-sec">Este mes</h2>
+          <div className="veh-numeros">
+            <div><b>{trasporti ? delMes.length : "—"}</b><span>servicios</span></div>
+            <div><b>{kmTodo.length ? nkm(resKm.mes) : "—"}</b><span>km recorridos</span></div>
+            <div><b>{trasporti ? `${horasMes} h` : "—"}</b><span>de ruta</span></div>
+            <div><b>{trasporti ? choferesMes : "—"}</b><span>choferes</span></div>
+          </div>
+          {!trasporti && <p className="muted" style={{ margin: 0 }}>Servicios, horas y choferes llegan de Trasporti, que aún no está conectado. Los km vienen de OneTrack.</p>}
 
           <h2 className="veh-sec">Posición GPS</h2>
           <div className="card" style={{ display: "grid", gap: 6 }}>
@@ -196,40 +235,49 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
           {DOC_TIPOS.map(({ tipo, nombre }) => {
             const d = docsPorTipo.get(tipo);
             const e = docEstado(d?.vence ?? null);
+            const esFoto = /\.(jpe?g|png|webp|gif)$/i.test(d?.nombreOriginal ?? "") || !d?.nombreOriginal;
             return (
-              <div key={tipo} className={d ? "veh-doc" : "veh-doc vacio"}>
-                <div className="veh-doc-fila">
-                  <strong>{nombre}</strong>
-                  <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                    {d ? <span className="muted">Vence: {fecha(d.vence)}{d.numero ? ` · Nº ${d.numero}` : ""}</span> : <span className="muted">Sin cargar</span>}
-                    {d && <span className={`veh-badge ${ETIQUETA[e.estado].clase}`}>{ETIQUETA[e.estado].texto(e.dias)}</span>}
-                  </span>
+              <details key={tipo} className={d ? "veh-doc" : "veh-doc vacio"}>
+                <summary>
+                  <span aria-hidden="true">{DOC_ICONOS[tipo]}</span>
+                  <span className="veh-doc-nombre">{nombre}{d?.numero ? <small className="muted"> · {d.numero}</small> : null}</span>
+                  <span className="muted">{d ? (d.vence ? `vence ${fecha(d.vence)}` : "—") : "sin cargar"}</span>
+                  {d && <span className={`veh-badge ${ETIQUETA[e.estado].clase}`}>{ETIQUETA[e.estado].texto(e.dias)}</span>}
+                  {d?.tieneArchivo && <span aria-hidden="true" title={d.nombreOriginal ?? ""}>📎</span>}
+                </summary>
+                <div style={{ marginTop: 8 }}>
+                  {d?.tieneArchivo && (
+                    <a className="veh-doc-vista" href={`/api/vehiculos/${v.id}/documento/${tipo}`} target="_blank" rel="noopener noreferrer">
+                      {esFoto ? <img src={`/api/vehiculos/${v.id}/documento/${tipo}`} alt={nombre} /> : <span>📄 {d.nombreOriginal ?? "Documento"}</span>}
+                      <small className="muted">Abrir documento</small>
+                    </a>
+                  )}
+                  {puedeEditar ? (
+                    <form method="post" action="/api/vehiculos" className="veh-doc-form">
+                      <input type="hidden" name="accion" value="documento" />
+                      <input type="hidden" name="id" value={v.id} />
+                      <input type="hidden" name="tipo" value={tipo} />
+                      {tipo === "seguro" && <label>Inicio<input name="inicio" type="date" defaultValue={d?.inicio ?? ""} /></label>}
+                      <label>Vence<input name="vence" type="date" defaultValue={d?.vence ?? ""} /></label>
+                      <label>Número<input name="numero" defaultValue={d?.numero ?? ""} maxLength={60} /></label>
+                      <ArchivoDocumento />
+                      <span style={{ display: "flex", gap: 8 }}>
+                        <button type="submit">Guardar</button>
+                        {d && <button className="ghost" type="submit" formAction="/api/vehiculos" name="accion" value="quitar_documento">Borrar</button>}
+                      </span>
+                    </form>
+                  ) : <p className="muted">Tu rol solo permite ver.</p>}
                 </div>
-                {puedeEditar && (
-                  <form method="post" action="/api/vehiculos" className="veh-doc-form">
-                    <input type="hidden" name="accion" value="documento" />
-                    <input type="hidden" name="id" value={v.id} />
-                    <input type="hidden" name="tipo" value={tipo} />
-                    <label>Vencimiento
-                      <input name="vence" type="date" defaultValue={d?.vence ?? ""} />
-                    </label>
-                    <label>Número (opcional)
-                      <input name="numero" defaultValue={d?.numero ?? ""} maxLength={60} />
-                    </label>
-                    <span style={{ display: "flex", gap: 8 }}>
-                      <button type="submit">Guardar</button>
-                      {d && (
-                        <button className="ghost" type="submit" formAction="/api/vehiculos" name="accion" value="quitar_documento">Quitar</button>
-                      )}
-                    </span>
-                  </form>
-                )}
-              </div>
+              </details>
             );
           })}
 
           <h2 className="veh-sec">Datos</h2>
           <dl className="veh-datos card">
+            <dt>Código</dt><dd>{v.codigo ?? "—"}</dd>
+            <dt>Empresa</dt><dd>{v.empresa ?? "—"}</dd>
+            <dt>Estado</dt><dd>{v.estado ? ESTADO_TEXTO[v.estado] : "—"}{v.estadoNota ? ` — ${v.estadoNota}` : ""}</dd>
+            <dt>Fecha de compra</dt><dd>{fecha(v.fechaCompra)}</dd>
             <dt>Chofer habitual</dt><dd>{v.choferHabitual ?? "—"}</dd>
             <dt>Bastidor (VIN)</dt><dd>{v.vin ?? "—"}</dd>
             <dt>Km registrados</dt><dd>{miles(v.kmRegistrados)}</dd>
@@ -238,8 +286,32 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             <dt>Notas</dt><dd>{v.notas ?? "—"}</dd>
           </dl>
 
+          <h2 className="veh-sec">Últimos servicios</h2>
+          {!trasporti ? (
+            <p className="muted">Trasporti aún no está conectado: no hay servicios que mostrar.</p>
+          ) : misServicios.length === 0 ? (
+            <p className="muted">Sin servicios recientes con este vehículo (Trasporti entrega solo los últimos días).</p>
+          ) : (
+            <div className="veh-tabla">
+              <table>
+                <thead><tr><th>Fecha</th><th>Chofer</th><th>Servicio</th><th>Km</th><th>Duración</th></tr></thead>
+                <tbody>
+                  {misServicios.slice(0, 15).map((x) => (
+                    <tr key={`${x.servicioId}-${x.desde}`}>
+                      <td>{x.desde.slice(8, 10)}/{x.desde.slice(5, 7)}</td>
+                      <td>{(x.choferId != null ? nombreChofer.get(String(x.choferId)) : null) ?? "—"}</td>
+                      <td>{String(x.servicioId)}</td>
+                      <td>—</td>
+                      <td>{duracion(x.desde, x.hasta)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
           {puedeEditar && (
-            <details className="card">
+            <details className="card" id="editar-datos">
               <summary>Editar datos</summary>
               <div style={{ marginTop: 12 }}><VehicleForm vehicle={v} /></div>
             </details>

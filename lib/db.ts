@@ -124,6 +124,7 @@ async function crearTodo(db: Sql): Promise<void> {
   await db`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS placa_pendiente BOOLEAN NOT NULL DEFAULT false`;
   await db`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS km_base INTEGER`;
   await db`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS km_base_desde DATE`;
+  await db`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS foto TEXT`;
   await db`
     CREATE TABLE IF NOT EXISTS vehiculo_km (
       targa TEXT NOT NULL,
@@ -173,6 +174,9 @@ async function crearTodo(db: Sql): Promise<void> {
       numero TEXT,
       PRIMARY KEY (vehicle_id, tipo)
     )`;
+  await db`ALTER TABLE vehicle_docs ADD COLUMN IF NOT EXISTS inicio DATE`;
+  await db`ALTER TABLE vehicle_docs ADD COLUMN IF NOT EXISTS archivo TEXT`;
+  await db`ALTER TABLE vehicle_docs ADD COLUMN IF NOT EXISTS nombre_original TEXT`;
 }
 
 // Versión del esquema = huella del texto de crearTodo: si cambia una tabla o columna, cambia sola.
