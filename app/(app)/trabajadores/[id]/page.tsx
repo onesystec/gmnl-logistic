@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { Icono, IconoDoc } from "@/components/Iconos";
 import BotonBorrar from "@/components/BotonBorrar";
 import WorkerForm from "@/components/WorkerForm";
 import { getSession } from "@/lib/auth";
@@ -73,7 +74,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
           <Link href="/trabajadores">← Volver a trabajadores</Link>
           {msg && <p className={msg.ok ? "ok" : "err"} role="status">{msg.texto}</p>}
           <div className="veh-cabecera">
-            <div className="veh-foto grande">{w.tieneFoto ? <img src={`/api/trabajadores/${w.id}/foto`} alt="" /> : <span aria-hidden="true">👤</span>}</div>
+            <div className="veh-foto grande">{w.tieneFoto ? <img src={`/api/trabajadores/${w.id}/foto`} alt="" /> : <Icono name="persona" size={56} strokeWidth={1.2} />}</div>
             <div className="veh-cabecera-datos">
               <h1 style={{ margin: "2px 0" }}>{nombreCompleto(w)}</h1>
               <span className="muted">{puestoNombre(w.puesto)}{w.vehiculoHabitual ? ` · ${w.vehiculoHabitual}` : ""}</span>
@@ -82,7 +83,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
                 {w.trasportiId && <span className="veh-badge veh-gris">Importado de Trasporti</span>}
               </div>
               <div className="veh-botones">
-                <a className="btn ghost" href="#editar-perfil">✏️ Editar</a>
+                <a className="btn ghost" href="#editar-perfil"><Icono name="editar" size={16} /> Editar</a>
                 <FotoTrabajador id={w.id} />
                 {w.tieneFoto && <BotonBorrar accion="trabajador_foto" id={w.id} etiqueta="🗑 Quitar foto" mensaje="¿Quitar la foto de esta persona? Esto no se puede deshacer." />}
               </div>
@@ -102,7 +103,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
 
           <h2 className="veh-sec">Documentos</h2>
           <p className="muted" style={{ margin: 0 }}>Datos personales sensibles: solo la administración puede ver los archivos, y cada vez que se abren queda anotado en Actividad.</p>
-          {PERSONA_DOC_TIPOS.map(({ tipo, nombre, icono, sinVencimiento }) => {
+          {PERSONA_DOC_TIPOS.map(({ tipo, nombre, sinVencimiento }) => {
             const d = docPorTipo.get(tipo);
             const e = docEstado(d?.vence ?? null);
             const clase = e.estado === "vencido" ? "veh-aviso" : e.estado === "por_vencer" ? "veh-aviso" : "veh-ok";
@@ -110,11 +111,11 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             return (
               <details key={tipo} className={d ? "veh-doc" : "veh-doc vacio"}>
                 <summary>
-                  <span aria-hidden="true">{icono}</span>
+                  <IconoDoc tipo={tipo} />
                   <span className="veh-doc-nombre">{nombre}{d?.numero ? <small className="muted"> · {d.numero}</small> : null}</span>
                   <span className="muted">{d ? (d.vence ? `vence ${fechaTxt(d.vence)}` : sinVencimiento ? "sin vencimiento" : "—") : "sin cargar"}</span>
                   {d && (sinVencimiento && !d.vence ? <span className="veh-badge veh-ok">Sin vencimiento</span> : <span className={`veh-badge ${clase}`}>{e.estado === "vencido" ? "vencido" : e.estado === "por_vencer" ? `vence en ${e.dias} d` : e.estado === "sin_fecha" ? "sin fecha" : "vigente"}</span>)}
-                  {d?.tieneArchivo && <span aria-hidden="true" title={d.nombreOriginal ?? ""}>📎</span>}
+                  {d?.tieneArchivo && <span title={d.nombreOriginal ?? ""}><Icono name="clip" size={16} /></span>}
                 </summary>
                 <div style={{ marginTop: 8 }}>
                   {d?.tieneArchivo && (

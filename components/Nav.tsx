@@ -5,10 +5,11 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Campana from "./Campana";
 import { ICONOS } from "./NavIcons";
-import ThemeControls from "./ThemeControls";
+import Configuracion from "./Configuracion";
+import { Icono } from "./Iconos";
+import { itemsMenu } from "@/lib/menu";
 
 type Props = { email: string; role: string };
-type Item = { href: string; label: string; icono: keyof typeof ICONOS };
 
 const CLAVE_SB = "gmnl-sidebar";
 const MOVIL = "(max-width: 900px)";
@@ -92,19 +93,7 @@ export default function Nav({ email, role }: Props) {
     }
   };
 
-  const items: Item[] = [
-    { href: "/panel", label: "Panel", icono: "panel" },
-    { href: "/flota", label: "Flota", icono: "flota" },
-    { href: "/modulos/envios", label: "Envíos", icono: "envios" },
-    { href: "/modulos/almacen", label: "Almacén", icono: "almacen" },
-    { href: "/modulos/facturacion", label: "Facturación", icono: "facturacion" },
-    { href: "/aplicaciones", label: "Aplicaciones", icono: "aplicaciones" },
-    ...(role !== "lectura" ? [{ href: "/actividad", label: "Actividad", icono: "actividad" } as Item] : []),
-    ...(role === "admin"
-      ? ([{ href: "/verificacion", label: "Verificación", icono: "verificacion" }, { href: "/trabajadores", label: "Trabajadores", icono: "trabajadores" }, { href: "/propagacion", label: "Propagación", icono: "propagacion" }] as Item[])
-      : []),
-    { href: "/cuenta", label: "Mi cuenta", icono: "cuenta" },
-  ];
+  const items = itemsMenu(role);
   const activo = (href: string) => path === href || path.startsWith(`${href}/`);
   const expandido = movil ? abierto : !plegado;
 
@@ -120,16 +109,17 @@ export default function Nav({ email, role }: Props) {
           aria-label={movil ? (abierto ? "Cerrar el menú" : "Abrir el menú") : plegado ? "Mostrar el menú completo" : "Plegar el menú a iconos"}
           onClick={alternar}
         >
-          <span aria-hidden="true">{movil && abierto ? "✕" : "☰"}</span>
+          <Icono name={movil && abierto ? "cerrar" : "menu"} size={22} />
         </button>
-        <Link href="/panel" className="brand brand-top">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" width={32} height={32} alt="" />
-          <strong>GMNL Logística</strong>
-        </Link>
-        <div className="top-acciones">
+        <div className="marca-campana">
+          <Link href="/panel" className="brand brand-top">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" width={32} height={32} alt="" />
+            <strong>GMNL Logística</strong>
+          </Link>
           {role !== "lectura" && <Campana />}
-          <ThemeControls compacto modoBase={yo?.modo} temaBase={yo?.tema} />
+        </div>
+        <div className="top-acciones">
           <Link href="/cuenta" className="menu-yo">
             {yo?.avatar && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -137,9 +127,7 @@ export default function Nav({ email, role }: Props) {
             )}
             <span className="muted yo-texto">{yo?.nombre ?? email} · {role}</span>
           </Link>
-          <form method="post" action="/api/auth/logout">
-            <button className="ghost" type="submit">Salir</button>
-          </form>
+          <Configuracion modoBase={yo?.modo} temaBase={yo?.tema} />
         </div>
       </header>
 
@@ -168,13 +156,16 @@ export default function Nav({ email, role }: Props) {
                   aria-label={i.label}
                   aria-current={activo(i.href) ? "page" : undefined}
                 >
-                  <span className="sb-icono">{ICONOS[i.icono]}</span>
+                  <span className="sb-icono">{ICONOS[i.icono as keyof typeof ICONOS]}</span>
                   <span className="sb-texto">{i.label}</span>
                 </Link>
               </li>
             ))}
           </ul>
         </nav>
+        <form method="post" action="/api/auth/logout" className="sb-salir">
+          <button type="submit" className="ghost icono-btn" aria-label="Salir" title="Salir"><Icono name="salir" size={20} /></button>
+        </form>
       </aside>
     </>
   );

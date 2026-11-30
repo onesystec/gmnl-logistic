@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Icono } from "./Iconos";
 
 type Props = {
   accion: string; id: number; tipo?: string;
@@ -41,7 +42,7 @@ export default function BotonBorrar({ accion, id, tipo, etiqueta, mensaje, escri
 
   return (
     <button type="button" className={peligro ? "danger" : "ghost"} disabled={ocupado} onClick={pulsar} style={discreto ? { fontSize: 12, padding: "2px 8px" } : undefined}>
-      {ocupado ? "…" : etiqueta}
+      {ocupado ? "…" : etiqueta.startsWith("🗑") ? <><Icono name="papelera" size={14} /> {etiqueta.replace(/^🗑\s*/, "")}</> : etiqueta}
     </button>
   );
 }

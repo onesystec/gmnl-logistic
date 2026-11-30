@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Icono } from "./Iconos";
 import { comprimirImagen, leerComoDataUrl } from "./imagen";
 
 type Lectura = {
@@ -107,12 +108,12 @@ export default function FormDocumentoPersona(p: Props) {
       <div className="veh-doc-archivo" style={{ gridColumn: "1 / -1" }}>
         <span>Archivo (foto o PDF): se lee solo y rellena los campos</span>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <button type="button" className="ghost" onClick={() => camara.current?.click()}>📷 Tomar foto</button>
-          <button type="button" className="ghost" onClick={() => galeria.current?.click()}>🖼️ Galería o PDF</button>
+          <button type="button" className="ghost" onClick={() => camara.current?.click()}><Icono name="camara" size={16} /> Tomar foto</button>
+          <button type="button" className="ghost" onClick={() => galeria.current?.click()}><Icono name="galeria" size={16} /> Galería o PDF</button>
           {nombre && <span className="muted">Nuevo: {nombre}</span>}
         </div>
         {error && <p className="err" role="alert" style={{ margin: 0 }}>{error}</p>}
-        {leyendo && <p className="muted" style={{ margin: 0 }}>⏳ Leyendo el documento…</p>}
+        {leyendo && <p className="muted" style={{ margin: 0 }}>Leyendo el documento…</p>}
         {r && !leyendo && !r.configurado && <p className="muted" style={{ margin: 0 }}>La lectura automática no está activada (falta ANTHROPIC_API_KEY). Rellena los datos a mano.</p>}
         {r && !leyendo && r.configurado && !r.leido && <p className="muted" style={{ margin: 0 }}>No pude leer el documento. Rellena los datos a mano o prueba con una foto más clara.</p>}
         <input ref={camara} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void elegir(e.target.files?.[0]); e.target.value = ""; }} />
@@ -126,7 +127,7 @@ export default function FormDocumentoPersona(p: Props) {
           <span className="muted" style={{ fontSize: 13 }}>Revisa y corrige los campos de abajo antes de guardar. Los «distintos» no se marcan solos.</span>
           {c.bloquear && (
             <div className="err" role="alert" style={{ display: "grid", gap: 6 }}>
-              <strong>⚠ Este documento parece de OTRA persona</strong>
+              <strong><Icono name="alerta" size={16} /> Este documento parece de OTRA persona</strong>
               <span>
                 {c.coincideNombre === false ? "El nombre no coincide con la ficha. " : ""}{c.coincideCF === false ? "El codice fiscale no coincide. " : ""}{c.coincideNacimiento === false ? "La fecha de nacimiento no coincide." : ""}
               </span>
