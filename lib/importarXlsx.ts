@@ -1,0 +1,112 @@
+import ExcelJS from "exceljs";
+import { MAX_BYTES, MAX_FILAS, parseCsv, type Matriz } from "./importar";
+
+const MAX_DESCOMPRIMIDO = 40 * 1024 * 1024; // un .xlsx es un zip: se rechaza si dice que ocupa muchísimo al abrirse
+const MAX_COLUMNAS = 40;
+
+// Suma lo que ocuparía el zip descomprimido leyendo su índice (sin abrirlo). Protege de archivos "bomba".
+export function tamanoDescomprimido(b: Buffer): number {
+  let total = 0;
+  for (let i = 0; i + 46 <= b.length; i++) {
+    if (b.readUInt32LE(i) === 0x02014b50) total += b.readUInt32LE(i + 24);
+  }
+  return total;
+}
+
+export type Lectura = { ok: true; matriz: Matriz } | { ok: false; error: string };
+
+// Lee el archivo subido en memoria (no se guarda en ningún sitio). Acepta .xlsx y .csv.
+export async function leerMatriz(nombre: string, datos: Buffer): Promise<Lectura> {
+  if (datos.length === 0) return { ok: false, error: "El archivo está vacío." };
+  if (datos.length > MAX_BYTES) return { ok: false, error: "El archivo pesa más de 2 MB." };
+  const n = nombre.toLowerCase();
+  if (n.endsWith(".csv")) return { ok: true, matriz: parseCsv(datos.toString("utf8")).slice(0, MAX_FILAS + 10) };
+  if (!n.endsWith(".xlsx")) return { ok: false, error: "Sube un archivo Excel (.xlsx) o un CSV." };
+  if (datos.readUInt32LE(0) !== 0x04034b50) return { ok: false, error: "El archivo no parece un Excel .xlsx válido." };
+  if (tamanoDescomprimido(datos) > MAX_DESCOMPRIMIDO) return { ok: false, error: "El archivo es demasiado grande al abrirse." };
+  try {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(datos as unknown as Parameters<typeof wb.xlsx.load>[0]);
+    const ws = wb.worksheets[0];
+    if (!ws) return { ok: false, error: "El Excel no tiene hojas." };
+    const filas = Math.min(ws.rowCount, MAX_FILAS + 10);
+    const cols = Math.min(ws.columnCount, MAX_COLUMNAS);
+    const matriz: Matriz = [];
+    for (let r = 1; r <= filas; r++) {
+      const row = ws.getRow(r);
+      const fila: string[] = [];
+      for (let c = 1; c <= cols; c++) fila.push(String(row.getCell(c).text ?? "").trim());
+      matriz.push(fila);
+    }
+    return { ok: true, matriz };
+  } catch {
+    return { ok: false, error: "No se pudo leer el Excel. Comprueba que no esté protegido con contraseña ni dañado." };
+  }
+}
+
+const estiloCabecera = (ws: ExcelJS.Worksheet) => {
+  const fila = ws.getRow(1);
+  fila.font = { bold: true, color: { argb: "FFFFFFFF" } };
+  fila.eachCell((c) => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0B2A4A" } }; });
+  ws.views = [{ state: "frozen", ySplit: 1 }];
+};
+
+async function aBuffer(wb: ExcelJS.Workbook): Promise<Buffer> {
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+export async function plantillaFlota(): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Vehículos");
+  ws.columns = [
+    { header: "Placa", width: 14 }, { header: "Marca", width: 14 }, { header: "Modelo", width: 16 }, { header: "Año", width: 8 },
+    { header: "Tipo", width: 14 }, { header: "Chofer habitual", width: 20 }, { header: "GPS", width: 14 }, { header: "Apps", width: 28 },
+    { header: "Apps editar", width: 20 }, { header: "Activo", width: 8 },
+  ];
+  estiloCabecera(ws);
+  ws.addRow(["AB123CD", "Fiat", "Ducato", 2021, "Furgón", "Ana Pérez", "onetrack", "farmacia, trasporti", "trasporti", "sí"]);
+  ws.addRow(["EF456GH", "Iveco", "Daily", 2019, "Furgón", "", "automático", "todas", "", "sí"]);
+  const ayuda = wb.addWorksheet("Instrucciones");
+  ayuda.columns = [{ header: "Columna", width: 18 }, { header: "Qué poner", width: 90 }];
+  estiloCabecera(ayuda);
+  [
+    ["Placa", "Obligatoria. Se limpian espacios y guiones: «ab-123 cd» y «AB123CD» son la misma."],
+    ["Marca / Modelo / Tipo", "Texto libre (hasta 60 / 60 / 40 caracteres)."],
+    ["Año", "Opcional. Cuatro cifras, por ejemplo 2021."],
+    ["Chofer habitual", "Opcional. Nombre de la persona."],
+    ["GPS", "Opcional. velocity, onetrack, mock o automático. Vacío = no cambiar."],
+    ["Apps", "Opcional. En qué apps aparece (Ver): farmacia, trasporti, onetrack, finanzas, secretary, o «todas». Varias separadas por coma."],
+    ["Apps editar", "Opcional. Apps que además pueden editarlo (incluye Ver)."],
+    ["Activo", "Opcional. sí o no. Vacío = sí."],
+    ["Importante", "Si la placa ya existe, puedes elegir omitirla o actualizarla al importar. Las celdas vacías no borran datos."],
+  ].forEach((f) => ayuda.addRow(f));
+  return aBuffer(wb);
+}
+
+export async function plantillaTrabajadores(): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Trabajadores");
+  ws.columns = [
+    { header: "Nombre", width: 16 }, { header: "Apellidos", width: 20 }, { header: "Puesto", width: 14 }, { header: "Teléfono", width: 16 },
+    { header: "Email", width: 28 }, { header: "Estado", width: 10 }, { header: "Vehículo habitual", width: 18 }, { header: "Apps", width: 30 },
+    { header: "Crear acceso", width: 14 }, { header: "Rol", width: 12 }, { header: "Notas", width: 24 },
+  ];
+  estiloCabecera(ws);
+  ws.addRow(["Ana", "Pérez", "chofer", "333 111 2222", "ana@ejemplo.com", "activo", "AB123CD", "farmacia:ver, trasporti:editar", "no", "", ""]);
+  ws.addRow(["Luis", "Gómez", "oficina", "", "luis@ejemplo.com", "activo", "", "todas:ver", "sí", "oficina", "Administración"]);
+  const ayuda = wb.addWorksheet("Instrucciones");
+  ayuda.columns = [{ header: "Columna", width: 18 }, { header: "Qué poner", width: 90 }];
+  estiloCabecera(ayuda);
+  [
+    ["Nombre / Apellidos", "El nombre es obligatorio."],
+    ["Puesto", "Obligatorio: chofer, oficina, almacén o administrador."],
+    ["Teléfono / Email", "Opcionales. El correo debe ser válido; sirve también para reconocer a quien ya existe."],
+    ["Estado", "activo o inactivo. Vacío = activo."],
+    ["Vehículo habitual", "Opcional. La placa."],
+    ["Apps", "Opcional. app o app:nivel, separadas por coma. Niveles: ver, editar, admin (sin nivel = ver). «todas:ver» pone el mismo nivel en las cinco."],
+    ["Crear acceso", "sí o no. Solo se crea si quien importa marca la casilla «Crear accesos» en la pantalla y la fila tiene correo. La contraseña temporal se muestra UNA vez al terminar."],
+    ["Rol", "Opcional: admin, oficina o solo lectura. Si falta, el del perfil según el puesto."],
+    ["Importante", "Si la persona ya existe (mismo correo, o mismo nombre si no hay correo), puedes omitirla o actualizarla al importar."],
+  ].forEach((f) => ayuda.addRow(f));
+  return aBuffer(wb);
+}

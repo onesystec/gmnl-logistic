@@ -1,0 +1,172 @@
+"use client";
+
+import { useState } from "react";
+
+type Tipo = "flota" | "trabajadores";
+type Fila = {
+  fila: number; estado: "nuevo" | "existe" | "error"; motivo: string | null; targa?: string; nombre?: string;
+  datos: Record<string, unknown> | null;
+};
+type Vista = { nuevos: number; existentes: number; errores: number; totalFilas: number; filas: Fila[] };
+type Resultado = {
+  creados: number; actualizados: number; omitidos: number; errores: number; sinAcceso?: number;
+  accesos?: { email: string; password: string }[];
+};
+
+const ESTADO = { nuevo: { t: "Nuevo", c: "veh-ok" }, existe: { t: "Ya existe", c: "veh-aviso" }, error: { t: "Error", c: "veh-mal" } } as const;
+const MAX_MOSTRAR = 300;
+
+const listaApps = (d: Record<string, unknown> | null) => {
+  if (!d) return "";
+  if (Array.isArray(d.ver)) return (d.ver as string[]).join(", ");
+  const a = d.apps as Record<string, string> | undefined;
+  return a ? Object.entries(a).map(([k, v]) => `${k}:${v}`).join(", ") : "";
+};
+
+// Importar con Excel en tres pasos: elegir archivo, revisar la vista previa y confirmar. El archivo no se guarda en ningún sitio.
+export default function ImportarExcel({ tipo }: { tipo: Tipo }) {
+  const [archivo, setArchivo] = useState<File | null>(null);
+  const [vista, setVista] = useState<Vista | null>(null);
+  const [resultado, setResultado] = useState<Resultado | null>(null);
+  const [modo, setModo] = useState<"omitir" | "actualizar">("omitir");
+  const [crearAccesos, setCrearAccesos] = useState(false);
+  const [trabajando, setTrabajando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const esFlota = tipo === "flota";
+
+  async function enviar(accion: "vista-previa" | "confirmar") {
+    if (!archivo) return;
+    setTrabajando(true);
+    setError(null);
+    try {
+      const fd = new FormData();
+      fd.append("archivo", archivo);
+      fd.append("modo", modo);
+      if (crearAccesos) fd.append("crearAccesos", "1");
+      const r = await fetch(`/api/importar/${tipo}/${accion}`, { method: "POST", body: fd });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setError(j.error ?? "No se pudo completar. Inténtalo de nuevo."); return; }
+      if (accion === "vista-previa") { setVista(j as Vista); setResultado(null); }
+      else { setResultado(j as Resultado); setVista(null); }
+    } catch {
+      setError("No se pudo conectar. Inténtalo de nuevo.");
+    } finally {
+      setTrabajando(false);
+    }
+  }
+
+  const reiniciar = () => { setArchivo(null); setVista(null); setResultado(null); setError(null); setCrearAccesos(false); };
+  const aImportar = vista ? vista.nuevos + (modo === "actualizar" ? vista.existentes : 0) : 0;
+  const filas = vista ? [...vista.filas].sort((a, b) => (a.estado === "error" ? 0 : 1) - (b.estado === "error" ? 0 : 1) || a.fila - b.fila) : [];
+
+  return (
+    <div style={{ display: "grid", gap: 16 }}>
+      {error && <p className="err" role="alert">{error}</p>}
+
+      {!vista && !resultado && (
+        <section className="card" style={{ display: "grid", gap: 12 }}>
+          <h2 style={{ margin: 0, fontSize: 16 }}>1. Elige el archivo</h2>
+          <p className="muted" style={{ margin: 0 }}>
+            Excel (.xlsx) o CSV, de hasta 2 MB y 2000 filas. <a href={`/api/importar/plantilla/${tipo}`}>Descargar la plantilla con un ejemplo</a>.
+            El archivo se revisa en el momento y <strong>no se guarda</strong>.
+          </p>
+          <input type="file" accept=".xlsx,.csv" aria-label="Archivo de Excel" onChange={(e) => setArchivo(e.target.files?.[0] ?? null)} />
+          <div><button type="button" disabled={!archivo || trabajando} onClick={() => void enviar("vista-previa")}>{trabajando ? "Revisando…" : "Revisar el archivo"}</button></div>
+        </section>
+      )}
+
+      {vista && (
+        <>
+          <section className="card" style={{ display: "grid", gap: 10 }}>
+            <h2 style={{ margin: 0, fontSize: 16 }}>2. Revisa antes de guardar</h2>
+            <p style={{ margin: 0 }}>
+              {vista.totalFilas} filas leídas: <span className="veh-badge veh-ok">{vista.nuevos} nuevas</span>{" "}
+              <span className="veh-badge veh-aviso">{vista.existentes} ya existen</span>{" "}
+              <span className="veh-badge veh-mal">{vista.errores} con error</span>
+            </p>
+            {vista.errores > 0 && <p className="muted" style={{ margin: 0 }}>Las filas con error <strong>no se importan</strong>; corrígelas en el Excel y vuelve a subirlo, o importa solo las correctas.</p>}
+            {vista.existentes > 0 && (
+              <fieldset style={{ border: 0, padding: 0, margin: 0, display: "grid", gap: 6 }}>
+                <legend className="muted">Las que ya existen:</legend>
+                <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <input type="radio" name="modo" checked={modo === "omitir"} onChange={() => setModo("omitir")} /> Omitirlas (no tocar lo que ya hay)
+                </label>
+                <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <input type="radio" name="modo" checked={modo === "actualizar"} onChange={() => setModo("actualizar")} /> Actualizarlas (las celdas vacías no borran datos)
+                </label>
+              </fieldset>
+            )}
+            {!esFlota && (
+              <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <input type="checkbox" checked={crearAccesos} onChange={(e) => setCrearAccesos(e.target.checked)} />
+                Crear accesos con contraseña temporal para las filas con «Crear acceso = sí» (se muestran una sola vez al terminar)
+              </label>
+            )}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="button" disabled={trabajando || aImportar === 0} onClick={() => void enviar("confirmar")}>
+                {trabajando ? "Guardando…" : `Confirmar e importar (${aImportar})`}
+              </button>
+              <button type="button" className="ghost" disabled={trabajando} onClick={reiniciar}>Cancelar</button>
+            </div>
+          </section>
+
+          <section className="card" style={{ overflowX: "auto" }}>
+            <table style={{ borderCollapse: "collapse", width: "100%" }}>
+              <thead>
+                <tr>
+                  {["Fila", "Estado", esFlota ? "Placa" : "Nombre", esFlota ? "Vehículo" : "Puesto", esFlota ? "Chofer · GPS" : "Correo", "Apps", "Motivo"].map((h) => (
+                    <th key={h} style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid var(--line)", whiteSpace: "nowrap" }}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filas.slice(0, MAX_MOSTRAR).map((f) => {
+                  const d = f.datos ?? {};
+                  const td = { padding: "6px 8px", borderBottom: "1px solid var(--line)", verticalAlign: "top" } as const;
+                  return (
+                    <tr key={f.fila}>
+                      <td style={td}>{f.fila}</td>
+                      <td style={td}><span className={`veh-badge ${ESTADO[f.estado].c}`}>{ESTADO[f.estado].t}</span></td>
+                      <td style={td}>{esFlota ? f.targa : f.nombre}</td>
+                      <td style={td}>{esFlota ? [d.marca, d.modelo, d.anio].filter(Boolean).join(" ") : String(d.puesto ?? "")}</td>
+                      <td style={td}>{esFlota ? [d.choferHabitual, d.gps].filter((x) => x !== undefined && x !== null && x !== "").join(" · ") : String(d.email ?? "")}</td>
+                      <td style={td}>{listaApps(f.datos)}</td>
+                      <td style={{ ...td, color: f.estado === "error" ? "var(--bad)" : undefined }}>{f.motivo ?? ""}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {filas.length > MAX_MOSTRAR && <p className="muted">Se muestran las primeras {MAX_MOSTRAR} filas (primero las que tienen error).</p>}
+          </section>
+        </>
+      )}
+
+      {resultado && (
+        <section className="card" style={{ display: "grid", gap: 10 }} role="status">
+          <h2 style={{ margin: 0, fontSize: 16 }}>3. Importación terminada</h2>
+          <p style={{ margin: 0 }}>
+            <strong>{resultado.creados}</strong> creados · <strong>{resultado.actualizados}</strong> actualizados · <strong>{resultado.omitidos}</strong> omitidos ·{" "}
+            <strong>{resultado.errores}</strong> con error (no importados). Queda anotado en Actividad.
+          </p>
+          {resultado.accesos && resultado.accesos.length > 0 && (
+            <div className="card" style={{ display: "grid", gap: 6 }}>
+              <strong>Accesos creados: contraseñas temporales (se muestran UNA sola vez)</strong>
+              <p className="muted" style={{ margin: 0 }}>Cópialas ahora y entrégalas a cada persona. Tendrán que cambiarla al entrar. No se guardan en ningún sitio.</p>
+              <button type="button" className="ghost" onClick={() => void navigator.clipboard?.writeText(resultado.accesos!.map((a) => `${a.email}\t${a.password}`).join("\n"))}>Copiar la lista</button>
+              <div style={{ overflowX: "auto" }}>
+                {resultado.accesos.map((a) => (
+                  <div key={a.email} style={{ display: "flex", gap: 12, padding: "4px 0", borderBottom: "1px solid var(--line)" }}>
+                    <span style={{ minWidth: 220 }}>{a.email}</span><code>{a.password}</code>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {!!resultado.sinAcceso && <p className="muted" style={{ margin: 0 }}>{resultado.sinAcceso} accesos no se crearon por el límite de 100 por importación; vuelve a importar el resto.</p>}
+          <div><button type="button" onClick={reiniciar}>Importar otro archivo</button></div>
+        </section>
+      )}
+    </div>
+  );
+}

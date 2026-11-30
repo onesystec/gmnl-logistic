@@ -67,6 +67,7 @@ export default async function Trabajadores({ searchParams }: { searchParams: Pro
           <p className="muted">Base de datos no conectada: no se pueden guardar trabajadores.</p>
         ) : (
           <>
+            <p style={{ margin: 0 }}><Link className="btn" href="/trabajadores/importar">Importar Excel</Link></p>
             <WorkerList items={items} />
             <details className="card">
               <summary>Nuevo trabajador</summary>
