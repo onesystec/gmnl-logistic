@@ -12,6 +12,7 @@ export type VehicleCard = {
   activo: boolean;
   movimiento: string; // texto: En marcha, Parado, Sin señal, Sin GPS
   movimientoClase: string; // veh-ok, veh-aviso, veh-gris
+  docs: { tipo: string; clase: string; texto: string; titulo: string }[]; // un chip por documento
   avisoTexto: string | null;
   avisoClase: string | null;
   apps: string[]; // ids de las apps en las que se ve
@@ -107,11 +108,12 @@ export default function VehicleList({ items, apps, puedeActivar = false }: { ite
                 <span className={`veh-badge ${v.movimientoClase}`}>{v.movimiento}</span>
                 {!v.activo && <span className="veh-badge veh-gris">Inactivo</span>}
                 {v.estado && v.estado !== "activo" && ESTADOS[v.estado] && <span className={`veh-badge ${ESTADOS[v.estado].c}`}>{ESTADOS[v.estado].t}</span>}
-                <span className={`veh-badge ${v.tieneGps ? "veh-ok" : "veh-gris"}`}>{v.tieneGps ? "GPS" : "Sin GPS"}</span>
                 {v.apps.length > 0 && <span className="veh-badge veh-gris">{v.apps.length} {v.apps.length === 1 ? "app" : "apps"}</span>}
                 {v.apps.includes("trasporti") && <span className="veh-badge veh-ok">Trasporti</span>}
                 {v.apps.includes("farmacia") && <span className="veh-badge veh-ok">Farmacia</span>}
-                {v.avisoTexto && <span className={`veh-badge ${v.avisoClase}`}>{v.avisoTexto}</span>}
+              </span>
+              <span style={{ display: "flex", gap: 4, flexWrap: "wrap" }} aria-label="Documentos del vehículo">
+                {v.docs.map((d) => <span key={d.tipo} className={`veh-badge ${d.clase}`} title={d.titulo} aria-label={d.titulo} style={{ fontSize: 11 }}>{d.texto}</span>)}
               </span>
             </Link>
           ))}
