@@ -9,7 +9,7 @@ import { docEstado, isDocTipo, normalizeTargaInput, parseEntero, parseFecha } fr
 import { MAX_DOC, MAX_FOTO, validarDataUrl } from "@/lib/dataUrl";
 import { audit } from "@/lib/auditDb";
 import { canon } from "@/lib/verification";
-import { setTitular, aplicarDatosLeidos, createVehicle, placaDuplicada, deleteDoc, setFoto, deleteVehicle, getVehicle, saveDoc, updateVehicle, type VehicleData } from "@/lib/vehiclesDb";
+import { setTitular, aplicarDatosLeidos, createVehicle, placaDuplicada, setFoto, getVehicle, saveDoc, updateVehicle, type VehicleData } from "@/lib/vehiclesDb";
 
 const texto = (v: FormDataEntryValue | null, max = 120) => {
   const s = String(v ?? "").trim().slice(0, max);
@@ -133,12 +133,6 @@ export async function POST(req: Request) {
       await setFoto(id, foto);
       return back("foto_ok");
     }
-    if (accion === "quitar_documento") {
-      const tipo = String(form.get("tipo") ?? "");
-      if (!isDocTipo(tipo)) return back("datos");
-      await deleteDoc(id, tipo);
-      return back("doc_quitado");
-    }
     if (accion === "asignar") {
       const v = await getVehicle(id);
       if (!v) return go("/flota", "datos");
@@ -154,11 +148,6 @@ export async function POST(req: Request) {
       if (km === undefined || !esDia(desde)) return back("datos");
       await ponerKmBase(id, km, km === null ? null : desde);
       return back("guardado");
-    }
-    if (accion === "borrar") {
-      if (session.role !== "admin") return back("sin_permiso");
-      await deleteVehicle(id);
-      return go("/flota", "borrado");
     }
   } catch (e) {
     const dup = String((e as { message?: string })?.message ?? "").includes("duplicate");
