@@ -16,45 +16,86 @@ const sinAcentos = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "");
 export const norm = (s: unknown) => sinAcentos(String(s ?? "")).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const celda = (fila: string[], i: number | undefined) => (i === undefined ? "" : String(fila[i] ?? "").trim());
 
-// ---- Columnas: nombre del título (normalizado) -> campo ----
+// ---- Columnas: nombre del título (normalizado: sin mayúsculas, acentos, guiones ni espacios sobrantes) -> campo ----
+// Se aceptan sinónimos en español, italiano e inglés.
 type Spec = Record<string, string[]>;
 const COLS_VEHICULOS: Spec = {
-  targa: ["placa", "matricula", "targa", "patente"],
-  marca: ["marca"],
-  modelo: ["modelo", "modello"],
-  anio: ["ano", "anio", "year"],
-  tipo: ["tipo"],
-  chofer: ["chofer habitual", "chofer", "conductor"],
+  codigo: ["cod", "codigo", "codice", "code", "cod interno", "codigo interno"],
+  targa: ["placa", "matricula", "targa", "patente", "plate", "license plate"],
+  marca: ["marca", "make", "brand"],
+  modelo: ["modelo", "modello", "model"],
+  mezzo: ["mezzo", "veicolo", "vehiculo", "vehicle", "marca y modelo", "marca modelo"],
+  anio: ["ano", "anio", "anno", "year"],
+  tipo: ["tipo", "tipologia", "type"],
+  empresa: ["azienda", "empresa", "grupo", "societa", "propietario", "company"],
+  estado: ["status", "estado", "stato"],
+  activo: ["activo", "attivo", "active", "activa"],
+  fechaCompra: ["data aquisto registro", "data acquisto registro", "data acquisto", "data aquisto", "fecha compra", "fecha de compra", "fecha de registro"],
+  inicioSeguro: ["inizio assicurazione", "inicio seguro", "inicio de seguro", "inicio assicurazione"],
+  semestre1: ["primo semestre", "primer semestre", "1 semestre", "1er semestre"],
+  semestre2: ["secondo semestre", "segundo semestre", "2 semestre", "2do semestre"],
+  revision: ["revisione", "revision", "vencimiento revision", "scadenza revisione"],
+  chofer: ["chofer habitual", "chofer", "conductor", "responsabile", "autista", "conducente", "driver"],
   gps: ["gps", "proveedor gps", "proveedor de gps", "proveedor"],
   apps: ["apps", "aplicaciones", "visible en", "apps ver", "apps donde se activa"],
   appsEditar: ["apps editar", "editar en", "aplicaciones editar"],
-  activo: ["activo", "estado"],
 };
+export const CAMPOS_VEHICULOS: { id: string; nombre: string }[] = [
+  { id: "codigo", nombre: "Código interno" }, { id: "targa", nombre: "Placa" }, { id: "marca", nombre: "Marca" }, { id: "modelo", nombre: "Modelo" },
+  { id: "mezzo", nombre: "Marca y modelo juntos" }, { id: "anio", nombre: "Año" }, { id: "tipo", nombre: "Tipo" }, { id: "empresa", nombre: "Empresa / grupo" },
+  { id: "estado", nombre: "Estado (texto libre)" }, { id: "activo", nombre: "Activo (sí/no)" }, { id: "fechaCompra", nombre: "Fecha de compra" },
+  { id: "inicioSeguro", nombre: "Inicio del seguro" }, { id: "semestre1", nombre: "Seguro: 1.er semestre" }, { id: "semestre2", nombre: "Seguro: 2.º semestre" },
+  { id: "revision", nombre: "Revisión (vencimiento)" }, { id: "chofer", nombre: "Chofer habitual" }, { id: "gps", nombre: "GPS" },
+  { id: "apps", nombre: "Apps (ver)" }, { id: "appsEditar", nombre: "Apps (editar)" },
+];
 const COLS_TRABAJADORES: Spec = {
-  nombre: ["nombre"],
-  apellidos: ["apellidos", "apellido"],
-  puesto: ["puesto", "cargo"],
-  telefono: ["telefono", "tel", "movil", "celular"],
-  email: ["email", "correo", "correo electronico", "e mail"],
-  estado: ["estado", "activo"],
-  vehiculo: ["vehiculo habitual", "vehiculo", "placa", "matricula"],
-  notas: ["notas", "observaciones"],
+  nombre: ["nombre", "nome", "name", "first name"],
+  apellidos: ["apellidos", "apellido", "cognome", "surname", "last name"],
+  puesto: ["puesto", "cargo", "ruolo", "mansione", "role", "position"],
+  telefono: ["telefono", "tel", "movil", "celular", "cellulare", "phone", "mobile"],
+  email: ["email", "correo", "correo electronico", "e mail", "mail", "posta elettronica"],
+  estado: ["estado", "activo", "stato", "attivo", "status"],
+  vehiculo: ["vehiculo habitual", "vehiculo", "placa", "matricula", "targa", "veicolo"],
+  notas: ["notas", "observaciones", "note", "osservazioni"],
   apps: ["apps", "aplicaciones", "acceso a", "acceso a apps"],
   crearAcceso: ["crear acceso", "acceso", "crear usuario"],
   rol: ["rol", "rol de acceso"],
 };
+export const CAMPOS_TRABAJADORES: { id: string; nombre: string }[] = [
+  { id: "nombre", nombre: "Nombre" }, { id: "apellidos", nombre: "Apellidos" }, { id: "puesto", nombre: "Puesto" }, { id: "telefono", nombre: "Teléfono" },
+  { id: "email", nombre: "Correo" }, { id: "estado", nombre: "Estado" }, { id: "vehiculo", nombre: "Vehículo habitual" }, { id: "notas", nombre: "Notas" },
+  { id: "apps", nombre: "Apps" }, { id: "crearAcceso", nombre: "Crear acceso" }, { id: "rol", nombre: "Rol" },
+];
 
-function mapear(matriz: Matriz, spec: Spec, obligatorio: string): { cols: Record<string, number>; cabecera: number } | null {
-  for (let i = 0; i < Math.min(matriz.length, 6); i++) {
+export type ColumnaInfo = { indice: number; titulo: string; campo: string | null };
+export type Mapeo = Record<string, string>; // índice de columna -> campo ("" = ignorar)
+
+// Busca la fila de encabezados (la que reconoce más columnas, aunque haya títulos encima o columnas vacías a la izquierda)
+// y aplica la asignación manual encima de lo reconocido. Devuelve también la lista de columnas para mostrarla.
+function mapear(matriz: Matriz, spec: Spec, obligatorios: string[], manual?: Mapeo): { cols: Record<string, number>; cabecera: number; columnas: ColumnaInfo[]; falta: boolean } {
+  const lector = (i: number) => {
     const cols: Record<string, number> = {};
-    matriz[i].forEach((t, j) => {
+    (matriz[i] ?? []).forEach((t, j) => {
       const n = norm(t);
       if (!n) return;
       for (const [campo, nombres] of Object.entries(spec)) if (!(campo in cols) && nombres.includes(n)) { cols[campo] = j; break; }
     });
-    if (obligatorio in cols) return { cols, cabecera: i };
+    return cols;
+  };
+  let cabecera = 0, cols = lector(0), mejor = Object.keys(cols).length;
+  for (let i = 1; i < Math.min(matriz.length, 25); i++) {
+    const c = lector(i);
+    if (Object.keys(c).length > mejor) { cabecera = i; cols = c; mejor = Object.keys(c).length; }
   }
-  return null;
+  for (const [idx, campo] of Object.entries(manual ?? {})) {
+    const j = Number(idx);
+    if (!Number.isInteger(j) || j < 0) continue;
+    for (const k of Object.keys(cols)) if (cols[k] === j) delete cols[k];
+    if (campo && campo in spec) cols[campo] = j;
+  }
+  const inverso = new Map(Object.entries(cols).map(([k, j]) => [j, k]));
+  const columnas: ColumnaInfo[] = (matriz[cabecera] ?? []).map((t, j) => ({ indice: j, titulo: String(t ?? "").trim(), campo: inverso.get(j) ?? null })).filter((c) => c.titulo || c.campo);
+  return { cols, cabecera, columnas, falta: !obligatorios.some((o) => o in cols) };
 }
 
 const SI = new Set(["si", "s", "yes", "y", "1", "true", "x", "activo", "activa"]);
@@ -95,38 +136,109 @@ export function parseApps(texto: string): { apps: EventApp[]; nivel: Nivel | nul
 const uniq = <T,>(a: T[]) => [...new Set(a)];
 
 // =============== VEHÍCULOS ===============
+export type EstadoVehiculo = "activo" | "en_mecanica" | "prestamo" | "leasing" | "baja" | "otro";
+export const ESTADOS_VEHICULO: Record<EstadoVehiculo, string> = { activo: "Activo", en_mecanica: "En mecánica", prestamo: "En préstamo", leasing: "Leasing", baja: "De baja", otro: "Otro" };
+
+// Texto libre ("EN MECANICA MOTOR MALOGRADO, LUGAR VENEZIA", "FURGON EN PRESTITO PER SERVIZIOS"...) -> estado normalizado.
+export function normalizarEstado(texto: string): EstadoVehiculo | null {
+  const n = norm(texto);
+  if (!n || n.replace(/ /g, "").match(/^\?+$/)) return null;
+  if (/(mecanic|officina|taller|malogrado|guasto|averia)/.test(n)) return "en_mecanica";
+  if (/(prestit|prestamo|prestado|in prestito)/.test(n)) return "prestamo";
+  if (/leasing/.test(n)) return "leasing";
+  if (/^(baja|de baja|venduto|vendido|inactiv)/.test(n)) return "baja";
+  if (/^activ/.test(n) || /^attiv/.test(n)) return "activo";
+  return "otro";
+}
+
+// "GAMONAL RSL" -> "GAMONAL SRL"; el resto se guarda en mayúsculas.
+export function normalizarEmpresa(texto: string): string | null {
+  const t = texto.trim().replace(/\s+/g, " ");
+  if (!t || /^\?+$/.test(t)) return null;
+  const u = t.toUpperCase();
+  return u === "GAMONAL RSL" || u === "GAMONAL S.R.L." || u === "GAMONAL S.R.L" ? "GAMONAL SRL" : u;
+}
+
+const MARCAS = ["MERCEDES BENZ", "ALFA ROMEO", "LAND ROVER", "VOLKSWAGEN", "CITROEN", "HYUNDAI", "RENAULT", "PEUGEOT", "MERCEDES", "TOYOTA", "SUZUKI", "NISSAN", "SUBARU", "YAMAHA", "HONDA", "LANCIA", "IVECO", "OPEL", "FORD", "FIAT", "AUDI", "SEAT", "SKODA", "KIA", "BMW", "DACIA", "ISUZU", "IZUSU", "PIAGGIO", "VW", "WV"];
+const MARCA_ALIAS: Record<string, string> = { VW: "VOLKSWAGEN", WV: "VOLKSWAGEN", IZUSU: "ISUZU", "MERCEDES BENZ": "MERCEDES" };
+
+// "LANCIA YPSILON" -> marca LANCIA, modelo YPSILON. Si la primera palabra no es una marca conocida, todo va a "Modelo". "???" = vacío.
+export function separarMezzo(texto: string): { marca: string | null; modelo: string | null } {
+  const t = texto.trim().replace(/\s+/g, " ");
+  if (!t || /^\?+$/.test(t)) return { marca: null, modelo: null };
+  const u = t.toUpperCase();
+  for (const m of MARCAS) {
+    if (u === m || u.startsWith(m + " ")) {
+      const resto = t.slice(m.length).trim();
+      return { marca: MARCA_ALIAS[m] ?? m, modelo: resto || null };
+    }
+  }
+  return { marca: null, modelo: t };
+}
+
+// Fechas de Excel: serial (45292), "2026-03-15" o "15/03/2026". Devuelve "AAAA-MM-DD", null si está vacía, undefined si no se entiende.
+export function parseFechaImport(texto: string): string | null | undefined {
+  const t = texto.trim();
+  if (!t || /^\?+$/.test(t)) return null;
+  const valida = (y: number, m: number, d: number) => {
+    const f = new Date(Date.UTC(y, m - 1, d));
+    return y >= 1990 && y <= 2100 && f.getUTCFullYear() === y && f.getUTCMonth() === m - 1 && f.getUTCDate() === d ? f.toISOString().slice(0, 10) : undefined;
+  };
+  let r = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
+  if (r) return valida(+r[1], +r[2], +r[3]);
+  r = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2}|\d{4})$/.exec(t);
+  if (r) return valida(r[3].length === 2 ? 2000 + +r[3] : +r[3], +r[2], +r[1]);
+  if (/^\d{5}(\.\d+)?$/.test(t)) {
+    const f = new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(t)) * 86_400_000);
+    return valida(f.getUTCFullYear(), f.getUTCMonth() + 1, f.getUTCDate());
+  }
+  return undefined;
+}
+
 export type VehiculoImport = {
   targa: string; marca: string | null; modelo: string | null; anio: number | null; tipo: string | null; choferHabitual: string | null;
   gps: "velocity" | "onetrack" | "mock" | null | undefined; // undefined = no se toca; null = automático
   activo: boolean | null; ver: EventApp[]; editar: EventApp[]; // activo null = celda vacía: al crear es sí, al actualizar no se toca
+  codigo: string | null; empresa: string | null; estado: EstadoVehiculo | null; estadoNota: string | null; fechaCompra: string | null;
+  seguroVence: string | null; seguroNota: string | null; revisionVence: string | null; pendiente: boolean;
 };
-export type FilaVehiculo = { fila: number; estado: EstadoFila; motivo: string | null; targa: string; datos: VehiculoImport | null };
-export type ResultadoParseo<T> = { ok: true; filas: T[]; totalFilas: number } | { ok: false; error: string };
+export type FilaVehiculo = { fila: number; estado: EstadoFila; motivo: string | null; aviso: string | null; targa: string; datos: VehiculoImport | null };
+export type ResultadoParseo<T> = { ok: true; filas: T[]; totalFilas: number; columnas: ColumnaInfo[] } | { ok: false; error: string; columnas?: ColumnaInfo[] };
 
 const GPS_VALIDOS = new Set(["velocity", "onetrack", "mock"]);
 
-export function parseVehiculos(matriz: Matriz, existentes: Set<string>, anioMax = new Date().getFullYear() + 1): ResultadoParseo<FilaVehiculo> {
-  const m = mapear(matriz, COLS_VEHICULOS, "targa");
-  if (!m) return { ok: false, error: "No encuentro la columna de la placa (Placa, Matrícula, Targa o Patente) en las primeras filas." };
+export function parseVehiculos(matriz: Matriz, existentes: Set<string>, anioMax = new Date().getFullYear() + 1, manual?: Mapeo): ResultadoParseo<FilaVehiculo> {
+  const m = mapear(matriz, COLS_VEHICULOS, ["targa", "codigo"], manual);
+  if (m.falta) return { ok: false, error: "No encuentro la columna de la placa ni del código (Placa, Matrícula, Targa, Patente, Cod…). Asígnala a mano abajo.", columnas: m.columnas };
   const datos = matriz.slice(m.cabecera + 1).map((f, i) => ({ f, n: m.cabecera + 2 + i })).filter(({ f }) => f.some((c) => String(c ?? "").trim() !== ""));
-  if (datos.length > MAX_FILAS) return { ok: false, error: `El archivo tiene ${datos.length} filas con datos; el máximo es ${MAX_FILAS}.` };
+  if (datos.length > MAX_FILAS) return { ok: false, error: `El archivo tiene ${datos.length} filas con datos; el máximo es ${MAX_FILAS}.`, columnas: m.columnas };
   const vistas = new Map<string, number>();
   const filas: FilaVehiculo[] = datos.map(({ f, n }) => {
-    const err = (motivo: string, targa = ""): FilaVehiculo => ({ fila: n, estado: "error", motivo, targa, datos: null });
-    const targa = canon(celda(f, m.cols.targa));
-    if (!targa) return err("Falta la placa.");
-    if (targa.length < 5 || targa.length > 10) return err(`La placa «${celda(f, m.cols.targa)}» no es válida (5 a 10 letras y números).`, targa);
-    if (vistas.has(targa)) return err(`La placa ${targa} ya está en la fila ${vistas.get(targa)} de este archivo.`, targa);
-    vistas.set(targa, n);
+    const err = (motivo: string, targa = ""): FilaVehiculo => ({ fila: n, estado: "error", motivo, aviso: null, targa, datos: null });
+    const codigoTxt = celda(f, m.cols.codigo);
+    const codigo = codigoTxt && !/^\?+$/.test(codigoTxt) ? codigoTxt.toUpperCase().slice(0, 30) : null;
+    let targa = canon(celda(f, m.cols.targa));
+    let pendiente = false;
+    if (!targa) {
+      if (!codigo) return err("Falta la placa" + (m.cols.targa === undefined ? " (no hay columna de placa asignada)." : ` (columna «${(matriz[m.cabecera]?.[m.cols.targa] ?? "").trim() || "Placa"}» vacía o con «???»).`));
+      targa = `PEND-${canon(codigo)}`;
+      pendiente = true;
+    }
+    if (!pendiente && (targa.length < 5 || targa.length > 10)) return err(`La placa «${celda(f, m.cols.targa)}» no es válida (5 a 10 letras y números).`, targa);
+    const clave = canon(targa);
+    if (vistas.has(clave)) return err(`${pendiente ? `El código ${codigo}` : `La placa ${targa}`} ya está en la fila ${vistas.get(clave)} de este archivo.`, targa);
+    vistas.set(clave, n);
     const txt = (campo: string, max: number): string | null | undefined => {
       const v = celda(f, m.cols[campo]);
-      return v.length > max ? undefined : v || null;
+      return v.length > max ? undefined : v && !/^\?+$/.test(v) ? v : null;
     };
-    const marca = txt("marca", 60); const modelo = txt("modelo", 60); const tipo = txt("tipo", 40); const chofer = txt("chofer", 80);
+    let marca = txt("marca", 60); let modelo = txt("modelo", 60); const tipo = txt("tipo", 40); const chofer = txt("chofer", 80);
     if (marca === undefined || modelo === undefined || tipo === undefined || chofer === undefined) return err("Algún texto es demasiado largo.", targa);
+    const mezzo = celda(f, m.cols.mezzo);
+    if (mezzo) { const sep = separarMezzo(mezzo); marca = marca ?? sep.marca; modelo = modelo ?? sep.modelo; }
     let anio: number | null = null;
     const anioTxt = celda(f, m.cols.anio).replace(/\.0+$/, "");
-    if (anioTxt) {
+    if (anioTxt && !/^\?+$/.test(anioTxt)) {
       if (!/^\d{4}$/.test(anioTxt) || Number(anioTxt) < 1950 || Number(anioTxt) > anioMax) return err(`El año «${anioTxt}» no es válido.`, targa);
       anio = Number(anioTxt);
     }
@@ -137,9 +249,16 @@ export function parseVehiculos(matriz: Matriz, existentes: Set<string>, anioMax 
       else if (GPS_VALIDOS.has(gpsTxt)) gps = gpsTxt as "velocity" | "onetrack" | "mock";
       else return err(`GPS «${celda(f, m.cols.gps)}» desconocido (usa velocity, onetrack, mock o automático).`, targa);
     }
+    const estadoTxt = celda(f, m.cols.estado);
+    const estado = normalizarEstado(estadoTxt);
     const activoTxt = celda(f, m.cols.activo);
-    const activo = activoTxt ? parseSiNo(activoTxt, true) : null;
+    const activo: boolean | null | undefined = activoTxt ? parseSiNo(activoTxt, true) : estado === "baja" ? false : null;
     if (activo === undefined) return err(`Activo «${activoTxt}» no se entiende (usa sí o no).`, targa);
+    const fecha = (campo: string): string | null | undefined => parseFechaImport(celda(f, m.cols[campo]));
+    const fechas = { fechaCompra: fecha("fechaCompra"), inicio: fecha("inicioSeguro"), s1: fecha("semestre1"), s2: fecha("semestre2"), revision: fecha("revision") };
+    for (const [campo, v] of Object.entries({ fechaCompra: fechas.fechaCompra, inicioSeguro: fechas.inicio, semestre1: fechas.s1, semestre2: fechas.s2, revision: fechas.revision })) {
+      if (v === undefined) return err(`La fecha «${celda(f, m.cols[campo])}» no se entiende (usa dd/mm/aaaa).`, targa);
+    }
     const leerApps = (campo: string) => {
       const t = celda(f, m.cols[campo]);
       if (!t) return [] as EventApp[];
@@ -150,12 +269,21 @@ export function parseVehiculos(matriz: Matriz, existentes: Set<string>, anioMax 
     const ver = leerApps("apps"); const editar = leerApps("appsEditar");
     if (typeof ver === "string") return err(ver, targa);
     if (typeof editar === "string") return err(editar, targa);
+    const semestres = [fechas.s1, fechas.s2].filter((x): x is string => !!x).sort();
+    const avisos: string[] = [];
+    if (pendiente) avisos.push(`Placa pendiente: se guarda con el código ${codigo}; edítala cuando la tengas.`);
+    const nota = estadoTxt && !/^\?+$/.test(estadoTxt) && estado !== "activo" ? estadoTxt.slice(0, 300) : null;
     return {
-      fila: n, estado: existentes.has(targa) ? "existe" : "nuevo", motivo: null, targa,
-      datos: { targa, marca, modelo, anio, tipo, choferHabitual: chofer, gps, activo, ver: uniq([...ver, ...editar]), editar },
+      fila: n, estado: existentes.has(clave) ? "existe" : "nuevo", motivo: null, aviso: avisos.join(" ") || null, targa,
+      datos: {
+        targa, marca, modelo, anio, tipo, choferHabitual: chofer, gps, activo, ver: uniq([...ver, ...editar]), editar,
+        codigo, empresa: normalizarEmpresa(celda(f, m.cols.empresa)), estado, estadoNota: nota, fechaCompra: fechas.fechaCompra ?? null,
+        seguroVence: semestres.at(-1) ?? null, seguroNota: fechas.inicio ? `Inicio ${fechas.inicio}${semestres.length ? ` · semestres ${semestres.join(" / ")}` : ""}` : null,
+        revisionVence: fechas.revision ?? null, pendiente,
+      },
     };
   });
-  return { ok: true, filas, totalFilas: datos.length };
+  return { ok: true, filas, totalFilas: datos.length, columnas: m.columnas };
 }
 
 // =============== TRABAJADORES ===============
@@ -177,9 +305,9 @@ const ROL_ALIAS: Record<string, TrabajadorImport["rol"]> = {
   admin: "admin", administrador: "admin", oficina: "oficina", lectura: "lectura", "solo lectura": "lectura",
 };
 
-export function parseTrabajadores(matriz: Matriz, existentes: TrabajadorExistente[]): ResultadoParseo<FilaTrabajador> {
-  const m = mapear(matriz, COLS_TRABAJADORES, "nombre");
-  if (!m) return { ok: false, error: "No encuentro la columna Nombre en las primeras filas." };
+export function parseTrabajadores(matriz: Matriz, existentes: TrabajadorExistente[], manual?: Mapeo): ResultadoParseo<FilaTrabajador> {
+  const m = mapear(matriz, COLS_TRABAJADORES, ["nombre"], manual);
+  if (m.falta) return { ok: false, error: "No encuentro la columna Nombre (Nombre, Nome…). Asígnala a mano abajo.", columnas: m.columnas };
   const datos = matriz.slice(m.cabecera + 1).map((f, i) => ({ f, n: m.cabecera + 2 + i })).filter(({ f }) => f.some((c) => String(c ?? "").trim() !== ""));
   if (datos.length > MAX_FILAS) return { ok: false, error: `El archivo tiene ${datos.length} filas con datos; el máximo es ${MAX_FILAS}.` };
   const porEmail = new Map(existentes.filter((e) => e.email).map((e) => [e.email!.toLowerCase(), e]));
@@ -237,7 +365,7 @@ export function parseTrabajadores(matriz: Matriz, existentes: TrabajadorExistent
       datos: { nombre, apellidos, puesto, telefono, email, activo, vehiculoHabitual, notas, apps, crearAcceso: crear, rol },
     };
   });
-  return { ok: true, filas, totalFilas: datos.length };
+  return { ok: true, filas, totalFilas: datos.length, columnas: m.columnas };
 }
 
 export function resumen<T extends { estado: EstadoFila }>(filas: T[]) {

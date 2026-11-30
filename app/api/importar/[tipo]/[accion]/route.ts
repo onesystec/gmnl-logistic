@@ -1,6 +1,6 @@
 import { getSession } from "@/lib/auth";
 import { dbEnabled, ensureSchema, sql } from "@/lib/db";
-import { parseTrabajadores, parseVehiculos, resumen, type Matriz } from "@/lib/importar";
+import { CAMPOS_TRABAJADORES, CAMPOS_VEHICULOS, parseTrabajadores, parseVehiculos, resumen, type Matriz } from "@/lib/importar";
 import { confirmarTrabajadores, confirmarVehiculos, type Modo } from "@/lib/importarDb";
 import { leerMatriz } from "@/lib/importarXlsx";
 import { canon } from "@/lib/verification";
@@ -26,25 +26,33 @@ export async function POST(req: Request, ctx: { params: Promise<{ tipo: string; 
   const archivo = form?.get("archivo");
   if (!(archivo instanceof File)) return json({ error: "Falta el archivo." }, 400);
   if (archivo.size > 2 * 1024 * 1024) return json({ error: "El archivo pesa más de 2 MB." }, 413);
-  const lectura = await leerMatriz(archivo.name, Buffer.from(await archivo.arrayBuffer()));
+  const hojaPedida = String(form?.get("hoja") ?? "") || undefined;
+  const lectura = await leerMatriz(archivo.name, Buffer.from(await archivo.arrayBuffer()), hojaPedida);
   if (!lectura.ok) return json({ error: lectura.error }, 422);
   const matriz: Matriz = lectura.matriz;
+  // Asignación manual de columnas: {"3":"tipo","5":""}. Solo se aceptan textos sencillos.
+  let mapeo: Record<string, string> | undefined;
+  try {
+    const crudo = JSON.parse(String(form?.get("mapeo") ?? "{}")) as Record<string, unknown>;
+    mapeo = Object.fromEntries(Object.entries(crudo).filter(([k, v]) => /^\d{1,3}$/.test(k) && typeof v === "string" && v.length < 30)) as Record<string, string>;
+  } catch { mapeo = undefined; }
+  const meta = { hojas: lectura.hojas, hoja: lectura.hoja };
   await ensureSchema();
 
   const modo: Modo = String(form?.get("modo") ?? "omitir") === "actualizar" ? "actualizar" : "omitir";
   try {
     if (tipo === "flota") {
       const existentes = new Set(((await sql()`SELECT targa FROM vehicles`) as { targa: string }[]).map((r) => canon(r.targa)));
-      const r = parseVehiculos(matriz, existentes);
-      if (!r.ok) return json({ error: r.error }, 422);
-      if (accion === "vista-previa") return json({ tipo, ...resumen(r.filas), totalFilas: r.totalFilas, filas: r.filas });
+      const r = parseVehiculos(matriz, existentes, undefined, mapeo);
+      if (!r.ok) return json({ error: r.error, columnas: r.columnas, ...meta, campos: tipo === "flota" ? CAMPOS_VEHICULOS : CAMPOS_TRABAJADORES }, 422);
+      if (accion === "vista-previa") return json({ tipo, ...resumen(r.filas), totalFilas: r.totalFilas, filas: r.filas, columnas: r.columnas, ...meta, campos: tipo === "flota" ? CAMPOS_VEHICULOS : CAMPOS_TRABAJADORES });
       const res = await confirmarVehiculos(r.filas, modo, session.email, archivo.name);
       return json({ tipo, ...res, errores: resumen(r.filas).errores });
     }
     const existentes = (await listWorkers()).map((w) => ({ id: w.id, email: w.email, nombre: w.nombre, apellidos: w.apellidos }));
-    const r = parseTrabajadores(matriz, existentes);
-    if (!r.ok) return json({ error: r.error }, 422);
-    if (accion === "vista-previa") return json({ tipo, ...resumen(r.filas), totalFilas: r.totalFilas, filas: r.filas });
+    const r = parseTrabajadores(matriz, existentes, mapeo);
+    if (!r.ok) return json({ error: r.error, columnas: r.columnas, ...meta, campos: tipo === "flota" ? CAMPOS_VEHICULOS : CAMPOS_TRABAJADORES }, 422);
+    if (accion === "vista-previa") return json({ tipo, ...resumen(r.filas), totalFilas: r.totalFilas, filas: r.filas, columnas: r.columnas, ...meta, campos: tipo === "flota" ? CAMPOS_VEHICULOS : CAMPOS_TRABAJADORES });
     const crearAccesos = String(form?.get("crearAccesos") ?? "") === "1";
     const res = await confirmarTrabajadores(r.filas, modo, crearAccesos, session.email, archivo.name);
     return json({ tipo, ...res, errores: resumen(r.filas).errores });

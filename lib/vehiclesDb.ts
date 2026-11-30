@@ -14,12 +14,16 @@ export type VehicleData = {
   proximoServiceKm: number | null;
   notas: string | null;
 };
-export type Vehicle = VehicleData & { id: number; targa: string; docs: VehicleDoc[]; gpsProvider: string | null };
+export type Vehicle = VehicleData & {
+  id: number; targa: string; docs: VehicleDoc[]; gpsProvider: string | null;
+  codigo: string | null; empresa: string | null; estado: string | null; estadoNota: string | null; placaPendiente: boolean;
+};
 
 type Row = {
   id: number; targa: string; marca: string | null; modelo: string | null; activo: boolean; tipo: string | null;
   anio: number | null; combustible: string | null; vin: string | null; chofer_habitual: string | null;
   km_registrados: number | null; proximo_service_km: number | null; notas: string | null; gps_provider: string | null;
+  codigo: string | null; empresa: string | null; estado: string | null; estado_nota: string | null; placa_pendiente: boolean;
 };
 type DocRow = { vehicle_id: number; tipo: string; vence: string | null; numero: string | null };
 
@@ -27,6 +31,7 @@ const toVehicle = (r: Row, docs: VehicleDoc[]): Vehicle => ({
   id: r.id, targa: r.targa, marca: r.marca, modelo: r.modelo, activo: r.activo, tipo: r.tipo, anio: r.anio,
   combustible: r.combustible, vin: r.vin, choferHabitual: r.chofer_habitual, kmRegistrados: r.km_registrados,
   proximoServiceKm: r.proximo_service_km, notas: r.notas, docs, gpsProvider: r.gps_provider,
+  codigo: r.codigo ?? null, empresa: r.empresa ?? null, estado: r.estado ?? null, estadoNota: r.estado_nota ?? null, placaPendiente: r.placa_pendiente ?? false,
 });
 
 const toDocs = (rows: DocRow[]): VehicleDoc[] =>
@@ -66,7 +71,7 @@ export async function createVehicle(targa: string, d: VehicleData): Promise<numb
 export async function updateVehicle(id: number, targa: string, d: VehicleData): Promise<void> {
   await ensureSchema();
   await sql()`
-    UPDATE vehicles SET targa = ${normalizeTargaInput(targa)}, marca = ${d.marca}, modelo = ${d.modelo}, activo = ${d.activo},
+    UPDATE vehicles SET targa = ${normalizeTargaInput(targa)}, placa_pendiente = ${normalizeTargaInput(targa).startsWith("PEND-")}, marca = ${d.marca}, modelo = ${d.modelo}, activo = ${d.activo},
       tipo = ${d.tipo}, anio = ${d.anio}, combustible = ${d.combustible}, vin = ${d.vin}, chofer_habitual = ${d.choferHabitual},
       km_registrados = ${d.kmRegistrados}, proximo_service_km = ${d.proximoServiceKm}, notas = ${d.notas}
     WHERE id = ${id}`;

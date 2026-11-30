@@ -33,6 +33,7 @@ const ETIQUETA: Record<DocEstado, { clase: string; texto: (d: number | null) => 
   sin_fecha: { clase: "veh-gris", texto: () => "Sin fecha" },
 };
 
+const ESTADO_TEXTO: Record<string, string> = { activo: "Activo", en_mecanica: "En mecánica", prestamo: "En préstamo", leasing: "Leasing", baja: "De baja", otro: "Otro estado" };
 const fecha = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
 const miles = (n: number | null) => (n == null ? "—" : n.toLocaleString("it-IT"));
 
@@ -67,7 +68,13 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
 
           <div className="veh-cabecera">
             <div>
-              <span className="veh-placa">{v.targa}</span>
+              {(v.codigo || v.empresa || v.estado) && (
+                <span className="muted" style={{ display: "block", fontSize: 12 }}>
+                  {[v.codigo, v.empresa, v.estado ? ESTADO_TEXTO[v.estado] : null].filter(Boolean).join(" · ")}{v.estadoNota ? ` — ${v.estadoNota}` : ""}
+                </span>
+              )}
+              <span className="veh-placa">{v.placaPendiente ? "Placa pendiente" : v.targa}</span>
+              {v.placaPendiente && <span className="veh-badge veh-aviso" style={{ marginLeft: 8 }}>Edita la placa cuando la tengas (se guarda como {v.targa})</span>}
               <h1>{titulo}</h1>
               <span className="muted">{[v.tipo, v.anio, v.combustible].filter(Boolean).join(" · ") || "Sin datos"}</span>
             </div>

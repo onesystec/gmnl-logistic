@@ -13,32 +13,47 @@ export function tamanoDescomprimido(b: Buffer): number {
   return total;
 }
 
-export type Lectura = { ok: true; matriz: Matriz } | { ok: false; error: string };
+export type Hoja = { nombre: string; filas: number };
+export type Lectura = { ok: true; matriz: Matriz; hojas: Hoja[]; hoja: string } | { ok: false; error: string };
 
-// Lee el archivo subido en memoria (no se guarda en ningún sitio). Acepta .xlsx y .csv.
-export async function leerMatriz(nombre: string, datos: Buffer): Promise<Lectura> {
+const dos = (n: number) => String(n).padStart(2, "0");
+const textoCelda = (c: ExcelJS.Cell): string => {
+  const v = c.value;
+  if (v instanceof Date) return `${v.getUTCFullYear()}-${dos(v.getUTCMonth() + 1)}-${dos(v.getUTCDate())}`; // las fechas llegan como AAAA-MM-DD
+  return String(c.text ?? "").trim();
+};
+
+// Hoja por defecto: la llamada "TOTAL…" si existe; si no, la que tiene más filas con datos.
+export function hojaPorDefecto(hojas: Hoja[]): string | null {
+  return (hojas.find((h) => /total/i.test(h.nombre) && h.filas > 0) ?? [...hojas].sort((a, b) => b.filas - a.filas)[0])?.nombre ?? null;
+}
+
+// Lee el archivo subido en memoria (no se guarda en ningún sitio). Acepta .xlsx y .csv. `hoja`: nombre de la hoja a leer.
+export async function leerMatriz(nombre: string, datos: Buffer, hoja?: string): Promise<Lectura> {
   if (datos.length === 0) return { ok: false, error: "El archivo está vacío." };
   if (datos.length > MAX_BYTES) return { ok: false, error: "El archivo pesa más de 2 MB." };
   const n = nombre.toLowerCase();
-  if (n.endsWith(".csv")) return { ok: true, matriz: parseCsv(datos.toString("utf8")).slice(0, MAX_FILAS + 10) };
+  if (n.endsWith(".csv")) return { ok: true, matriz: parseCsv(datos.toString("utf8")).slice(0, MAX_FILAS + 10), hojas: [{ nombre: "CSV", filas: 0 }], hoja: "CSV" };
   if (!n.endsWith(".xlsx")) return { ok: false, error: "Sube un archivo Excel (.xlsx) o un CSV." };
-  if (datos.readUInt32LE(0) !== 0x04034b50) return { ok: false, error: "El archivo no parece un Excel .xlsx válido." };
+  if (datos.length < 4 || datos.readUInt32LE(0) !== 0x04034b50) return { ok: false, error: "El archivo no parece un Excel .xlsx válido." };
   if (tamanoDescomprimido(datos) > MAX_DESCOMPRIMIDO) return { ok: false, error: "El archivo es demasiado grande al abrirse." };
   try {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(datos as unknown as Parameters<typeof wb.xlsx.load>[0]);
-    const ws = wb.worksheets[0];
-    if (!ws) return { ok: false, error: "El Excel no tiene hojas." };
-    const filas = Math.min(ws.rowCount, MAX_FILAS + 10);
+    if (wb.worksheets.length === 0) return { ok: false, error: "El Excel no tiene hojas." };
+    const hojas: Hoja[] = wb.worksheets.map((w) => ({ nombre: w.name, filas: w.actualRowCount }));
+    const elegida = hoja && hojas.some((h) => h.nombre === hoja) ? hoja : hojaPorDefecto(hojas)!;
+    const ws = wb.getWorksheet(elegida)!;
+    const filas = Math.min(ws.rowCount, MAX_FILAS + 30);
     const cols = Math.min(ws.columnCount, MAX_COLUMNAS);
     const matriz: Matriz = [];
     for (let r = 1; r <= filas; r++) {
       const row = ws.getRow(r);
       const fila: string[] = [];
-      for (let c = 1; c <= cols; c++) fila.push(String(row.getCell(c).text ?? "").trim());
+      for (let c = 1; c <= cols; c++) fila.push(textoCelda(row.getCell(c)));
       matriz.push(fila);
     }
-    return { ok: true, matriz };
+    return { ok: true, matriz, hojas, hoja: elegida };
   } catch {
     return { ok: false, error: "No se pudo leer el Excel. Comprueba que no esté protegido con contraseña ni dañado." };
   }
