@@ -59,6 +59,11 @@ export function ensureSchema(): Promise<void> {
         detalles JSONB,
         UNIQUE (app, evento_id)
       )`;
+    await db`
+      CREATE TABLE IF NOT EXISTS actividad_vista (
+        email TEXT PRIMARY KEY,
+        last_id BIGINT NOT NULL DEFAULT 0
+      )`;
     await db`CREATE INDEX IF NOT EXISTS eventos_app_fecha ON eventos (app, fecha DESC)`;
     await db`CREATE INDEX IF NOT EXISTS eventos_entidad ON eventos (entidad, entidad_id)`;
     await db`CREATE INDEX IF NOT EXISTS eventos_usuario ON eventos (usuario)`;

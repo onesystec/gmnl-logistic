@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Campana from "./Campana";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -58,6 +59,7 @@ export default function Nav({ email, role }: Props) {
             {l.label}
           </Link>
         ))}
+        {role !== "lectura" && <Campana />}
         <form method="post" action="/api/auth/logout" className="menu-user">
           <Link href="/cuenta" className="menu-yo" onClick={() => setOpen(false)}>
             {yo?.avatar && (

@@ -80,3 +80,5 @@ details.card > summary { cursor: pointer; font-weight: 600; }
 button.danger { background: var(--bad); border-color: var(--bad); }
 textarea { font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
 .menu a.menu-yo { display: inline-flex; align-items: center; gap: 8px; border-bottom: 0; }
+.menu a.campana { position: relative; display: inline-flex; align-items: center; border-bottom: 0; font-size: 18px; }
+.campana-n { position: absolute; top: -6px; right: -10px; background: var(--bad); color: #fff; border-radius: 999px; font-size: 11px; font-weight: 700; padding: 0 5px; min-width: 18px; text-align: center; line-height: 18px; }
