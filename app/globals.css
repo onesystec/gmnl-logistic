@@ -153,3 +153,19 @@ a.campana { position: relative; display: inline-flex; align-items: center; font-
 .top .tema-ctl label { flex-direction: row; align-items: center; gap: 4px; font-size: 12px; }
 .aviso-prueba { background: color-mix(in srgb, var(--warn) 22%, var(--panel)); color: var(--ink); border-bottom: 2px solid var(--warn); padding: 8px 16px; font-size: 13px; }
 .aviso-prueba code { background: var(--bg); padding: 0 4px; border-radius: 4px; }
+
+/* ---- Respuesta al toque y esqueletos de carga ---- */
+a, button, input, select, textarea, summary, label { touch-action: manipulation; }
+html { -webkit-tap-highlight-color: transparent; }
+button, .btn, select, input:not([type="checkbox"]):not([type="radio"]) { min-height: 40px; }
+@media (pointer: coarse) {
+  button, .btn, select, input:not([type="checkbox"]):not([type="radio"]), .sb-enlace { min-height: 44px; }
+  input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; }
+}
+button.enviando { opacity: .7; cursor: progress; }
+button.enviando::after { content: " …"; }
+.esq { background: linear-gradient(90deg, var(--line), color-mix(in srgb, var(--line) 40%, var(--panel)), var(--line)); background-size: 200% 100%; animation: esq 1.2s linear infinite; border-radius: 8px; }
+.esq-enlace { height: 40px; }
+.sb-esqueleto { pointer-events: none; }
+@keyframes esq { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .esq { animation: none; } }

@@ -1,7 +1,8 @@
+import { Suspense } from "react";
 import Nav from "@/components/Nav";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
-import { getProviders, mergePositions } from "@/lib/gps";
+import { leerPosiciones } from "@/lib/gps";
 import { speedLimit, summarizeFleet } from "@/lib/alerts";
 import EstadoFuentes from "@/components/EstadoFuentes";
 import { dbEnabled } from "@/lib/db";
@@ -16,17 +17,9 @@ export default async function Panel() {
   if (!session) redirect("/login");
   if (session.mc) redirect("/cuenta?m=primer_ingreso");
 
-  const { positions, errors } = await mergePositions(getProviders());
+  const { positions, errors } = await leerPosiciones();
   const limit = speedLimit();
   const s = summarizeFleet(positions, limit);
-
-  // Estado de las conexiones (administración y oficina) y número de incoherencias por revisar (administración).
-  const datos = session.role !== "lectura" ? await cargar().catch(() => null) : null;
-  let incoherencias: number | null = null;
-  if (datos && session.role === "admin") {
-    const revisadas = dbEnabled() ? await listReviewed().catch(() => new Set<string>()) : new Set<string>();
-    incoherencias = contarPendientes(verificar(datos.entrada), revisadas);
-  }
 
   const kpis = [
     { label: "Camiones", value: s.total },
@@ -52,15 +45,13 @@ export default async function Panel() {
               <div style={{ fontSize: 28, fontWeight: 700 }}>{k.value}</div>
             </div>
           ))}
-          {incoherencias !== null && (
-            <a className="card" href="/verificacion" style={{ color: "inherit", textDecoration: "none" }}>
-              <div className="muted">Incoherencias por revisar</div>
-              <div style={{ fontSize: 28, fontWeight: 700, color: incoherencias > 0 ? "var(--warn)" : "var(--ok)" }}>{incoherencias}</div>
-              <div className="muted">Ver la verificación de datos →</div>
-            </a>
-          )}
         </section>
-        {datos && <EstadoFuentes estados={datos.estados} />}
+        {session.role !== "lectura" && (
+          // Lo lento (leer Trasporti, cruzar fuentes) llega después: el resto del Panel se ve al instante.
+          <Suspense fallback={<div className="esq" style={{ height: 120 }} role="status" aria-label="Cargando conexiones" />}>
+            <ConexionesYVerificacion admin={session.role === "admin"} />
+          </Suspense>
+        )}
         <section className="card">
           <h2 style={{ marginTop: 0, fontSize: 16 }}>Alertas ({s.alertas.length})</h2>
           {s.alertas.length === 0 ? (
@@ -79,6 +70,28 @@ export default async function Panel() {
           </p>
         </section>
       </main>
+    </>
+  );
+}
+
+async function ConexionesYVerificacion({ admin }: { admin: boolean }) {
+  const datos = await cargar().catch(() => null);
+  if (!datos) return null;
+  let incoherencias: number | null = null;
+  if (admin) {
+    const revisadas = dbEnabled() ? await listReviewed().catch(() => new Set<string>()) : new Set<string>();
+    incoherencias = contarPendientes(verificar(datos.entrada), revisadas);
+  }
+  return (
+    <>
+      {incoherencias !== null && (
+        <a className="card" href="/verificacion" style={{ color: "inherit", textDecoration: "none", display: "block" }}>
+          <div className="muted">Incoherencias por revisar</div>
+          <div style={{ fontSize: 28, fontWeight: 700, color: incoherencias > 0 ? "var(--warn)" : "var(--ok)" }}>{incoherencias}</div>
+          <div className="muted">Ver la verificación de datos →</div>
+        </a>
+      )}
+      <EstadoFuentes estados={datos.estados} />
     </>
   );
 }

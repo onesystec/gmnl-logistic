@@ -5,7 +5,7 @@ import VehicleForm from "@/components/VehicleForm";
 import VehicleList, { type VehicleCard } from "@/components/VehicleList";
 import { getSession } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
-import { getProviders, mergePositions } from "@/lib/gps";
+import { leerPosiciones } from "@/lib/gps";
 import { avisoMasUrgente, avisoTexto, movimiento, MOVIMIENTO_TEXTO, type Movimiento } from "@/lib/vehicles";
 import { listVehicles, type Vehicle } from "@/lib/vehiclesDb";
 import { listAssignments } from "@/lib/assignDb";
@@ -54,7 +54,7 @@ export default async function Flota({ searchParams }: { searchParams: Promise<{ 
 
   const hayBd = dbEnabled();
   const [vehicles, asignaciones] = hayBd ? await Promise.all([listVehicles(), listAssignments()]) : [[], new Map<number, Matriz>()];
-  const gps = await mergePositions(getProviders()).catch(() => null);
+  const gps = await leerPosiciones().catch(() => null);
   const porTarga = new Map((gps?.positions ?? []).map((p) => [p.targa, p]));
   const items = vehicles.map((v) => card(v, movimiento(porTarga.get(v.targa)), asignaciones.get(v.id)));
   const conFicha = new Set(vehicles.map((v) => v.targa));

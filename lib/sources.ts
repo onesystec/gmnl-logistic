@@ -1,6 +1,6 @@
 import { listAssignments, ultimasComunicaciones } from "./assignDb";
 import { dbEnabled } from "./db";
-import { buildProviders } from "./gps";
+import { buildProviders, conTiempo, PROVEEDOR_TIMEOUT_MS } from "./gps";
 import { HUB_APPS } from "./hubApps";
 import { baseUrl, loadTrasporti } from "./trasporti";
 import { listVehicles } from "./vehiclesDb";
@@ -52,7 +52,7 @@ export async function cargar(env: Record<string, string | undefined> = process.e
     providers.map(async (p) => {
       const t0 = Date.now();
       try {
-        return { name: p.name, ok: true, ms: ms(t0), pos: await p.listPositions(), error: "" };
+        return { name: p.name, ok: true, ms: ms(t0), pos: await conTiempo(p.listPositions(), PROVEEDOR_TIMEOUT_MS, p.name), error: "" };
       } catch (e) {
         return { name: p.name, ok: false, ms: ms(t0), pos: [], error: e instanceof Error ? e.message : "error" };
       }
@@ -101,7 +101,7 @@ export async function cargar(env: Record<string, string | undefined> = process.e
   } else {
     const t0 = Date.now();
     try {
-      const d = await loadTrasporti(env);
+      const d = await loadTrasporti(env, new Date(), 5000); // una fuente lenta no cuelga la página
       trasporti = { choferes: d.choferes, servicios: d.servicios };
       estados.push({
         id: "trasporti", nombre: "ONE DRIVER Express (Trasporti)", estado: "ok", latenciaMs: ms(t0),

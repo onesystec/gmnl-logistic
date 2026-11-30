@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import FormGuard from "@/components/FormGuard";
 import { SCRIPT_TEMA } from "@/lib/tema";
 
 export const metadata: Metadata = {
@@ -15,7 +16,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Pone el modo y el tema antes de pintar, para que no parpadee. Texto fijo, sin datos del usuario. */}
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <FormGuard />
+      </body>
     </html>
   );
 }

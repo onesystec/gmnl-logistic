@@ -5,7 +5,7 @@ import FlotaTabs from "@/components/FlotaTabs";
 import VehicleForm from "@/components/VehicleForm";
 import { getSession } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
-import { getProviders, mergePositions } from "@/lib/gps";
+import { leerPosiciones } from "@/lib/gps";
 import { DOC_TIPOS, docEstado, movimiento, MOVIMIENTO_TEXTO, type DocEstado } from "@/lib/vehicles";
 import { getVehicle } from "@/lib/vehiclesDb";
 import { getAssignment } from "@/lib/assignDb";
@@ -51,7 +51,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
   const puedeEditar = session.role !== "lectura";
 
   const asignacion = await getAssignment(v.id);
-  const gps = await mergePositions(getProviders()).catch(() => null);
+  const gps = await leerPosiciones().catch(() => null);
   const pos = gps?.positions.find((p) => p.targa === v.targa);
   const mov = movimiento(pos);
   const movClase = { en_marcha: "veh-ok", parado: "veh-aviso", sin_senal: "veh-mal", sin_gps: "veh-gris" }[mov];
