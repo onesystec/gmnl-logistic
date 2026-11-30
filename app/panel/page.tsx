@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Nav from "@/components/Nav";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { getProviders, mergePositions } from "@/lib/gps";
@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function Panel() {
   const session = await getSession();
   if (!session) redirect("/login");
+  if (session.mc) redirect("/cuenta?m=primer_ingreso");
 
   const { positions, errors } = await mergePositions(getProviders());
   const limit = speedLimit();
@@ -23,17 +24,7 @@ export default async function Panel() {
 
   return (
     <>
-      <header className="top">
-        <nav style={{ display: "flex", gap: 16, alignItems: "center" }}>
-          <strong>GMNL Logistic</strong>
-          <Link href="/panel">Panel</Link>
-          <Link href="/">Mapa</Link>
-        </nav>
-        <form method="post" action="/api/auth/logout" style={{ display: "flex", gap: 12, alignItems: "center" }}>
-          <span className="muted">{session.email} · {session.role}</span>
-          <button className="ghost" type="submit">Salir</button>
-        </form>
-      </header>
+      <Nav email={session.email} role={session.role} />
       <main style={{ padding: 16, display: "grid", gap: 16, maxWidth: 960 }}>
         <h1>Panel general</h1>
         {errors.length > 0 && (

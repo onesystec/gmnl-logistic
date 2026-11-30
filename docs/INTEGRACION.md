@@ -93,3 +93,211 @@ Para volver atrás en cualquier app basta con borrar sus variables `HUB_URL` y `
 
 El módulo **Envíos** del hub lee de Trasporti `choferes` y `usos` (servicios) con la clave de servicio de Trasporti. Se
 activa con `TRASPORTI_API_URL` (dirección base sin `/api`) y `TRASPORTI_INTEGRATION_KEY` en Vercel.
+
+## 7. Eventos: las apps avisan al hub de cada cambio
+
+Cuando alguien crea, edita o borra algo en una app (chofer, vehículo, servicio, giro, factura…), la app puede avisar al hub
+con un **evento firmado**. El hub lo guarda como registro de auditoría: quién hizo qué, cuándo, y cómo era antes y
+después. Si el hub no responde, la app **sigue funcionando igual**: el aviso es secundario.
+
+### Claves (una por app)
+
+En Vercel (proyecto `gmnl-logistic`), una variable por app, de al menos 24 caracteres. La clave solo vive en Vercel y en la
+app que la usa; nunca en el repo ni en el chat.
+
+| App | Variable en el hub (Vercel) | Valor de `X-GMNL-App` |
+|---|---|---|
+| ONE DRIVER Express (Trasporti) | `HUB_EVENTS_KEY_TRASPORTI` | `trasporti` |
+| One Driver Salute (Farmacia) | `HUB_EVENTS_KEY_FARMACIA` | `farmacia` |
+| OneTrack | `HUB_EVENTS_KEY_ONETRACK` | `onetrack` |
+| Gamonal Finanzas | `HUB_EVENTS_KEY_FINANZAS` | `finanzas` |
+| MY SECRETARY | `HUB_EVENTS_KEY_SECRETARY` | `secretary` |
+
+Cada app guarda esa misma clave en su propio servidor como `HUB_EVENTS_KEY`, junto con `HUB_URL` (la dirección del hub).
+Para generar una: `openssl rand -hex 24`.
+
+### Llamada
+
+```
+POST https://gmnl-logistic.vercel.app/api/v1/eventos
+Content-Type: application/json
+X-GMNL-App: trasporti
+X-GMNL-Timestamp: 1780000000        (segundos Unix, hora actual)
+X-GMNL-Signature: <hex>             (HMAC-SHA256 de "<timestamp>.<cuerpo>" con la clave de la app)
+```
+
+El cuerpo se firma **tal cual se envía** (los mismos bytes). Si la fecha de la firma se aparta más de 5 minutos de la del
+hub, se rechaza (evita repeticiones).
+
+### Cuerpo
+
+```json
+{
+  "id": "trasporti-chofer-7-1780000000-a1b2",
+  "app": "trasporti",
+  "entidad": "chofer",
+  "entidadId": "7",
+  "accion": "editar",
+  "usuario": "ana@gamonaltrasporti.com",
+  "fecha": "2026-11-30T10:15:00Z",
+  "antes": { "telefono": "333 111 2222" },
+  "despues": { "telefono": "333 999 8888" },
+  "detalles": { "origen": "pantalla Choferes" }
+}
+```
+
+| Campo | Obligatorio | Significado |
+|---|---|---|
+| `id` | sí | Identificador único del evento (1–100 caracteres: letras, números, `. _ : -`). Si se reenvía con el mismo `id`, el hub no lo guarda dos veces |
+| `app` | no | Si se pone, debe coincidir con `X-GMNL-App` |
+| `entidad` | sí | Qué cambió: `chofer`, `vehiculo`, `servicio`, `giro`, `factura`… (minúsculas, números y `_`) |
+| `entidadId` | sí | Identificador de esa cosa en la app de origen |
+| `accion` | sí | `crear`, `editar` o `borrar` (también se aceptan `create`, `update`, `delete`) |
+| `usuario` | no | Quién lo hizo (correo o nombre) |
+| `fecha` | no | Cuándo ocurrió, ISO 8601. Si falta, la hora de recepción |
+| `antes`, `despues`, `detalles` | no | Objetos con los datos. Máximo 64 KB en total |
+
+### Respuestas
+
+| Código | Significado |
+|---|---|
+| 201 | Guardado (`{"recibido": true, "duplicado": false}`) |
+| 200 | Ya lo tenía (mismo `id`): no se guarda otra vez |
+| 400 / 422 | JSON inválido / campos incorrectos (el mensaje dice cuál) |
+| 401 | Falta la firma, es incorrecta o está fuera de fecha |
+| 413 | Cuerpo de más de 64 KB |
+| 503 | El hub no tiene clave para esa app o no tiene base de datos |
+
+### Ejemplo de firma (Node.js)
+
+```js
+import { createHmac, randomUUID } from "node:crypto";
+
+const body = JSON.stringify({ id: randomUUID(), entidad: "chofer", entidadId: "7", accion: "editar" });
+const timestamp = String(Math.floor(Date.now() / 1000));
+const signature = createHmac("sha256", process.env.HUB_EVENTS_KEY).update(`${timestamp}.${body}`).digest("hex");
+
+await fetch(`${process.env.HUB_URL}/api/v1/eventos`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", "X-GMNL-App": "trasporti", "X-GMNL-Timestamp": timestamp, "X-GMNL-Signature": signature },
+  body,
+  signal: AbortSignal.timeout(5000),
+}).catch(() => {}); // si el hub falla, la app sigue como si nada
+```
+
+Ejemplo con `curl` y `openssl`:
+
+```bash
+BODY='{"id":"prueba-1","entidad":"chofer","entidadId":"7","accion":"editar"}'
+TS=$(date +%s)
+SIG=$(printf '%s' "$TS.$BODY" | openssl dgst -sha256 -hmac "$HUB_EVENTS_KEY" -hex | sed 's/^.* //')
+curl -X POST "$HUB_URL/api/v1/eventos" -H "Content-Type: application/json" \
+  -H "X-GMNL-App: trasporti" -H "X-GMNL-Timestamp: $TS" -H "X-GMNL-Signature: $SIG" -d "$BODY"
+```
+
+## 8. Qué vehículos le corresponden a cada app
+
+En **Flota → ficha del vehículo → Aplicaciones y GPS** se elige, para cada vehículo, en qué apps aparece ("Ver") y si esa app
+puede editarlo ("Editar"; incluye "Ver"), y qué proveedor de GPS lo da (automático, `velocity`, `onetrack` o `mock`). Así,
+por ejemplo, One Driver Salute puede usar el GPS de OneTrack a través del hub. Cada cambio queda en **Actividad** (quién, antes y después).
+
+### Una clave por app
+
+Cada app tiene su propia clave de lectura, en Vercel: `GMNL_API_KEYS_FARMACIA`, `GMNL_API_KEYS_TRASPORTI`,
+`GMNL_API_KEYS_ONETRACK`, `GMNL_API_KEYS_FINANZAS`, `GMNL_API_KEYS_SECRETARY` (varias separadas por coma, mínimo 24
+caracteres cada una; `openssl rand -hex 24`). La app la envía en el header `X-Integration-Key`.
+
+- Con la clave de una app, `GET /api/v1/positions` devuelve **solo** los vehículos activos que tienen "Ver" para esa app.
+- La clave general de siempre (`GMNL_API_KEYS`) sigue funcionando igual que antes y devuelve todo. Cuando todas las apps
+  tengan su clave propia, se puede quitar.
+
+### Consultar los vehículos de una app
+
+```
+GET https://gmnl-logistic.vercel.app/api/v1/apps/<app>/vehiculos
+Header: X-Integration-Key: <clave de esa app>
+```
+
+`<app>` es `farmacia`, `trasporti`, `onetrack`, `finanzas` o `secretary`. Una app solo puede pedir los suyos (con la clave de otra, 401).
+
+```json
+{
+  "app": "farmacia",
+  "vehiculos": [
+    {
+      "targa": "AB123CD", "marca": "Fiat", "modelo": "Ducato", "tipo": "Furgón", "anio": 2021, "combustible": "Diésel",
+      "choferHabitual": "Ana Pérez", "activo": true,
+      "permisos": { "ver": true, "editar": false },
+      "gps": { "tiene": true, "proveedor": "onetrack", "ultimaPosicion": "2026-11-30T10:15:00.000Z" }
+    }
+  ],
+  "generatedAt": "2026-11-30T10:15:02.000Z"
+}
+```
+
+## 9. Qué personal tiene acceso a cada app
+
+En **Trabajadores → ficha → Aplicaciones** se marca, para cada persona, a qué apps tiene acceso y con qué nivel: **Ver**,
+**Editar** o **Administrar** (o ninguno), una, varias o todas. Los **perfiles predefinidos** (Administrador, Oficina, Chofer,
+Almacén, Solo lectura) fijan el rol de acceso al hub y el nivel en cada app; son editables en **Trabajadores → Plantillas
+de permisos** y se aplican al crear un acceso (o con "Aplicar perfil"). Cada cambio queda en **Actividad**.
+
+```
+GET https://gmnl-logistic.vercel.app/api/v1/apps/<app>/trabajadores
+Header: X-Integration-Key: <clave de esa app>   (la misma GMNL_API_KEYS_<APP> de la sección 8)
+```
+
+```json
+{
+  "app": "farmacia",
+  "trabajadores": [
+    { "id": 12, "nombre": "Ana", "apellidos": "Pérez", "puesto": "chofer", "telefono": "333 111 2222",
+      "email": "ana@gamonaltrasporti.com", "vehiculoHabitual": "AB123CD", "nivel": "ver" }
+  ],
+  "generatedAt": "2026-11-30T10:15:02.000Z"
+}
+```
+
+Solo trabajadores **activos** con acceso a esa app. Una app solo puede pedir los suyos (con la clave de otra, 401). El `nivel`
+es `ver`, `editar` o `admin`.
+
+## 10. Propagación: que un cambio en una app llegue a las otras
+
+El hub puede **reenviar** un cambio a otra app. Es opcional y está **apagado por defecto**.
+
+1. Una app avisa del cambio con un evento (sección 7).
+2. El hub busca **reglas** activas (`Propagación` en el menú, solo administradores): "cuando *Trasporti* cambie un *chofer*, avisar a *One Driver Salute*".
+3. Si el **interruptor de la app destino** está encendido (`HUB_PROPAGAR_<APP>=1` en Vercel) y tiene webhook
+   (`HUB_WEBHOOK_URL_<APP>` y `HUB_WEBHOOK_KEY_<APP>`, clave de 24+ caracteres), envía un **webhook firmado**. Si el interruptor
+   está apagado, la entrega queda anotada como "no enviada" y no sale nada.
+4. Cada intento queda registrado en la pantalla Propagación (enviado / falló / conflicto), con botón **Reintentar**. Los fallos
+   se reintentan con espera creciente (1, 5, 30 min, 2 h, 12 h; 5 intentos). Un programador puede llamar a
+   `GET /api/v1/propagacion/reintentar` con `Authorization: Bearer <HUB_CRON_KEY>` para reintentar solo.
+
+### Webhook que recibe la app destino
+
+```
+POST <HUB_WEBHOOK_URL_<APP>>
+Content-Type: application/json
+X-GMNL-Destino: farmacia
+X-GMNL-Timestamp: 1780000000
+X-GMNL-Signature: <hex>      (HMAC-SHA256 de "<timestamp>.<cuerpo>" con HUB_WEBHOOK_KEY_<APP>)
+```
+
+```json
+{ "evento": { "id": "...", "app": "trasporti", "entidad": "chofer", "entidadId": "7", "accion": "editar",
+              "usuario": "ana@...", "fecha": "...", "antes": {}, "despues": {}, "detalles": {} },
+  "origen": "trasporti", "destino": "farmacia", "reglaId": 3, "entregaId": 41 }
+```
+
+La app destino debe **verificar la firma y la fecha** (no más de 5 minutos), aplicar el cambio solo si no pisa datos suyos más
+recientes y responder:
+
+| Código | Significado |
+|---|---|
+| 2xx | Aplicado (o ya lo tenía) |
+| 409 | **Conflicto**: no lo aplicó para no pisar sus datos. El hub lo marca como conflicto, **lo anota en Actividad** y no reintenta |
+| otro | Error: el hub reintenta con espera creciente |
+
+**Sin pisar datos**: el hub nunca escribe en otra app por su cuenta; solo avisa, y cada app decide si aplica el cambio. Un fallo
+de una app no afecta al hub ni a las demás.
