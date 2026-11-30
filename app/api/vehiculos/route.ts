@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
 import { saveAssignment } from "@/lib/assignDb";
+import { esDia, hoyRoma } from "@/lib/km";
+import { ponerKmBase } from "@/lib/kmDb";
 import { isGpsProveedor, matrizDeForm } from "@/lib/hubApps";
 import { isDocTipo, normalizeTargaInput, parseEntero, parseFecha } from "@/lib/vehicles";
 import { createVehicle, deleteDoc, deleteVehicle, getVehicle, saveDoc, updateVehicle, type VehicleData } from "@/lib/vehiclesDb";
@@ -75,6 +77,14 @@ export async function POST(req: Request) {
       if (gps && !isGpsProveedor(gps)) return back("datos");
       await saveAssignment(id, v.targa, matrizDeForm((n) => (form.get(n) === null ? null : String(form.get(n)))), gps || null, session.email, v.gpsProvider);
       return back("asignado");
+    }
+    if (accion === "km_base") {
+      const crudo = String(form.get("km_base") ?? "").trim();
+      const km = crudo === "" ? null : parseEntero(crudo);
+      const desde = String(form.get("km_base_desde") ?? "") || hoyRoma();
+      if (km === undefined || !esDia(desde)) return back("datos");
+      await ponerKmBase(id, km, km === null ? null : desde);
+      return back("guardado");
     }
     if (accion === "borrar") {
       if (session.role !== "admin") return back("sin_permiso");
