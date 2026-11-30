@@ -88,3 +88,24 @@ export const MOVIMIENTO_TEXTO: Record<Movimiento, string> = {
   sin_senal: "Sin señal",
   sin_gps: "Sin GPS",
 };
+
+export type ChipDoc = { tipo: DocTipo; icono: string; clase: "veh-ok" | "veh-mal" | "veh-aviso"; texto: string; titulo: string };
+const NOMBRE_CORTO: Record<DocTipo, string> = { seguro: "Seguro", revision: "Revisión", bollo: "Bollo", libretto: "Libretto", otro: "Otro" };
+
+// Un chip por documento para las tarjetas de Flota. Verde: subido y vigente. Rojo: falta. Ámbar: vencido o vence en 30 días.
+// El texto lleva siempre una palabra y un símbolo, para que no dependa solo del color. «Otro» solo sale si existe.
+export function chipsDocumentos(docs: { tipo: DocTipo; vence: string | null; tieneArchivo?: boolean }[], now = new Date()): ChipDoc[] {
+  const por = new Map(docs.map((d) => [d.tipo, d]));
+  const tipos: DocTipo[] = ["seguro", "revision", "bollo", "libretto", ...(por.has("otro") ? (["otro"] as DocTipo[]) : [])];
+  return tipos.map((tipo) => {
+    const n = NOMBRE_CORTO[tipo];
+    const d = por.get(tipo);
+    if (!d) return { tipo, icono: "✕", clase: "veh-mal", texto: `${n}: falta`, titulo: `${n}: no está subido` };
+    if (tipo === "libretto" && !d.vence) return { tipo, icono: "✓", clase: "veh-ok", texto: `${n} ✓`, titulo: `${n}: subido (sin vencimiento)` };
+    const e = docEstado(d.vence, now);
+    if (e.estado === "vencido") return { tipo, icono: "!", clase: "veh-aviso", texto: `${n}: vencido`, titulo: `${n}: vencido hace ${Math.abs(e.dias ?? 0)} día(s)` };
+    if (e.estado === "por_vencer") return { tipo, icono: "!", clase: "veh-aviso", texto: `${n}: ${e.dias === 0 ? "vence hoy" : `${e.dias} d`}`, titulo: `${n}: vence en ${e.dias} día(s)` };
+    if (e.estado === "sin_fecha") return { tipo, icono: "?", clase: "veh-aviso", texto: `${n}: sin fecha`, titulo: `${n}: subido pero sin fecha de vencimiento` };
+    return { tipo, icono: "✓", clase: "veh-ok", texto: `${n} ✓`, titulo: `${n}: vigente hasta ${d.vence}` };
+  });
+}

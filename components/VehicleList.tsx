@@ -13,6 +13,7 @@ export type VehicleCard = {
   activo: boolean;
   movimiento: string; // texto: En marcha, Parado, Sin señal, Sin GPS
   movimientoClase: string; // veh-ok, veh-aviso, veh-gris
+  docs: { tipo: string; clase: string; texto: string; titulo: string }[]; // un chip por documento
   avisoTexto: string | null;
   avisoClase: string | null;
   apps: string[]; // ids de las apps en las que se ve
@@ -96,25 +97,39 @@ export default function VehicleList({ items, apps, puedeActivar = false }: { ite
           {shown.map((v) => (
             <Link key={v.id} href={`/flota/${v.id}`} className={v.activo ? "veh-card" : "veh-card inactivo"} style={{ position: "relative" }}>
               {puedeActivar && (
-                <input type="checkbox" aria-label={`Seleccionar ${v.targa}`} checked={sel.includes(v.id)} style={{ position: "absolute", top: 8, left: 8, zIndex: 2, width: 20, height: 20 }}
+                <input type="checkbox" aria-label={`Seleccionar ${v.targa}`} checked={sel.includes(v.id)} style={{ position: "absolute", top: 6, right: 6, zIndex: 2, width: 18, height: 18 }}
                   onClick={(e) => e.stopPropagation()} onChange={(e) => setSel(e.target.checked ? [...sel, v.id] : sel.filter((x) => x !== v.id))} />
               )}
-              <div className="veh-foto">{v.tieneFoto ? <img src={`/api/vehiculos/${v.id}/foto`} alt="" loading="lazy" /> : <span aria-hidden="true">🚐</span>}</div>
-              <span className="veh-placa">{v.pendiente ? "Placa pendiente" : v.targa}</span>
-              {(v.codigo || v.empresa) && <span className="muted" style={{ fontSize: 12 }}>{[v.codigo, v.empresa].filter(Boolean).join(" · ")}</span>}
-              <strong>{v.titulo}</strong>
-              <span className="muted">{v.detalle}</span>
-              <span className="muted" style={{ fontSize: 12 }}>{v.chofer ? `👤 ${v.chofer}` : "Libre hoy"}</span>
-              <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <span className={`veh-badge ${v.movimientoClase}`}>{v.movimiento}</span>
-                {!v.activo && <span className="veh-badge veh-gris">Inactivo</span>}
-                {v.estado && v.estado !== "activo" && ESTADOS[v.estado] && <span className={`veh-badge ${ESTADOS[v.estado].c}`}>{ESTADOS[v.estado].t}</span>}
-                <span className={`veh-badge ${v.tieneGps ? "veh-ok" : "veh-gris"}`}>{v.tieneGps ? "GPS" : "Sin GPS"}</span>
-                {v.apps.length > 0 && <span className="veh-badge veh-gris">{v.apps.length} {v.apps.length === 1 ? "app" : "apps"}</span>}
-                {v.apps.includes("trasporti") && <span className="veh-badge veh-ok">Trasporti</span>}
-                {v.apps.includes("farmacia") && <span className="veh-badge veh-ok">Farmacia</span>}
-                {v.avisoTexto && <span className={`veh-badge ${v.avisoClase}`}>{v.avisoTexto}</span>}
-              </span>
+              {puedeActivar && (
+                <span className="veh-menu" onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+                  <button type="button" className="ghost veh-menu-btn" aria-label={`Más acciones de ${v.targa}`} aria-expanded={menu === v.id} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMenu(menu === v.id ? null : v.id); }}>⋯</button>
+                  {menu === v.id && (
+                    <span className="veh-menu-lista" role="menu">
+                      <BotonBorrar accion="vehiculo_archivar" id={v.id} etiqueta="Archivar (dar de baja)" discreto mensaje={`¿Archivar ${v.targa}? Quedará de baja y se desactivará en Trasporti y Farmacia.`} />
+                      <BotonBorrar accion="vehiculo_eliminar" id={v.id} peligro discreto etiqueta="Eliminar definitivamente…" escribir={v.targa} mensaje={`Esto no se puede deshacer.\nSe borrará ${v.targa} con su foto, sus documentos y su historial.`} />
+                    </span>
+                  )}
+                </span>
+              )}
+              <div className="veh-card-fila">
+                <div className="veh-card-izq">
+                  <div className="veh-mini">{v.tieneFoto ? <img src={`/api/vehiculos/${v.id}/foto`} alt="" loading="lazy" /> : <span aria-hidden="true">🚐</span>}</div>
+                  <div className="veh-card-texto">
+                    <span className="veh-placa">{v.pendiente ? "Placa pendiente" : v.targa}</span>
+                    <strong>{v.titulo}</strong>
+                    <span className="muted" style={{ fontSize: 12 }}>{[v.codigo, v.empresa, v.detalle !== "Sin datos" ? v.detalle : null].filter(Boolean).join(" · ")}</span>
+                    <span className="muted" style={{ fontSize: 12 }}>{v.chofer ? `👤 ${v.chofer}` : "Libre hoy"}</span>
+                  </div>
+                </div>
+                <div className="veh-card-chips">
+                  <span className={`veh-badge ${v.movimientoClase}`}>{v.movimiento}</span>
+                  {!v.activo && <span className="veh-badge veh-gris">Inactivo</span>}
+                  {v.estado && v.estado !== "activo" && ESTADOS[v.estado] && <span className={`veh-badge ${ESTADOS[v.estado].c}`}>{ESTADOS[v.estado].t}</span>}
+                  {v.apps.includes("trasporti") && <span className="veh-badge veh-ok">Trasporti</span>}
+                  {v.apps.includes("farmacia") && <span className="veh-badge veh-ok">Farmacia</span>}
+                  {v.docs.map((d) => <span key={d.tipo} className={`veh-badge ${d.clase}`} title={d.titulo} aria-label={d.titulo}>{d.texto}</span>)}
+                </div>
+              </div>
             </Link>
           ))}
         </div>

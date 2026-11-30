@@ -64,7 +64,7 @@ a { color: var(--link); }
 .tabs a[aria-current="page"] { border-color: var(--line); background: var(--bg); font-weight: 600; margin-bottom: -1px; }
 .veh-herramientas { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
 .veh-herramientas input[type="search"] { flex: 1 1 220px; min-width: 0; }
-.veh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.veh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 10px; }
 .veh-card { display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--panel); color: inherit; text-decoration: none; border: 1.5px solid var(--line); border-radius: 14px; }
 .veh-card:hover { border-color: var(--accent); }
 .veh-card.inactivo { opacity: 0.6; }
@@ -199,6 +199,15 @@ button.enviando::after { content: " …"; }
 .veh-chips { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; }
 @media (max-width: 700px) { .veh-numeros { grid-template-columns: repeat(2, 1fr); } .veh-cabecera { flex-direction: column; align-items: flex-start; } }
 
+/* Tarjeta de Flota compacta: texto a la izquierda, chips rellenando el resto del ancho */
+.veh-card { padding: 10px 12px; gap: 0; }
+.veh-card-fila { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.veh-card-izq { display: flex; gap: 10px; align-items: flex-start; flex: 0 1 auto; min-width: 0; }
+.veh-mini { width: 56px; height: 56px; flex: none; border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 28px; background: linear-gradient(135deg, var(--panel), var(--line)); }
+.veh-mini img { width: 100%; height: 100%; object-fit: cover; }
+.veh-card-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; align-items: flex-start; }
+.veh-card-chips { display: flex; flex-wrap: wrap; gap: 4px; align-content: flex-start; flex: 1 1 170px; min-width: 0; padding-right: 22px; }
+.veh-card-chips .veh-badge { font-size: 11px; }
 .veh-menu { position: absolute; right: 6px; bottom: 6px; z-index: 3; }
 .veh-menu-btn { padding: 0 8px; line-height: 20px; font-size: 16px; }
 .veh-menu-lista { position: absolute; right: 0; bottom: 28px; display: grid; gap: 4px; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px #0003; white-space: nowrap; }

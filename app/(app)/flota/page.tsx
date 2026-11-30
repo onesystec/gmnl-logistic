@@ -5,7 +5,7 @@ import VehicleList, { type VehicleCard } from "@/components/VehicleList";
 import { getSession } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
 import { leerPosiciones } from "@/lib/gps";
-import { avisoMasUrgente, avisoTexto, movimiento, MOVIMIENTO_TEXTO, type Movimiento } from "@/lib/vehicles";
+import { chipsDocumentos, avisoMasUrgente, avisoTexto, movimiento, MOVIMIENTO_TEXTO, type Movimiento } from "@/lib/vehicles";
 import { listVehicles, type Vehicle } from "@/lib/vehiclesDb";
 import { listAssignments } from "@/lib/assignDb";
 import { HUB_APPS, type Matriz } from "@/lib/hubApps";
@@ -36,6 +36,7 @@ const card = (v: Vehicle, mov: Movimiento, asig: Matriz | undefined): VehicleCar
     activo: v.activo,
     movimiento: MOVIMIENTO_TEXTO[mov],
     movimientoClase: CLASE_MOV[mov],
+    docs: chipsDocumentos(v.docs),
     avisoTexto: avisoTexto(aviso),
     avisoClase: aviso ? (aviso.estado === "vencido" ? "veh-mal" : "veh-aviso") : null,
     apps: asig ? HUB_APPS.filter((a) => asig[a.id].ver).map((a) => a.id) : [],
