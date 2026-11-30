@@ -1,0 +1,30 @@
+# GMNL Logistic
+
+Torre de control de la flota de Gamonal Trasporti. Une el GPS de varios proveedores en un solo formato
+y lo ofrece a las demás apps (Trasporti, Farmacia) por una API de solo lectura.
+
+## Qué hace hoy
+- Inicio de sesión con roles (`admin`, `oficina`, `lectura`).
+- Mapa y lista de la flota, con refresco cada 30 s y aviso de "sin señal" (más de 30 min sin posición).
+- Proveedores de GPS intercambiables: **Velocity Fleet**, **OneTrack** (OneSystem) y **mock** (datos de prueba).
+  Si un camión sale en varios, gana el primero de `GPS_PROVIDERS`; si un proveedor falla, los demás siguen.
+- `GET /api/v1/positions` para otras apps, con header `X-Integration-Key` (opcional `?targa=AB123CD`).
+
+## Puesta en marcha
+```bash
+cp .env.example .env        # y rellena los valores
+npm install
+npm run hash-password -- "contraseña de al menos 10 caracteres"   # pega el resultado en USERS_JSON
+npm run dev                 # http://localhost:3000
+npm test
+```
+Para probar sin credenciales: `GPS_PROVIDERS=mock`.
+
+## Migrar de Velocity Fleet a OneTrack
+1. Crea una API key en OneSystem (`/api-keys`) y ponla en `ONETRACK_API_KEY`, con su URL en `ONETRACK_API_URL`.
+2. `GPS_PROVIDERS=onetrack,velocity`: los camiones con OneTrack salen de OneTrack, el resto de Velocity.
+3. Cuando todos estén en OneTrack, quita `velocity`.
+4. Trasporti y Farmacia piden las posiciones a este hub y no notan el cambio.
+
+## Pendiente
+Base de datos (historial, vehículos y usuarios), conexión de Trasporti y Farmacia a `/api/v1/positions`, alertas.
