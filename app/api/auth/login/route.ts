@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { authenticate, createToken, sessionCookie } from "@/lib/auth";
+import { createToken, sessionCookie } from "@/lib/auth";
+import { authenticate } from "@/lib/users";
 
 // Límite sencillo de intentos por IP (en memoria; suficiente para una sola instancia).
 const attempts = new Map<string, { n: number; reset: number }>();
@@ -15,7 +16,7 @@ export async function POST(req: Request) {
   }
 
   const form = await req.formData();
-  const user = authenticate(String(form.get("email") ?? ""), String(form.get("password") ?? ""));
+  const user = await authenticate(String(form.get("email") ?? ""), String(form.get("password") ?? ""));
   if (!user) {
     attempts.set(ip, { n: (rec && rec.reset > now ? rec.n : 0) + 1, reset: rec && rec.reset > now ? rec.reset : now + WINDOW_MS });
     return NextResponse.redirect(new URL("/login?error=1", req.url), 303);

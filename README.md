@@ -28,3 +28,9 @@ Para probar sin credenciales: `GPS_PROVIDERS=mock`.
 
 ## Pendiente
 Base de datos (historial, vehículos y usuarios), conexión de Trasporti y Farmacia a `/api/v1/positions`, alertas.
+
+## Base de datos (opcional)
+Con `DATABASE_URL` (Postgres, por ejemplo Neon desde Vercel Storage) los usuarios se guardan en la tabla `users`,
+que se crea sola la primera vez. Si la tabla está vacía se copian los de `USERS_JSON`. Desde la web:
+`/usuarios` (solo administradores: crear, cambiar rol, borrar) y `/cuenta` (cambiar la propia contraseña).
+Sin `DATABASE_URL` todo sigue funcionando con `USERS_JSON`, pero esas dos pantallas no pueden editar.
