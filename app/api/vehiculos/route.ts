@@ -9,7 +9,7 @@ import { docEstado, isDocTipo, normalizeTargaInput, parseEntero, parseFecha } fr
 import { MAX_DOC, MAX_FOTO, validarDataUrl } from "@/lib/dataUrl";
 import { audit } from "@/lib/auditDb";
 import { canon } from "@/lib/verification";
-import { aplicarDatosLeidos, createVehicle, placaDuplicada, deleteDoc, setFoto, deleteVehicle, getVehicle, saveDoc, updateVehicle, type VehicleData } from "@/lib/vehiclesDb";
+import { setTitular, aplicarDatosLeidos, createVehicle, placaDuplicada, deleteDoc, setFoto, deleteVehicle, getVehicle, saveDoc, updateVehicle, type VehicleData } from "@/lib/vehiclesDb";
 
 const texto = (v: FormDataEntryValue | null, max = 120) => {
   const s = String(v ?? "").trim().slice(0, max);
@@ -60,6 +60,7 @@ export async function POST(req: Request) {
       if (!targa || !d) return back("datos");
       if (await placaDuplicada(targa, id)) return back("existe");
       await updateVehicle(id, targa, d);
+      if (form.has("titular")) await setTitular(id, texto(form.get("titular"), 80));
       return back("guardado");
     }
     if (accion === "documento") {
@@ -104,16 +105,25 @@ export async function POST(req: Request) {
       });
       // Datos del vehículo que el admin aceptó del documento (telaio, marca, modelo, año, combustible).
       const aplicar: Record<string, string | number> = {};
-      for (const campo of ["vin", "marca", "modelo", "anio", "combustible"] as const) {
+      for (const campo of ["vin", "marca", "modelo", "anio", "combustible", "fechaCompra", "titular"] as const) {
         if (form.get(`aplicar_${campo}`) !== "1") continue;
         const val = String(form.get(`leido_${campo}`) ?? "").trim().slice(0, 60);
         if (!val) continue;
-        if (campo === "anio") { const n = Number(val); if (Number.isInteger(n) && n >= 1950 && n <= 2100) aplicar.anio = n; } else aplicar[campo] = campo === "vin" ? canon(val).slice(0, 32) : val;
+        if (campo === "fechaCompra") { if (parseFecha(val)) aplicar.fechaCompra = val; } else if (campo === "anio") { const n = Number(val); if (Number.isInteger(n) && n >= 1950 && n <= 2100) aplicar.anio = n; } else aplicar[campo] = campo === "vin" ? canon(val).slice(0, 32) : val;
       }
       if (Object.keys(aplicar).length) {
-        const antes: Record<string, unknown> = { vin: destino.vin, marca: destino.marca, modelo: destino.modelo, anio: destino.anio, combustible: destino.combustible };
+        const antes: Record<string, unknown> = { vin: destino.vin, marca: destino.marca, modelo: destino.modelo, anio: destino.anio, combustible: destino.combustible, fechaCompra: destino.fechaCompra, titular: destino.titular };
         await aplicarDatosLeidos(destino.id, aplicar);
         await audit({ usuario: session.email, entidad: "vehiculo", entidadId: destino.targa, accion: "editar", antes: Object.fromEntries(Object.keys(aplicar).map((k) => [k, antes[k]])), despues: aplicar, detalles: { origen: "lectura de documento", tipo } });
+      }
+      // Libretto: la última revisión anotada y la próxima (cada 2 años) pasan al documento Revisión, sin pisar una fecha más nueva.
+      if (form.get("aplicar_revision") === "1") {
+        const ultima = parseFecha(String(form.get("leido_revision_ultima") ?? "")); const proxima = parseFecha(String(form.get("leido_revision_vence") ?? ""));
+        const rev = destino.docs.find((d) => d.tipo === "revision");
+        if (proxima && (!rev?.vence || rev.vence < proxima)) {
+          await saveDoc(destino.id, "revision", proxima, rev?.numero ?? null, { inicio: ultima ?? null, actor: session.email });
+          await audit({ usuario: session.email, entidad: "documento_vehiculo", entidadId: `${destino.targa}/revision`, accion: rev ? "editar" : "crear", antes: rev ? { vence: rev.vence } : null, despues: { vence: proxima, ultima_revision: ultima }, detalles: { origen: "lectura de libretto", calculo: "estimado: última + 2 años, o matriculación + 4 años" } });
+        }
       }
       return go(`/flota/${destino.id}`, "doc_ok");
     }

@@ -27,11 +27,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const lectura = await leerDocumento(archivo, b.tipo);
   if (!lectura) return json({ configurado: true, leido: false });
   const actual = v.docs.find((d) => d.tipo === b.tipo);
-  const comparacion = compararLectura(lectura, v, actual ? { vence: actual.vence, tieneDatos: true } : null);
+  const comparacion = compararLectura(lectura, v, actual ? { vence: actual.vence, tieneDatos: true } : null, new Date(), v.docs.find((d) => d.tipo === "revision")?.vence ?? null);
   let otroVehiculo: { id: number; targa: string } | null = null;
   if (comparacion.bloquear) {
     const otro = (await listVehicles()).find((x) => x.id !== id && ((lectura.targa && canon(x.targa) === lectura.targa) || (lectura.vin && x.vin && canon(x.vin) === lectura.vin)));
     if (otro) otroVehiculo = { id: otro.id, targa: otro.targa };
   }
-  return json({ configurado: true, leido: true, lectura, comparacion, otroVehiculo });
+  return json({ configurado: true, leido: true, lectura, comparacion, otroVehiculo, vehiculo: { targa: v.targa, vin: v.vin, marca: v.marca, modelo: v.modelo, anio: v.anio, combustible: v.combustible, titular: v.titular, fechaCompra: v.fechaCompra } });
 }
