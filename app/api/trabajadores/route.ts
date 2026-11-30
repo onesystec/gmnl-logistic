@@ -7,7 +7,7 @@ import { createUser, deleteUser, getUser, setActivo, setPassword, setRole, ROLES
 import { emailValido, escapeHtml, isPuesto, nombreCompleto, passwordTemporal, ROL_NOMBRE, rolSugerido } from "@/lib/workers";
 import { appsDeForm, PLANTILLA_POR_PUESTO } from "@/lib/permisos";
 import { getPlantilla, saveWorkerApps, savePlantilla } from "@/lib/permisosDb";
-import { createWorker, deleteWorker, getWorker, importChoferes, updateWorker, type WorkerData } from "@/lib/workersDb";
+import { duplicadoTrabajador, createWorker, deleteWorker, getWorker, importChoferes, updateWorker, type WorkerData } from "@/lib/workersDb";
 
 const texto = (v: FormDataEntryValue | null, max = 120) => {
   const s = String(v ?? "").trim().slice(0, max);
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
     return {
       nombre, apellidos: texto(form.get("apellidos"), 80), puesto, telefono: texto(form.get("telefono"), 40), email,
       activo: form.get("activo") !== "no", vehiculoHabitual: texto(form.get("vehiculo_habitual"), 40),
-      notas: texto(form.get("notas"), 1000),
+      notas: texto(form.get("notas"), 1000), documento: texto(form.get("documento"), 40),
     };
   };
 
@@ -63,6 +63,7 @@ export async function POST(req: Request) {
     if (accion === "crear") {
       const d = datos();
       if (!d) return back("datos");
+      if (await duplicadoTrabajador(d)) return back("existe");
       return go(`/trabajadores/${await createWorker(d)}`, "creado");
     }
     if (accion === "importar") {
@@ -89,6 +90,7 @@ export async function POST(req: Request) {
       const d = datos();
       if (!d) return back("datos");
       if (user && d.email !== w.email) return back("email_acceso"); // el acceso está ligado al correo
+      if (await duplicadoTrabajador(d, id)) return back("existe");
       await updateWorker(id, d);
       return back("guardado");
     }

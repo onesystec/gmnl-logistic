@@ -115,3 +115,12 @@ export async function deleteDoc(id: number, tipo: DocTipo): Promise<void> {
   await ensureSchema();
   await sql()`DELETE FROM vehicle_docs WHERE vehicle_id = ${id} AND tipo = ${tipo}`;
 }
+
+// ¿Ya hay OTRO vehículo con la misma matrícula? Se compara sin espacios, guiones ni mayúsculas ("ab-123 cd" = "AB123CD").
+export async function placaDuplicada(targa: string, exceptId = 0): Promise<boolean> {
+  await ensureSchema();
+  const k = targa.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (!k) return false;
+  const r = (await sql()`SELECT id FROM vehicles WHERE upper(regexp_replace(targa, '[^A-Za-z0-9]', '', 'g')) = ${k} AND id <> ${exceptId}`) as unknown[];
+  return r.length > 0;
+}

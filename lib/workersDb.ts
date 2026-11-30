@@ -1,4 +1,5 @@
 import { ensureSchema, sql } from "./db";
+import { claveUnica } from "./activacion";
 import { isPuesto, type Puesto } from "./workers";
 
 export type WorkerData = {
@@ -10,17 +11,18 @@ export type WorkerData = {
   activo: boolean;
   vehiculoHabitual: string | null;
   notas: string | null;
+  documento?: string | null; // código fiscal / documento: identificador único por persona (opcional)
 };
 export type Worker = WorkerData & { id: number; trasportiId: string | null };
 
 type Row = {
   id: number; nombre: string; apellidos: string | null; puesto: string; telefono: string | null; email: string | null;
-  activo: boolean; vehiculo_habitual: string | null; notas: string | null; trasporti_id: string | null;
+  activo: boolean; vehiculo_habitual: string | null; notas: string | null; trasporti_id: string | null; documento: string | null;
 };
 
 const toWorker = (r: Row): Worker => ({
   id: r.id, nombre: r.nombre, apellidos: r.apellidos, puesto: isPuesto(r.puesto) ? r.puesto : "oficina", telefono: r.telefono,
-  email: r.email, activo: r.activo, vehiculoHabitual: r.vehiculo_habitual, notas: r.notas, trasportiId: r.trasporti_id,
+  email: r.email, activo: r.activo, vehiculoHabitual: r.vehiculo_habitual, notas: r.notas, trasportiId: r.trasporti_id, documento: r.documento ?? null,
 });
 
 export async function listWorkers(): Promise<Worker[]> {
@@ -40,7 +42,24 @@ export async function createWorker(d: WorkerData): Promise<number> {
     INSERT INTO workers (nombre, apellidos, puesto, telefono, email, activo, vehiculo_habitual, notas)
     VALUES (${d.nombre}, ${d.apellidos}, ${d.puesto}, ${d.telefono}, ${d.email}, ${d.activo}, ${d.vehiculoHabitual}, ${d.notas})
     RETURNING id`) as { id: number }[];
+  if (d.documento) await sql()`UPDATE workers SET documento = ${d.documento} WHERE id = ${rows[0].id}`;
   return rows[0].id;
+}
+
+// ¿Ya hay OTRA persona con el mismo correo o el mismo documento? (sin mayúsculas, espacios ni signos). Devuelve el motivo o null.
+export async function duplicadoTrabajador(d: { email: string | null; documento?: string | null }, exceptId = 0): Promise<string | null> {
+  await ensureSchema();
+  const db = sql();
+  if (d.email) {
+    const r = (await db`SELECT id FROM workers WHERE lower(email) = ${d.email.toLowerCase()} AND id <> ${exceptId}`) as unknown[];
+    if (r.length) return "correo";
+  }
+  const doc = claveUnica(d.documento);
+  if (doc) {
+    const r = (await db`SELECT id FROM workers WHERE upper(regexp_replace(coalesce(documento, ''), '[^A-Za-z0-9]', '', 'g')) = ${doc} AND id <> ${exceptId}`) as unknown[];
+    if (r.length) return "documento";
+  }
+  return null;
 }
 
 export async function updateWorker(id: number, d: WorkerData): Promise<void> {
@@ -49,6 +68,7 @@ export async function updateWorker(id: number, d: WorkerData): Promise<void> {
     UPDATE workers SET nombre = ${d.nombre}, apellidos = ${d.apellidos}, puesto = ${d.puesto}, telefono = ${d.telefono},
       email = ${d.email}, activo = ${d.activo}, vehiculo_habitual = ${d.vehiculoHabitual}, notas = ${d.notas}
     WHERE id = ${id}`;
+  if (d.documento !== undefined) await sql()`UPDATE workers SET documento = ${d.documento} WHERE id = ${id}`;
 }
 
 export async function deleteWorker(id: number): Promise<void> {
