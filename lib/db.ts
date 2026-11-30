@@ -89,6 +89,12 @@ export function ensureSchema(): Promise<void> {
         enviado TIMESTAMPTZ
       )`;
     await db`CREATE INDEX IF NOT EXISTS propagacion_pend ON propagacion_cola (estado, proximo_intento)`;
+    await db`
+      CREATE TABLE IF NOT EXISTS verificacion_revisadas (
+        id TEXT PRIMARY KEY,
+        revisado_por TEXT NOT NULL,
+        revisado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`;
     await db`CREATE INDEX IF NOT EXISTS eventos_app_fecha ON eventos (app, fecha DESC)`;
     await db`CREATE INDEX IF NOT EXISTS eventos_entidad ON eventos (entidad, entidad_id)`;
     await db`CREATE INDEX IF NOT EXISTS eventos_usuario ON eventos (usuario)`;
