@@ -21,15 +21,8 @@ export default async function Aplicaciones() {
           {APPS.map((a) => (
             <article className="card" key={a.id} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                <span
-                  aria-hidden="true"
-                  style={{
-                    width: 44, height: 44, borderRadius: 10, background: a.color, color: "#fff",
-                    display: "grid", placeItems: "center", fontWeight: 700, fontSize: 20, flex: "none",
-                  }}
-                >
-                  {a.nombre.charAt(0)}
-                </span>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={a.logo} width={44} height={44} alt={`Logo de ${a.nombre}`} style={{ borderRadius: 10, flex: "none", background: "#fff" }} />
                 <h2 style={{ margin: 0, fontSize: 16 }}>{a.nombre}</h2>
               </div>
               <p className="muted" style={{ margin: 0, flex: 1 }}>{a.descripcion}</p>
