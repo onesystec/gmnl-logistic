@@ -93,3 +93,104 @@ Para volver atrás en cualquier app basta con borrar sus variables `HUB_URL` y `
 
 El módulo **Envíos** del hub lee de Trasporti `choferes` y `usos` (servicios) con la clave de servicio de Trasporti. Se
 activa con `TRASPORTI_API_URL` (dirección base sin `/api`) y `TRASPORTI_INTEGRATION_KEY` en Vercel.
+
+## 7. Eventos: las apps avisan al hub de cada cambio
+
+Cuando alguien crea, edita o borra algo en una app (chofer, vehículo, servicio, giro, factura…), la app puede avisar al hub
+con un **evento firmado**. El hub lo guarda como registro de auditoría: quién hizo qué, cuándo, y cómo era antes y
+después. Si el hub no responde, la app **sigue funcionando igual**: el aviso es secundario.
+
+### Claves (una por app)
+
+En Vercel (proyecto `gmnl-logistic`), una variable por app, de al menos 24 caracteres. La clave solo vive en Vercel y en la
+app que la usa; nunca en el repo ni en el chat.
+
+| App | Variable en el hub (Vercel) | Valor de `X-GMNL-App` |
+|---|---|---|
+| ONE DRIVER Express (Trasporti) | `HUB_EVENTS_KEY_TRASPORTI` | `trasporti` |
+| One Driver Salute (Farmacia) | `HUB_EVENTS_KEY_FARMACIA` | `farmacia` |
+| OneTrack | `HUB_EVENTS_KEY_ONETRACK` | `onetrack` |
+| Gamonal Finanzas | `HUB_EVENTS_KEY_FINANZAS` | `finanzas` |
+| MY SECRETARY | `HUB_EVENTS_KEY_SECRETARY` | `secretary` |
+
+Cada app guarda esa misma clave en su propio servidor como `HUB_EVENTS_KEY`, junto con `HUB_URL` (la dirección del hub).
+Para generar una: `openssl rand -hex 24`.
+
+### Llamada
+
+```
+POST https://gmnl-logistic.vercel.app/api/v1/eventos
+Content-Type: application/json
+X-GMNL-App: trasporti
+X-GMNL-Timestamp: 1780000000        (segundos Unix, hora actual)
+X-GMNL-Signature: <hex>             (HMAC-SHA256 de "<timestamp>.<cuerpo>" con la clave de la app)
+```
+
+El cuerpo se firma **tal cual se envía** (los mismos bytes). Si la fecha de la firma se aparta más de 5 minutos de la del
+hub, se rechaza (evita repeticiones).
+
+### Cuerpo
+
+```json
+{
+  "id": "trasporti-chofer-7-1780000000-a1b2",
+  "app": "trasporti",
+  "entidad": "chofer",
+  "entidadId": "7",
+  "accion": "editar",
+  "usuario": "ana@gamonaltrasporti.com",
+  "fecha": "2026-11-30T10:15:00Z",
+  "antes": { "telefono": "333 111 2222" },
+  "despues": { "telefono": "333 999 8888" },
+  "detalles": { "origen": "pantalla Choferes" }
+}
+```
+
+| Campo | Obligatorio | Significado |
+|---|---|---|
+| `id` | sí | Identificador único del evento (1–100 caracteres: letras, números, `. _ : -`). Si se reenvía con el mismo `id`, el hub no lo guarda dos veces |
+| `app` | no | Si se pone, debe coincidir con `X-GMNL-App` |
+| `entidad` | sí | Qué cambió: `chofer`, `vehiculo`, `servicio`, `giro`, `factura`… (minúsculas, números y `_`) |
+| `entidadId` | sí | Identificador de esa cosa en la app de origen |
+| `accion` | sí | `crear`, `editar` o `borrar` (también se aceptan `create`, `update`, `delete`) |
+| `usuario` | no | Quién lo hizo (correo o nombre) |
+| `fecha` | no | Cuándo ocurrió, ISO 8601. Si falta, la hora de recepción |
+| `antes`, `despues`, `detalles` | no | Objetos con los datos. Máximo 64 KB en total |
+
+### Respuestas
+
+| Código | Significado |
+|---|---|
+| 201 | Guardado (`{"recibido": true, "duplicado": false}`) |
+| 200 | Ya lo tenía (mismo `id`): no se guarda otra vez |
+| 400 / 422 | JSON inválido / campos incorrectos (el mensaje dice cuál) |
+| 401 | Falta la firma, es incorrecta o está fuera de fecha |
+| 413 | Cuerpo de más de 64 KB |
+| 503 | El hub no tiene clave para esa app o no tiene base de datos |
+
+### Ejemplo de firma (Node.js)
+
+```js
+import { createHmac, randomUUID } from "node:crypto";
+
+const body = JSON.stringify({ id: randomUUID(), entidad: "chofer", entidadId: "7", accion: "editar" });
+const timestamp = String(Math.floor(Date.now() / 1000));
+const signature = createHmac("sha256", process.env.HUB_EVENTS_KEY).update(`${timestamp}.${body}`).digest("hex");
+
+await fetch(`${process.env.HUB_URL}/api/v1/eventos`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", "X-GMNL-App": "trasporti", "X-GMNL-Timestamp": timestamp, "X-GMNL-Signature": signature },
+  body,
+  signal: AbortSignal.timeout(5000),
+}).catch(() => {}); // si el hub falla, la app sigue como si nada
+```
+
+Ejemplo con `curl` y `openssl`:
+
+```bash
+BODY='{"id":"prueba-1","entidad":"chofer","entidadId":"7","accion":"editar"}'
+TS=$(date +%s)
+SIG=$(printf '%s' "$TS.$BODY" | openssl dgst -sha256 -hmac "$HUB_EVENTS_KEY" -hex | sed 's/^.* //')
+curl -X POST "$HUB_URL/api/v1/eventos" -H "Content-Type: application/json" \
+  -H "X-GMNL-App: trasporti" -H "X-GMNL-Timestamp: $TS" -H "X-GMNL-Signature: $SIG" -d "$BODY"
+```
