@@ -178,6 +178,19 @@ async function crearTodo(db: Sql): Promise<void> {
   await db`ALTER TABLE vehicle_docs ADD COLUMN IF NOT EXISTS inicio DATE`;
   await db`ALTER TABLE vehicle_docs ADD COLUMN IF NOT EXISTS archivo TEXT`;
   await db`ALTER TABLE vehicle_docs ADD COLUMN IF NOT EXISTS nombre_original TEXT`;
+  await db`
+    CREATE TABLE IF NOT EXISTS vehicle_docs_historial (
+      id SERIAL PRIMARY KEY,
+      vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+      tipo TEXT NOT NULL,
+      vence DATE,
+      numero TEXT,
+      inicio DATE,
+      archivo TEXT,
+      nombre_original TEXT,
+      archivado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+      archivado_por TEXT
+    )`;
 }
 
 // Versión del esquema = huella del texto de crearTodo: si cambia una tabla o columna, cambia sola.

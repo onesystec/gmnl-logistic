@@ -5,9 +5,11 @@ import { saveAssignment } from "@/lib/assignDb";
 import { esDia, hoyRoma } from "@/lib/km";
 import { ponerKmBase } from "@/lib/kmDb";
 import { isGpsProveedor, matrizDeForm } from "@/lib/hubApps";
-import { isDocTipo, normalizeTargaInput, parseEntero, parseFecha } from "@/lib/vehicles";
+import { docEstado, isDocTipo, normalizeTargaInput, parseEntero, parseFecha } from "@/lib/vehicles";
 import { MAX_DOC, MAX_FOTO, validarDataUrl } from "@/lib/dataUrl";
-import { createVehicle, placaDuplicada, deleteDoc, setFoto, deleteVehicle, getVehicle, saveDoc, updateVehicle, type VehicleData } from "@/lib/vehiclesDb";
+import { audit } from "@/lib/auditDb";
+import { canon } from "@/lib/verification";
+import { aplicarDatosLeidos, createVehicle, placaDuplicada, deleteDoc, setFoto, deleteVehicle, getVehicle, saveDoc, updateVehicle, type VehicleData } from "@/lib/vehiclesDb";
 
 const texto = (v: FormDataEntryValue | null, max = 120) => {
   const s = String(v ?? "").trim().slice(0, max);
@@ -68,8 +70,52 @@ export async function POST(req: Request) {
       const crudo = String(form.get("archivo") ?? "");
       const archivo = crudo ? validarDataUrl(crudo, MAX_DOC, true) : null;
       if (inicio === undefined || (crudo && !archivo)) return back("archivo");
-      await saveDoc(id, tipo, vence, texto(form.get("numero"), 60), { inicio, archivo, nombreOriginal: archivo ? texto(form.get("nombre_original"), 120) : null });
-      return back("doc_ok");
+
+      // Lo que se leyó del documento (si se leyó): placa y telaio deben ser de ESTE vehículo.
+      const lecTarga = canon(String(form.get("lectura_targa") ?? ""));
+      const lecVin = canon(String(form.get("lectura_vin") ?? ""));
+      const v = await getVehicle(id);
+      if (!v) return go("/flota", "datos");
+      let destino = v;
+      const otra = (lecTarga && lecTarga !== canon(v.targa)) || (lecVin && v.vin && lecVin !== canon(v.vin));
+      if (otra) {
+        const moverA = Number(form.get("mover_a"));
+        if (Number.isInteger(moverA) && moverA > 0 && moverA !== id) {
+          const t = await getVehicle(moverA);
+          if (!t || !((lecTarga && canon(t.targa) === lecTarga) || (lecVin && t.vin && canon(t.vin) === lecVin))) return back("doc_otra_placa");
+          destino = t;
+        } else if (form.get("forzar") !== "1") {
+          return back("doc_otra_placa");
+        }
+        await audit({
+          usuario: session.email, entidad: "alerta_documento", entidadId: destino.targa, accion: "crear",
+          despues: { tipo, placa_en_documento: lecTarga || null, telaio_en_documento: lecVin || null, vehiculo_donde_se_subio: v.targa },
+          detalles: { resultado: destino.id !== id ? `movido a ${destino.targa}` : "guardado de todos modos, confirmado por el admin" },
+        });
+      }
+      const actual = destino.docs.find((d) => d.tipo === tipo);
+      if (actual?.vence && vence && vence < actual.vence && docEstado(actual.vence).estado !== "vencido" && form.get("confirmo_reemplazo") !== "1") return back("doc_reemplazo");
+      const numero = texto(form.get("numero"), 60);
+      await saveDoc(destino.id, tipo, vence, numero, { inicio, archivo, nombreOriginal: archivo ? texto(form.get("nombre_original"), 120) : null, actor: session.email });
+      await audit({
+        usuario: session.email, entidad: "documento_vehiculo", entidadId: `${destino.targa}/${tipo}`, accion: actual ? "editar" : "crear",
+        antes: actual ? { vence: actual.vence, numero: actual.numero } : null, despues: { vence, numero, inicio },
+        detalles: { archivo: archivo ? "nuevo" : "sin cambio", leido_con_ia: Boolean(lecTarga || form.get("leido") === "1") },
+      });
+      // Datos del vehículo que el admin aceptó del documento (telaio, marca, modelo, año, combustible).
+      const aplicar: Record<string, string | number> = {};
+      for (const campo of ["vin", "marca", "modelo", "anio", "combustible"] as const) {
+        if (form.get(`aplicar_${campo}`) !== "1") continue;
+        const val = String(form.get(`leido_${campo}`) ?? "").trim().slice(0, 60);
+        if (!val) continue;
+        if (campo === "anio") { const n = Number(val); if (Number.isInteger(n) && n >= 1950 && n <= 2100) aplicar.anio = n; } else aplicar[campo] = campo === "vin" ? canon(val).slice(0, 32) : val;
+      }
+      if (Object.keys(aplicar).length) {
+        const antes: Record<string, unknown> = { vin: destino.vin, marca: destino.marca, modelo: destino.modelo, anio: destino.anio, combustible: destino.combustible };
+        await aplicarDatosLeidos(destino.id, aplicar);
+        await audit({ usuario: session.email, entidad: "vehiculo", entidadId: destino.targa, accion: "editar", antes: Object.fromEntries(Object.keys(aplicar).map((k) => [k, antes[k]])), despues: aplicar, detalles: { origen: "lectura de documento", tipo } });
+      }
+      return go(`/flota/${destino.id}`, "doc_ok");
     }
     if (accion === "foto") {
       const foto = validarDataUrl(String(form.get("foto") ?? ""), MAX_FOTO, false);

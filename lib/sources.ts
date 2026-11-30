@@ -83,7 +83,7 @@ export async function cargar(env: Record<string, string | undefined> = process.e
     try {
       const [vs, asig, ws] = await Promise.all([listVehicles(), listAssignments(), listWorkers()]);
       flota = vs.map((v) => ({
-        targa: v.targa, activo: v.activo, gpsProvider: v.gpsProvider,
+        targa: v.targa, activo: v.activo, gpsProvider: v.gpsProvider, docs: v.docs.map((d) => ({ tipo: d.tipo, vence: d.vence })),
         apps: HUB_APPS.filter((a) => asig.get(v.id)?.[a.id]?.ver).map((a) => a.id),
       }));
       trabajadores = ws.map((w) => ({
