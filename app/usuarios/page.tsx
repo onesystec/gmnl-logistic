@@ -33,7 +33,7 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <Nav session={session} />
+      <Nav email={session.email} role={session.role} />
       <main style={{ padding: 16, display: "grid", gap: 16, maxWidth: 760 }}>
         <h1>Usuarios y roles</h1>
         {msg && <p className={msg.ok ? "ok" : "err"} role="status">{msg.texto}</p>}

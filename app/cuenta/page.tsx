@@ -22,7 +22,7 @@ export default async function Cuenta({ searchParams }: { searchParams: Promise<{
 
   return (
     <>
-      <Nav session={session} />
+      <Nav email={session.email} role={session.role} />
       <main style={{ padding: 16, maxWidth: 420 }}>
         <h1>Mi cuenta</h1>
         <p className="muted">{session.email} · {session.role}</p>
