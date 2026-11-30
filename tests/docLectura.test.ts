@@ -4,7 +4,7 @@ import { leerDocumento, lecturaConfigurada, normalizarLectura } from "../lib/doc
 import { compararLectura } from "../lib/docComparar";
 import { verificar, type Entrada } from "../lib/verification";
 
-const base = { tipoDetectado: "libretto", targa: "AB123CD", vin: "ZFA25000001234567", emision: null, vence: null, numero: "X1", marca: "FIAT", modelo: "DUCATO", anio: 2019, combustible: "Diesel" };
+const base = { tipoDetectado: "libretto", targa: "AB123CD", vin: "ZFA25000001234567", emision: null, vence: null, numero: "X1", marca: "FIAT", modelo: "DUCATO", anio: 2019, combustible: "Diesel", titular: null, primeraMatricula: null, fechaRegistro: null, ultimaRevision: null };
 const veh = { targa: "ab-123 cd", vin: null, marca: null, modelo: "Ducato", anio: 2019, combustible: null };
 
 test("normalizar: JSON dentro de texto, placa canónica, fechas inválidas a null", () => {
@@ -63,4 +63,21 @@ test("verificación: documentos vencidos y por vencer generan alertas", () => {
   const t = verificar(e).map((h) => h.tipo);
   assert.ok(t.includes("doc_vencido") && t.includes("doc_por_vencer"));
   assert.equal(t.filter((x) => x.startsWith("doc_")).length, 2);
+});
+
+test("libretto italiano: fechas dd.mm.aaaa, año como texto, titular y revisión estimada", () => {
+  const l = normalizarLectura(JSON.stringify({ tipoDetectado: "libretto", targa: "ER643VY", vin: "ZFA26300009224494", anio: "23.07.2013", marca: "FIAT", modelo: "DOBLO", combustible: "BENZINA/METANO", titular: "GAMONAL AYALA YAN CARLOS", primeraMatricula: "23.07.2013", fechaRegistro: "04.03.2024", ultimaRevision: "29.03.2022" }))!;
+  assert.equal(l.anio, 2013);
+  assert.equal(l.primeraMatricula, "2013-07-23");
+  assert.equal(l.fechaRegistro, "2024-03-04");
+  assert.equal(l.ultimaRevision, "2022-03-29");
+  const veh2 = { targa: "ER643VY", vin: null, marca: "FIAT", modelo: "DOBLO", anio: null, combustible: null, titular: null, fechaCompra: null };
+  const c = compararLectura(l, veh2, null);
+  assert.deepEqual(c.diferencias.map((d) => d.campo).sort(), ["anio", "combustible", "fechaCompra", "titular", "vin"]); // marca y modelo ya coinciden
+  assert.ok(c.diferencias.every((d) => d.vacio));
+  assert.deepEqual(c.revision, { ultima: "2022-03-29", proxima: "2024-03-29", desde: "ultima" });
+  const sin = compararLectura({ ...l, ultimaRevision: null }, veh2, null);
+  assert.equal(sin.revision?.proxima, "2017-07-23");
+  assert.equal(sin.revision?.desde, "matricula");
+  assert.equal(compararLectura(l, veh2, null, new Date(), "2030-01-01").revision, null); // no se pisa una fecha más nueva
 });

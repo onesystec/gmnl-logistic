@@ -28,6 +28,9 @@ export default function VehicleForm({ vehicle, targaInicial }: { vehicle?: Vehic
       <label>Chofer habitual
         <input name="chofer_habitual" defaultValue={v?.choferHabitual ?? ""} maxLength={80} />
       </label>
+      <label>Titular (según libretto)
+        <input name="titular" defaultValue={v?.titular ?? ""} maxLength={80} />
+      </label>
       <label>Bastidor (VIN)
         <input name="vin" defaultValue={v?.vin ?? ""} maxLength={40} />
       </label>

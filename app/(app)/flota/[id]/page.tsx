@@ -243,8 +243,8 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
                 <summary>
                   <span aria-hidden="true">{DOC_ICONOS[tipo]}</span>
                   <span className="veh-doc-nombre">{nombre}{d?.numero ? <small className="muted"> · {d.numero}</small> : null}</span>
-                  <span className="muted">{d ? (d.vence ? `vence ${fecha(d.vence)}` : "—") : "sin cargar"}</span>
-                  {d && <span className={`veh-badge ${ETIQUETA[e.estado].clase}`}>{ETIQUETA[e.estado].texto(e.dias)}</span>}
+                  <span className="muted">{d ? (d.vence ? `vence ${fecha(d.vence)}` : tipo === "libretto" ? "sin vencimiento" : "—") : "sin cargar"}</span>
+                  {d && (tipo === "libretto" && !d.vence ? <span className="veh-badge veh-ok">Sin vencimiento</span> : <span className={`veh-badge ${ETIQUETA[e.estado].clase}`}>{ETIQUETA[e.estado].texto(e.dias)}</span>)}
                   {d?.tieneArchivo && <span aria-hidden="true" title={d.nombreOriginal ?? ""}>📎</span>}
                 </summary>
                 <div style={{ marginTop: 8 }}>
@@ -255,7 +255,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
                     </a>
                   )}
                   {puedeEditar ? (
-                    <FormDocumento vehicleId={v.id} tipo={tipo} esSeguro={tipo === "seguro"} vence={d?.vence ?? ""} numero={d?.numero ?? ""} inicio={d?.inicio ?? ""} tieneDoc={Boolean(d)} />
+                    <FormDocumento vehicleId={v.id} tipo={tipo} esSeguro={tipo === "seguro"} esLibretto={tipo === "libretto"} vence={d?.vence ?? ""} numero={d?.numero ?? ""} inicio={d?.inicio ?? ""} tieneDoc={Boolean(d)} />
                   ) : <p className="muted">Tu rol solo permite ver.</p>}
                 </div>
               </details>
@@ -273,6 +273,12 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
 
           <h2 className="veh-sec">Datos</h2>
           <dl className="veh-datos card">
+            <dt>Placa</dt><dd>{v.placaPendiente ? "Pendiente" : v.targa}</dd>
+            <dt>Marca</dt><dd>{v.marca ?? "—"}</dd>
+            <dt>Modelo</dt><dd>{v.modelo ?? "—"}</dd>
+            <dt>Año</dt><dd>{v.anio ?? "—"}</dd>
+            <dt>Combustible</dt><dd>{v.combustible ?? "—"}</dd>
+            <dt>Titular</dt><dd>{v.titular ?? "—"}</dd>
             <dt>Código</dt><dd>{v.codigo ?? "—"}</dd>
             <dt>Empresa</dt><dd>{v.empresa ?? "—"}</dd>
             <dt>Estado</dt><dd>{v.estado ? ESTADO_TEXTO[v.estado] : "—"}{v.estadoNota ? ` — ${v.estadoNota}` : ""}</dd>

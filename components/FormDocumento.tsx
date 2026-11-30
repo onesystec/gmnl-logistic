@@ -3,15 +3,17 @@
 import { useRef, useState } from "react";
 import { comprimirImagen, leerComoDataUrl } from "./imagen";
 
-type Lectura = { targa: string | null; vin: string | null; emision: string | null; vence: string | null; numero: string | null; marca: string | null; modelo: string | null; anio: number | null; combustible: string | null };
+type Lectura = { targa: string | null; vin: string | null; emision: string | null; vence: string | null; numero: string | null; marca: string | null; modelo: string | null; anio: number | null; combustible: string | null; titular: string | null; primeraMatricula: string | null; fechaRegistro: string | null; ultimaRevision: string | null };
+type Veh = { targa: string; vin: string | null; marca: string | null; modelo: string | null; anio: number | null; combustible: string | null; titular: string | null; fechaCompra: string | null };
 type Dif = { campo: string; etiqueta: string; actual: string | null; nuevo: string; vacio: boolean };
 type Resp = {
   configurado: boolean; leido: boolean; lectura?: Lectura;
-  comparacion?: { coincideTarga: boolean | null; coincideVin: boolean | null; bloquear: boolean; diferencias: Dif[]; reemplazo: { existe: boolean; aviso: string | null; requiereConfirmar: boolean } };
+  comparacion?: { coincideTarga: boolean | null; coincideVin: boolean | null; bloquear: boolean; diferencias: Dif[]; revision: { ultima: string | null; proxima: string; desde: "ultima" | "matricula" } | null; reemplazo: { existe: boolean; aviso: string | null; requiereConfirmar: boolean } };
   otroVehiculo?: { id: number; targa: string } | null;
+  vehiculo?: Veh;
   error?: string;
 };
-type Props = { vehicleId: number; tipo: string; esSeguro: boolean; vence: string; numero: string; inicio: string; tieneDoc: boolean };
+type Props = { vehicleId: number; tipo: string; esSeguro: boolean; esLibretto?: boolean; vence: string; numero: string; inicio: string; tieneDoc: boolean };
 
 // Formulario de un documento: al elegir la foto o el PDF se lee solo y se rellena; el admin ve «Esto leí», corrige y confirma.
 export default function FormDocumento(p: Props) {
@@ -28,6 +30,7 @@ export default function FormDocumento(p: Props) {
   const [aplicar, setAplicar] = useState<Record<string, boolean>>({});
   const [decision, setDecision] = useState<"" | "forzar" | "mover">("");
   const [confirmoReemplazo, setConfirmoReemplazo] = useState(false);
+  const [aplicarRevision, setAplicarRevision] = useState(false);
 
   async function elegir(f: File | undefined) {
     if (!f) return;
@@ -58,6 +61,7 @@ export default function FormDocumento(p: Props) {
         if (j.lectura.numero) setNumero(j.lectura.numero);
         // Se marcan solos los datos del vehículo que estaban vacíos; los que cambian un dato existente los decide el admin.
         setAplicar(Object.fromEntries((j.comparacion?.diferencias ?? []).map((x) => [x.campo, x.vacio])));
+        setAplicarRevision(Boolean(j.comparacion?.revision));
       }
     } catch {
       setR({ configurado: true, leido: false });
@@ -89,6 +93,13 @@ export default function FormDocumento(p: Props) {
               {aplicar[d.campo] && <input type="hidden" name={`aplicar_${d.campo}`} value="1" />}
             </span>
           ))}
+          {aplicarRevision && c?.revision && (
+            <>
+              <input type="hidden" name="aplicar_revision" value="1" />
+              <input type="hidden" name="leido_revision_ultima" value={c.revision.ultima ?? ""} />
+              <input type="hidden" name="leido_revision_vence" value={c.revision.proxima} />
+            </>
+          )}
           {decision === "forzar" && <input type="hidden" name="forzar" value="1" />}
           {decision === "mover" && r.otroVehiculo && <input type="hidden" name="mover_a" value={r.otroVehiculo.id} />}
           {confirmoReemplazo && <input type="hidden" name="confirmo_reemplazo" value="1" />}
@@ -113,9 +124,7 @@ export default function FormDocumento(p: Props) {
       {r?.leido && l && c && (
         <div className="card" style={{ gridColumn: "1 / -1", display: "grid", gap: 8 }}>
           <strong>Esto leí</strong>
-          <span className="muted" style={{ fontSize: 13 }}>
-            {[l.targa && `Placa ${l.targa}`, l.vin && `Telaio ${l.vin}`, l.emision && `Emisión ${l.emision}`, l.vence && `Vence ${l.vence}`, l.numero && `Nº ${l.numero}`, (l.marca || l.modelo) && [l.marca, l.modelo].filter(Boolean).join(" "), l.anio && `Año ${l.anio}`, l.combustible].filter(Boolean).join(" · ") || "Nada claro"}
-          </span>
+          <TablaLeido l={l} v={r.vehiculo} />
           <span className="muted" style={{ fontSize: 13 }}>Revisa y corrige los campos de abajo antes de guardar.</span>
 
           {c.bloquear && (
@@ -142,6 +151,12 @@ export default function FormDocumento(p: Props) {
               )}
             </div>
           )}
+          {c.revision && (
+            <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <input type="checkbox" checked={aplicarRevision} onChange={(e) => setAplicarRevision(e.target.checked)} />
+              Anotar en «Revisión»: {c.revision.ultima ? `última ${c.revision.ultima}, ` : ""}próxima {c.revision.proxima} (ESTIMADA: {c.revision.desde === "ultima" ? "última + 2 años" : "matriculación + 4 años"})
+            </label>
+          )}
           {c.diferencias.length > 0 && (
             <div style={{ display: "grid", gap: 4 }}>
               <strong style={{ fontSize: 13 }}>Datos del vehículo según el documento</strong>
@@ -157,12 +172,50 @@ export default function FormDocumento(p: Props) {
       )}
 
       {p.esSeguro && <label>Inicio<input name="inicio" type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} /></label>}
-      <label>Vence<input name="vence" type="date" value={vence} onChange={(e) => setVence(e.target.value)} /></label>
+      {p.esLibretto ? <p className="muted" style={{ margin: 0, alignSelf: "end" }}>Sin vencimiento (la carta de circulación no caduca)</p> : <label>Vence<input name="vence" type="date" value={vence} onChange={(e) => setVence(e.target.value)} /></label>}
       <label>Número<input name="numero" value={numero} maxLength={60} onChange={(e) => setNumero(e.target.value)} /></label>
       <span style={{ display: "flex", gap: 8 }}>
         <button type="submit" disabled={leyendo || bloqueado || necesitaConfirmar}>Guardar</button>
         {p.tieneDoc && <button className="ghost" type="submit" formAction="/api/vehiculos" name="accion" value="quitar_documento">Borrar</button>}
       </span>
     </form>
+  );
+}
+
+const FILAS: { k: keyof Lectura; v?: keyof Veh; etiqueta: string }[] = [
+  { k: "targa", v: "targa", etiqueta: "Placa" }, { k: "vin", v: "vin", etiqueta: "Telaio (VIN)" }, { k: "marca", v: "marca", etiqueta: "Marca" },
+  { k: "modelo", v: "modelo", etiqueta: "Modelo" }, { k: "anio", v: "anio", etiqueta: "Año" }, { k: "combustible", v: "combustible", etiqueta: "Combustible" },
+  { k: "titular", v: "titular", etiqueta: "Titular" }, { k: "primeraMatricula", etiqueta: "Primera matriculación" }, { k: "fechaRegistro", v: "fechaCompra", etiqueta: "Fecha de registro" },
+  { k: "emision", etiqueta: "Emisión / inicio" }, { k: "vence", etiqueta: "Vencimiento" }, { k: "ultimaRevision", etiqueta: "Última revisión" }, { k: "numero", etiqueta: "Número" },
+];
+const norm = (x: unknown) => String(x ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+// «Esto leí»: todo lo leído, y qué pasa con cada campo en la ficha (se rellena / ya coincide / es distinto).
+function TablaLeido({ l, v }: { l: Lectura; v?: Veh }) {
+  const filas = FILAS.filter((f) => l[f.k] !== null && l[f.k] !== "");
+  if (filas.length === 0) return <span className="muted">No pude leer ningún dato claro.</span>;
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <table style={{ borderCollapse: "collapse", fontSize: 13 }}>
+        <tbody>
+          {filas.map((f) => {
+            const leido = String(l[f.k]);
+            const actual = f.v && v ? v[f.v] : undefined;
+            const estado = !f.v ? null : actual === null || actual === undefined || actual === "" ? "vacío" : norm(actual) === norm(leido) ? "igual" : "distinto";
+            return (
+              <tr key={f.k}>
+                <td style={{ padding: "2px 10px 2px 0" }} className="muted">{f.etiqueta}</td>
+                <td style={{ padding: "2px 10px 2px 0", fontWeight: 600 }}>{leido}</td>
+                <td style={{ padding: "2px 0" }}>
+                  {estado === "vacío" && <span className="veh-badge veh-ok">se rellena en la ficha</span>}
+                  {estado === "igual" && <span className="veh-badge veh-gris">ya coincide</span>}
+                  {estado === "distinto" && <span className="veh-badge veh-aviso">distinto de la ficha ({String(actual)})</span>}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

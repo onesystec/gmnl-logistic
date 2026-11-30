@@ -17,7 +17,7 @@ export type VehicleData = {
 export type Vehicle = VehicleData & {
   id: number; targa: string; docs: VehicleDoc[]; gpsProvider: string | null;
   codigo: string | null; empresa: string | null; estado: string | null; estadoNota: string | null; placaPendiente: boolean;
-  fechaCompra: string | null; tieneFoto: boolean;
+  fechaCompra: string | null; tieneFoto: boolean; titular: string | null;
 };
 
 type Row = {
@@ -25,7 +25,7 @@ type Row = {
   anio: number | null; combustible: string | null; vin: string | null; chofer_habitual: string | null;
   km_registrados: number | null; proximo_service_km: number | null; notas: string | null; gps_provider: string | null;
   codigo: string | null; empresa: string | null; estado: string | null; estado_nota: string | null; placa_pendiente: boolean;
-  fecha_compra: string | null; tiene_foto: boolean;
+  fecha_compra: string | null; tiene_foto: boolean; titular: string | null;
 };
 type DocRow = { vehicle_id: number; tipo: string; vence: string | null; numero: string | null; inicio: string | null; nombre_original: string | null; tiene_archivo: boolean };
 
@@ -34,7 +34,7 @@ const toVehicle = (r: Row, docs: VehicleDoc[]): Vehicle => ({
   combustible: r.combustible, vin: r.vin, choferHabitual: r.chofer_habitual, kmRegistrados: r.km_registrados,
   proximoServiceKm: r.proximo_service_km, notas: r.notas, docs, gpsProvider: r.gps_provider,
   codigo: r.codigo ?? null, empresa: r.empresa ?? null, estado: r.estado ?? null, estadoNota: r.estado_nota ?? null, placaPendiente: r.placa_pendiente ?? false,
-  fechaCompra: r.fecha_compra ?? null, tieneFoto: r.tiene_foto ?? false,
+  fechaCompra: r.fecha_compra ?? null, tieneFoto: r.tiene_foto ?? false, titular: r.titular ?? null,
 });
 
 const toDocs = (rows: DocRow[]): VehicleDoc[] =>
@@ -44,7 +44,7 @@ export async function listVehicles(): Promise<Vehicle[]> {
   await ensureSchema();
   const db = sql();
   const [rows, docs] = (await Promise.all([
-    db`SELECT id, targa, marca, modelo, activo, tipo, anio, combustible, vin, chofer_habitual, km_registrados, proximo_service_km, notas, gps_provider, codigo, empresa, estado, estado_nota, placa_pendiente, fecha_compra::text AS fecha_compra, (foto IS NOT NULL) AS tiene_foto FROM vehicles ORDER BY activo DESC, targa`,
+    db`SELECT id, targa, marca, modelo, activo, tipo, anio, combustible, vin, chofer_habitual, km_registrados, proximo_service_km, notas, gps_provider, codigo, empresa, estado, estado_nota, placa_pendiente, fecha_compra::text AS fecha_compra, (foto IS NOT NULL) AS tiene_foto, titular FROM vehicles ORDER BY activo DESC, targa`,
     db`SELECT vehicle_id, tipo, vence::text AS vence, numero, inicio::text AS inicio, nombre_original, (archivo IS NOT NULL) AS tiene_archivo FROM vehicle_docs`,
   ])) as [Row[], DocRow[]];
   return rows.map((r) => toVehicle(r, toDocs(docs.filter((d) => d.vehicle_id === r.id))));
@@ -54,7 +54,7 @@ export async function getVehicle(id: number): Promise<Vehicle | null> {
   await ensureSchema();
   const db = sql();
   const [rows, docs] = (await Promise.all([
-    db`SELECT id, targa, marca, modelo, activo, tipo, anio, combustible, vin, chofer_habitual, km_registrados, proximo_service_km, notas, gps_provider, codigo, empresa, estado, estado_nota, placa_pendiente, fecha_compra::text AS fecha_compra, (foto IS NOT NULL) AS tiene_foto FROM vehicles WHERE id = ${id}`,
+    db`SELECT id, targa, marca, modelo, activo, tipo, anio, combustible, vin, chofer_habitual, km_registrados, proximo_service_km, notas, gps_provider, codigo, empresa, estado, estado_nota, placa_pendiente, fecha_compra::text AS fecha_compra, (foto IS NOT NULL) AS tiene_foto, titular FROM vehicles WHERE id = ${id}`,
     db`SELECT vehicle_id, tipo, vence::text AS vence, numero, inicio::text AS inicio, nombre_original, (archivo IS NOT NULL) AS tiene_archivo FROM vehicle_docs WHERE vehicle_id = ${id}`,
   ])) as [Row[], DocRow[]];
   if (!rows[0]) return null;
@@ -138,7 +138,7 @@ export async function listHistorial(id: number): Promise<HistorialDoc[]> {
 }
 
 // Aplica a la ficha los datos que el admin aceptó del documento (solo los campos indicados).
-export async function aplicarDatosLeidos(id: number, d: { vin?: string; marca?: string; modelo?: string; anio?: number; combustible?: string }): Promise<void> {
+export async function aplicarDatosLeidos(id: number, d: { vin?: string; marca?: string; modelo?: string; anio?: number; combustible?: string; fechaCompra?: string; titular?: string }): Promise<void> {
   await ensureSchema();
   const db = sql();
   if (d.vin !== undefined) await db`UPDATE vehicles SET vin = ${d.vin} WHERE id = ${id}`;
@@ -146,4 +146,11 @@ export async function aplicarDatosLeidos(id: number, d: { vin?: string; marca?: 
   if (d.modelo !== undefined) await db`UPDATE vehicles SET modelo = ${d.modelo} WHERE id = ${id}`;
   if (d.anio !== undefined) await db`UPDATE vehicles SET anio = ${d.anio} WHERE id = ${id}`;
   if (d.combustible !== undefined) await db`UPDATE vehicles SET combustible = ${d.combustible} WHERE id = ${id}`;
+  if (d.titular !== undefined) await db`UPDATE vehicles SET titular = ${d.titular} WHERE id = ${id}`;
+  if (d.fechaCompra !== undefined) await db`UPDATE vehicles SET fecha_compra = ${d.fechaCompra}::date WHERE id = ${id}`;
+}
+
+export async function setTitular(id: number, titular: string | null): Promise<void> {
+  await ensureSchema();
+  await sql()`UPDATE vehicles SET titular = ${titular} WHERE id = ${id}`;
 }
