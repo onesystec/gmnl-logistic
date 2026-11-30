@@ -194,3 +194,43 @@ SIG=$(printf '%s' "$TS.$BODY" | openssl dgst -sha256 -hmac "$HUB_EVENTS_KEY" -he
 curl -X POST "$HUB_URL/api/v1/eventos" -H "Content-Type: application/json" \
   -H "X-GMNL-App: trasporti" -H "X-GMNL-Timestamp: $TS" -H "X-GMNL-Signature: $SIG" -d "$BODY"
 ```
+
+## 8. Qué vehículos le corresponden a cada app
+
+En **Flota → ficha del vehículo → Aplicaciones y GPS** se elige, para cada vehículo, en qué apps aparece ("Ver") y si esa app
+puede editarlo ("Editar"; incluye "Ver"), y qué proveedor de GPS lo da (automático, `velocity`, `onetrack` o `mock`). Así,
+por ejemplo, One Driver Salute puede usar el GPS de OneTrack a través del hub. Cada cambio queda en **Actividad** (quién, antes y después).
+
+### Una clave por app
+
+Cada app tiene su propia clave de lectura, en Vercel: `GMNL_API_KEYS_FARMACIA`, `GMNL_API_KEYS_TRASPORTI`,
+`GMNL_API_KEYS_ONETRACK`, `GMNL_API_KEYS_FINANZAS`, `GMNL_API_KEYS_SECRETARY` (varias separadas por coma, mínimo 24
+caracteres cada una; `openssl rand -hex 24`). La app la envía en el header `X-Integration-Key`.
+
+- Con la clave de una app, `GET /api/v1/positions` devuelve **solo** los vehículos activos que tienen "Ver" para esa app.
+- La clave general de siempre (`GMNL_API_KEYS`) sigue funcionando igual que antes y devuelve todo. Cuando todas las apps
+  tengan su clave propia, se puede quitar.
+
+### Consultar los vehículos de una app
+
+```
+GET https://gmnl-logistic.vercel.app/api/v1/apps/<app>/vehiculos
+Header: X-Integration-Key: <clave de esa app>
+```
+
+`<app>` es `farmacia`, `trasporti`, `onetrack`, `finanzas` o `secretary`. Una app solo puede pedir los suyos (con la clave de otra, 401).
+
+```json
+{
+  "app": "farmacia",
+  "vehiculos": [
+    {
+      "targa": "AB123CD", "marca": "Fiat", "modelo": "Ducato", "tipo": "Furgón", "anio": 2021, "combustible": "Diésel",
+      "choferHabitual": "Ana Pérez", "activo": true,
+      "permisos": { "ver": true, "editar": false },
+      "gps": { "tiene": true, "proveedor": "onetrack", "ultimaPosicion": "2026-11-30T10:15:00.000Z" }
+    }
+  ],
+  "generatedAt": "2026-11-30T10:15:02.000Z"
+}
+```

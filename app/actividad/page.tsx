@@ -6,6 +6,9 @@ import { getSession } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
 import { EVENT_APPS, resumenEvento } from "@/lib/events";
 
+// "gmnl" = cambios hechos dentro del propio hub (por ejemplo, asignaciones de vehículos a apps).
+const FILTRO_APPS = [...EVENT_APPS, "gmnl"] as const;
+
 export const dynamic = "force-dynamic";
 
 type SP = { app?: string; usuario?: string; entidad?: string; desde?: string; hasta?: string; p?: string };
@@ -25,7 +28,7 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
   const hayBd = dbEnabled();
 
   const f: Filters = {
-    app: (EVENT_APPS as readonly string[]).includes(sp.app ?? "") ? (sp.app as string) : null,
+    app: (FILTRO_APPS as readonly string[]).includes(sp.app ?? "") ? (sp.app as string) : null,
     usuario: sp.usuario?.trim().slice(0, 120) || null,
     entidad: sp.entidad?.trim().toLowerCase().slice(0, 40) || null,
     desde: sp.desde && DIA.test(sp.desde) ? `${sp.desde}T00:00:00Z` : null,
@@ -70,7 +73,7 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
           <label>App
             <select name="app" defaultValue={f.app ?? ""}>
               <option value="">Todas</option>
-              {EVENT_APPS.map((a) => <option key={a} value={a}>{a}</option>)}
+              {FILTRO_APPS.map((a) => <option key={a} value={a}>{a}</option>)}
             </select>
           </label>
           <label>Usuario

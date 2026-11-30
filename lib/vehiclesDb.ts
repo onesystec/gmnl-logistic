@@ -14,19 +14,19 @@ export type VehicleData = {
   proximoServiceKm: number | null;
   notas: string | null;
 };
-export type Vehicle = VehicleData & { id: number; targa: string; docs: VehicleDoc[] };
+export type Vehicle = VehicleData & { id: number; targa: string; docs: VehicleDoc[]; gpsProvider: string | null };
 
 type Row = {
   id: number; targa: string; marca: string | null; modelo: string | null; activo: boolean; tipo: string | null;
   anio: number | null; combustible: string | null; vin: string | null; chofer_habitual: string | null;
-  km_registrados: number | null; proximo_service_km: number | null; notas: string | null;
+  km_registrados: number | null; proximo_service_km: number | null; notas: string | null; gps_provider: string | null;
 };
 type DocRow = { vehicle_id: number; tipo: string; vence: string | null; numero: string | null };
 
 const toVehicle = (r: Row, docs: VehicleDoc[]): Vehicle => ({
   id: r.id, targa: r.targa, marca: r.marca, modelo: r.modelo, activo: r.activo, tipo: r.tipo, anio: r.anio,
   combustible: r.combustible, vin: r.vin, choferHabitual: r.chofer_habitual, kmRegistrados: r.km_registrados,
-  proximoServiceKm: r.proximo_service_km, notas: r.notas, docs,
+  proximoServiceKm: r.proximo_service_km, notas: r.notas, docs, gpsProvider: r.gps_provider,
 });
 
 const toDocs = (rows: DocRow[]): VehicleDoc[] =>

@@ -8,6 +8,8 @@ import { dbEnabled } from "@/lib/db";
 import { getProviders, mergePositions } from "@/lib/gps";
 import { avisoMasUrgente, avisoTexto, movimiento, MOVIMIENTO_TEXTO, type Movimiento } from "@/lib/vehicles";
 import { listVehicles, type Vehicle } from "@/lib/vehiclesDb";
+import { listAssignments } from "@/lib/assignDb";
+import { HUB_APPS, type Matriz } from "@/lib/hubApps";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +27,7 @@ const CLASE_MOV: Record<Movimiento, string> = {
   en_marcha: "veh-ok", parado: "veh-aviso", sin_senal: "veh-mal", sin_gps: "veh-gris",
 };
 
-const card = (v: Vehicle, mov: Movimiento): VehicleCard => {
+const card = (v: Vehicle, mov: Movimiento, asig: Matriz | undefined): VehicleCard => {
   const aviso = avisoMasUrgente(v.docs);
   return {
     id: v.id,
@@ -37,6 +39,8 @@ const card = (v: Vehicle, mov: Movimiento): VehicleCard => {
     movimientoClase: CLASE_MOV[mov],
     avisoTexto: avisoTexto(aviso),
     avisoClase: aviso ? (aviso.estado === "vencido" ? "veh-mal" : "veh-aviso") : null,
+    apps: asig ? HUB_APPS.filter((a) => asig[a.id].ver).map((a) => a.id) : [],
+    tieneGps: mov !== "sin_gps" || Boolean(v.gpsProvider),
   };
 };
 
@@ -49,10 +53,10 @@ export default async function Flota({ searchParams }: { searchParams: Promise<{ 
   const puedeEditar = session.role !== "lectura";
 
   const hayBd = dbEnabled();
-  const vehicles = hayBd ? await listVehicles() : [];
+  const [vehicles, asignaciones] = hayBd ? await Promise.all([listVehicles(), listAssignments()]) : [[], new Map<number, Matriz>()];
   const gps = await mergePositions(getProviders()).catch(() => null);
   const porTarga = new Map((gps?.positions ?? []).map((p) => [p.targa, p]));
-  const items = vehicles.map((v) => card(v, movimiento(porTarga.get(v.targa))));
+  const items = vehicles.map((v) => card(v, movimiento(porTarga.get(v.targa)), asignaciones.get(v.id)));
   const conFicha = new Set(vehicles.map((v) => v.targa));
   const sinFicha = (gps?.positions ?? []).filter((p) => !conFicha.has(p.targa));
 
@@ -69,7 +73,7 @@ export default async function Flota({ searchParams }: { searchParams: Promise<{ 
         {!hayBd && <p className="muted">Base de datos no conectada: no se pueden guardar vehículos.</p>}
         {gps && gps.errors.length > 0 && <p className="err">Sin GPS de: {gps.errors.map((e) => e.provider).join(", ")}</p>}
 
-        <VehicleList items={items} />
+        <VehicleList items={items} apps={HUB_APPS.map((a) => ({ id: a.id, nombre: a.nombre }))} />
 
         {hayBd && puedeEditar && (
           <details className="card">

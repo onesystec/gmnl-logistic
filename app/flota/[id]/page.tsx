@@ -8,12 +8,15 @@ import { dbEnabled } from "@/lib/db";
 import { getProviders, mergePositions } from "@/lib/gps";
 import { DOC_TIPOS, docEstado, movimiento, MOVIMIENTO_TEXTO, type DocEstado } from "@/lib/vehicles";
 import { getVehicle } from "@/lib/vehiclesDb";
+import { getAssignment } from "@/lib/assignDb";
+import { GPS_PROVEEDORES, HUB_APPS } from "@/lib/hubApps";
 
 export const dynamic = "force-dynamic";
 
 const MENSAJES: Record<string, { texto: string; ok: boolean }> = {
   creado: { texto: "Vehículo creado. Completa sus datos y documentos.", ok: true },
   guardado: { texto: "Datos guardados.", ok: true },
+  asignado: { texto: "Aplicaciones y GPS guardados. El cambio queda en la actividad.", ok: true },
   doc_ok: { texto: "Documento guardado.", ok: true },
   doc_quitado: { texto: "Documento quitado.", ok: true },
   fecha: { texto: "La fecha no es válida. Usa el formato AAAA-MM-DD.", ok: false },
@@ -47,6 +50,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
   const msg = m ? MENSAJES[m] : undefined;
   const puedeEditar = session.role !== "lectura";
 
+  const asignacion = await getAssignment(v.id);
   const gps = await mergePositions(getProviders()).catch(() => null);
   const pos = gps?.positions.find((p) => p.targa === v.targa);
   const mov = movimiento(pos);
@@ -89,6 +93,51 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
               <span className="muted">Este vehículo no aparece en ningún GPS conectado (se busca por matrícula).</span>
             )}
           </div>
+
+          <h2 className="veh-sec">Aplicaciones y GPS</h2>
+          <form method="post" action="/api/vehiculos" className="card" style={{ display: "grid", gap: 10 }}>
+            <input type="hidden" name="accion" value="asignar" />
+            <input type="hidden" name="id" value={v.id} />
+            <p className="muted" style={{ margin: 0 }}>
+              Elige en qué aplicaciones aparece este vehículo. Cada app solo recibe los vehículos que tengan activado "Ver" para ella.
+            </p>
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ borderCollapse: "collapse", width: "100%" }}>
+                <thead>
+                  <tr>
+                    <th style={{ textAlign: "left", padding: "6px 8px" }}>Aplicación</th>
+                    <th style={{ padding: "6px 8px" }}>Ver</th>
+                    <th style={{ padding: "6px 8px" }}>Editar</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {HUB_APPS.map((a) => (
+                    <tr key={a.id}>
+                      <td style={{ padding: "6px 8px", borderTop: "1px solid var(--line)" }}>{a.nombre}</td>
+                      <td style={{ textAlign: "center", borderTop: "1px solid var(--line)" }}>
+                        <input type="checkbox" name={`ver_${a.id}`} defaultChecked={asignacion[a.id].ver} disabled={!puedeEditar} aria-label={`Ver en ${a.nombre}`} />
+                      </td>
+                      <td style={{ textAlign: "center", borderTop: "1px solid var(--line)" }}>
+                        <input type="checkbox" name={`editar_${a.id}`} defaultChecked={asignacion[a.id].editar} disabled={!puedeEditar} aria-label={`Editar desde ${a.nombre}`} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="muted" style={{ margin: 0 }}>"Editar" incluye "Ver". Hoy ninguna app escribe datos de vehículos en el hub: ese permiso queda registrado para cuando se active.</p>
+            <label>Proveedor de GPS de este vehículo
+              <select name="gps_provider" defaultValue={v.gpsProvider ?? ""} disabled={!puedeEditar}>
+                <option value="">Automático (el primero que lo tenga)</option>
+                {GPS_PROVEEDORES.map((g) => <option key={g} value={g}>{g}</option>)}
+              </select>
+            </label>
+            <p style={{ margin: 0 }}>
+              <span className={`veh-badge ${pos || v.gpsProvider ? "veh-ok" : "veh-gris"}`}>{pos || v.gpsProvider ? "Tiene GPS" : "Sin GPS"}</span>
+              {pos && <span className="muted"> · ahora lo da {pos.provider}</span>}
+            </p>
+            {puedeEditar && <div><button type="submit">Guardar aplicaciones y GPS</button></div>}
+          </form>
 
           <h2 className="veh-sec">Documentos</h2>
           {DOC_TIPOS.map(({ tipo, nombre }) => {

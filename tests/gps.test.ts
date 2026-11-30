@@ -28,3 +28,16 @@ test("una posición vieja se marca sin señal", async () => {
   const r = await mergePositions([fake("velocity", [pos("AB123CD", "velocity", old)])]);
   assert.equal(r.positions[0].stale, true);
 });
+
+test("el proveedor preferido de un vehículo gana al primero de la lista", async () => {
+  const r = await mergePositions(
+    [fake("onetrack", [pos("AB123CD", "onetrack")]), fake("velocity", [pos("AB123CD", "velocity")])],
+    new Map([["AB123CD", "velocity"]]),
+  );
+  assert.equal(r.positions[0].provider, "velocity");
+});
+
+test("si el proveedor preferido no tiene el vehículo, se usa el primero", async () => {
+  const r = await mergePositions([fake("onetrack", [pos("AB123CD", "onetrack")])], new Map([["AB123CD", "velocity"]]));
+  assert.equal(r.positions[0].provider, "onetrack");
+});

@@ -85,6 +85,21 @@ export function ensureSchema(): Promise<void> {
         notas TEXT,
         created_at TIMESTAMPTZ NOT NULL DEFAULT now()
       )`;
+    await db`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS gps_provider TEXT`;
+    await db`
+      CREATE TABLE IF NOT EXISTS vehiculo_apps (
+        vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+        app TEXT NOT NULL,
+        ver BOOLEAN NOT NULL DEFAULT false,
+        editar BOOLEAN NOT NULL DEFAULT false,
+        PRIMARY KEY (vehicle_id, app)
+      )`;
+    await db`
+      CREATE TABLE IF NOT EXISTS app_ultima_comunicacion (
+        app TEXT PRIMARY KEY,
+        visto TIMESTAMPTZ NOT NULL DEFAULT now(),
+        endpoint TEXT
+      )`;
     await db`
       CREATE TABLE IF NOT EXISTS vehicle_docs (
         vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,

@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
+import { saveAssignment } from "@/lib/assignDb";
+import { isGpsProveedor, matrizDeForm } from "@/lib/hubApps";
 import { isDocTipo, normalizeTargaInput, parseEntero, parseFecha } from "@/lib/vehicles";
-import { createVehicle, deleteDoc, deleteVehicle, saveDoc, updateVehicle, type VehicleData } from "@/lib/vehiclesDb";
+import { createVehicle, deleteDoc, deleteVehicle, getVehicle, saveDoc, updateVehicle, type VehicleData } from "@/lib/vehiclesDb";
 
 const texto = (v: FormDataEntryValue | null, max = 120) => {
   const s = String(v ?? "").trim().slice(0, max);
@@ -65,6 +67,14 @@ export async function POST(req: Request) {
       if (!isDocTipo(tipo)) return back("datos");
       await deleteDoc(id, tipo);
       return back("doc_quitado");
+    }
+    if (accion === "asignar") {
+      const v = await getVehicle(id);
+      if (!v) return go("/flota", "datos");
+      const gps = String(form.get("gps_provider") ?? "");
+      if (gps && !isGpsProveedor(gps)) return back("datos");
+      await saveAssignment(id, v.targa, matrizDeForm((n) => (form.get(n) === null ? null : String(form.get(n)))), gps || null, session.email, v.gpsProvider);
+      return back("asignado");
     }
     if (accion === "borrar") {
       if (session.role !== "admin") return back("sin_permiso");
