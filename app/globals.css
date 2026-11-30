@@ -144,6 +144,10 @@ a.campana { position: relative; display: inline-flex; align-items: center; font-
   :root[data-sb="plegado"] .sb-marca { justify-content: flex-start; padding-inline: 14px; }
   :root[data-sb="plegado"] .sb-enlace { justify-content: flex-start; padding-inline: 12px; border-left-width: 3px; }
   .top .sb-boton { min-width: 48px; min-height: 44px; }
+  .top-acciones { width: 100%; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
+  .tema-ctl { flex-wrap: nowrap; gap: 6px; }
+  .top .tema-ctl label { font-size: 0; gap: 0; }
+  .top .tema-ctl select { font-size: 13px; max-width: 128px; }
 }
 @media (prefers-reduced-motion: reduce) { .sidebar, body:has(.sidebar) { transition: none; } }
 .top .tema-ctl label { flex-direction: row; align-items: center; gap: 4px; font-size: 12px; }
