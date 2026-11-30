@@ -59,7 +59,7 @@ export type ModuleStatus =
   | { estado: "pendiente"; motivo: string };
 
 // Dice si el módulo puede leer datos. `env` se pasa para poder probarlo.
-export function moduleStatus(m: ModuleDef, env: NodeJS.ProcessEnv = process.env): ModuleStatus {
+export function moduleStatus(m: ModuleDef, env: Record<string, string | undefined> = process.env): ModuleStatus {
   if (m.pendiente) return { estado: "pendiente", motivo: m.pendiente };
   const faltan = m.variables.filter((v) => !env[v]?.trim());
   return faltan.length ? { estado: "sin_conexion", faltan } : { estado: "conectado" };
