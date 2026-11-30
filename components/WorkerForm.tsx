@@ -25,6 +25,9 @@ export default function WorkerForm({ worker, emailInicial }: { worker?: Worker; 
       <label>Correo
         <input name="email" type="email" defaultValue={w?.email ?? emailInicial ?? ""} maxLength={120} />
       </label>
+      <label>Documento / código fiscal (único por persona)
+        <input name="documento" defaultValue={w?.documento ?? ""} maxLength={40} />
+      </label>
       <label>Vehículo habitual (matrícula)
         <input name="vehiculo_habitual" defaultValue={w?.vehiculoHabitual ?? ""} maxLength={40} />
       </label>

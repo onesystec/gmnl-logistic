@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { appsDeTrabajadores } from "@/lib/activacionDb";
 import WorkerForm from "@/components/WorkerForm";
 import WorkerList, { type WorkerCard } from "@/components/WorkerList";
 import { getSession } from "@/lib/auth";
@@ -22,7 +23,7 @@ function mensaje(m: string | undefined): { texto: string; ok: boolean } | null {
     sin_permiso: { texto: "Solo los administradores pueden gestionar trabajadores.", ok: false },
     sin_bd: { texto: "La base de datos aún no está conectada.", ok: false },
     sin_trasporti: { texto: "Trasporti no está conectado: faltan TRASPORTI_API_URL y TRASPORTI_INTEGRATION_KEY en Vercel.", ok: false },
-    existe: { texto: "Ya existe alguien con ese correo.", ok: false },
+    existe: { texto: "Ya existe otra persona con ese correo o ese documento.", ok: false },
     error: { texto: "No se pudo completar la acción. Inténtalo de nuevo.", ok: false },
   };
   return fijos[m] ?? null;
@@ -36,7 +37,7 @@ export default async function Trabajadores({ searchParams }: { searchParams: Pro
   const { m } = await searchParams;
   const msg = mensaje(m);
   const hayBd = dbEnabled();
-  const [workers, users] = hayBd ? await Promise.all([listWorkers(), listUsers()]) : [[], []];
+  const [workers, users, appsOp] = hayBd ? await Promise.all([listWorkers(), listUsers(), appsDeTrabajadores()]) : [[], [], new Map<number, string[]>()];
   const porEmail = new Map(users.map((u) => [u.email.toLowerCase(), u]));
   const items: WorkerCard[] = workers.map((w) => {
     const u = w.email ? porEmail.get(w.email.toLowerCase()) : undefined;
@@ -47,6 +48,7 @@ export default async function Trabajadores({ searchParams }: { searchParams: Pro
       contacto: w.email ?? w.telefono ?? "",
       activo: w.activo,
       acceso: !u ? "sin_acceso" : u.activo ? "activo" : "desactivado",
+      apps: appsOp.get(w.id) ?? [],
     };
   });
   const conFicha = new Set(workers.map((w) => w.email?.toLowerCase()).filter(Boolean));
@@ -66,7 +68,7 @@ export default async function Trabajadores({ searchParams }: { searchParams: Pro
         ) : (
           <>
             <p style={{ margin: 0 }}><Link className="btn" href="/trabajadores/importar">Importar Excel</Link></p>
-            <WorkerList items={items} />
+            <WorkerList items={items} puedeActivar />
             <details className="card">
               <summary>Nuevo trabajador</summary>
               <div style={{ marginTop: 12 }}><WorkerForm /></div>

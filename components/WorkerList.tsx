@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import BarraActivacion from "./BarraActivacion";
 
 export type WorkerCard = {
   id: number;
@@ -10,6 +11,7 @@ export type WorkerCard = {
   contacto: string;
   activo: boolean;
   acceso: "activo" | "desactivado" | "sin_acceso";
+  apps: string[]; // apps operativas donde está activo (trasporti, farmacia)
 };
 
 const ACCESO = {
@@ -19,8 +21,9 @@ const ACCESO = {
 } as const;
 
 // Lista con buscador por nombre, puesto, correo o teléfono.
-export default function WorkerList({ items }: { items: WorkerCard[] }) {
+export default function WorkerList({ items, puedeActivar = false }: { items: WorkerCard[]; puedeActivar?: boolean }) {
   const [q, setQ] = useState("");
+  const [sel, setSel] = useState<number[]>([]);
   const needle = q.trim().toLowerCase();
   const shown = needle ? items.filter((w) => `${w.nombre} ${w.puesto} ${w.contacto}`.toLowerCase().includes(needle)) : items;
 
@@ -29,17 +32,32 @@ export default function WorkerList({ items }: { items: WorkerCard[] }) {
       <div className="veh-herramientas">
         <input type="search" placeholder="Buscar por nombre, puesto, correo o teléfono" aria-label="Buscar trabajador" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
+      {puedeActivar && (
+        <div style={{ display: "grid", gap: 8, marginBottom: 12 }}>
+          <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <input type="checkbox" checked={shown.length > 0 && shown.every((w) => sel.includes(w.id))} onChange={(e) => setSel(e.target.checked ? [...new Set([...sel, ...shown.map((w) => w.id)])] : sel.filter((id) => !shown.some((w) => w.id === id)))} />
+            Seleccionar todos los que se ven ({shown.length})
+          </label>
+          <BarraActivacion entidad="trabajadores" ids={sel} onLimpiar={() => setSel([])} />
+        </div>
+      )}
       {shown.length === 0 ? (
         <p className="muted">{items.length === 0 ? "Todavía no hay trabajadores." : "Nadie coincide con la búsqueda."}</p>
       ) : (
         <div className="veh-grid">
           {shown.map((w) => (
-            <Link key={w.id} href={`/trabajadores/${w.id}`} className={w.activo ? "veh-card" : "veh-card inactivo"}>
+            <Link key={w.id} href={`/trabajadores/${w.id}`} className={w.activo ? "veh-card" : "veh-card inactivo"} style={{ position: "relative" }}>
+              {puedeActivar && (
+                <input type="checkbox" aria-label={`Seleccionar ${w.nombre}`} checked={sel.includes(w.id)} style={{ position: "absolute", top: 8, right: 8, zIndex: 2, width: 20, height: 20 }}
+                  onClick={(e) => e.stopPropagation()} onChange={(e) => setSel(e.target.checked ? [...sel, w.id] : sel.filter((x) => x !== w.id))} />
+              )}
               <strong>{w.nombre}</strong>
               <span className="muted">{w.puesto}{w.contacto ? ` · ${w.contacto}` : ""}</span>
               <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                 <span className={`veh-badge ${ACCESO[w.acceso].clase}`}>{ACCESO[w.acceso].texto}</span>
                 {!w.activo && <span className="veh-badge veh-gris">Inactivo</span>}
+                {w.apps.includes("trasporti") && <span className="veh-badge veh-ok">Trasporti</span>}
+                {w.apps.includes("farmacia") && <span className="veh-badge veh-ok">Farmacia</span>}
               </span>
             </Link>
           ))}

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import BarraActivacion from "./BarraActivacion";
 
 export type VehicleCard = {
   id: number;
@@ -31,7 +32,8 @@ const ESTADOS: Record<string, { t: string; c: string }> = {
 export type AppOpcion = { id: string; nombre: string };
 
 // Lista con buscador por matrícula, marca, modelo o chofer.
-export default function VehicleList({ items, apps }: { items: VehicleCard[]; apps: AppOpcion[] }) {
+export default function VehicleList({ items, apps, puedeActivar = false }: { items: VehicleCard[]; apps: AppOpcion[]; puedeActivar?: boolean }) {
+  const [sel, setSel] = useState<number[]>([]);
   const [q, setQ] = useState("");
   const [app, setApp] = useState("");
   const [gps, setGps] = useState("");
@@ -76,12 +78,25 @@ export default function VehicleList({ items, apps }: { items: VehicleCard[]; app
           <option value="sin">Sin GPS</option>
         </select>
       </div>
+      {puedeActivar && (
+        <div style={{ display: "grid", gap: 8, marginBottom: 12 }}>
+          <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <input type="checkbox" checked={shown.length > 0 && shown.every((v) => sel.includes(v.id))} onChange={(e) => setSel(e.target.checked ? [...new Set([...sel, ...shown.map((v) => v.id)])] : sel.filter((id) => !shown.some((v) => v.id === id)))} />
+            Seleccionar todos los que se ven ({shown.length})
+          </label>
+          <BarraActivacion entidad="vehiculos" ids={sel} onLimpiar={() => setSel([])} />
+        </div>
+      )}
       {shown.length === 0 ? (
         <p className="muted">{items.length === 0 ? "Todavía no hay vehículos. Añade el primero." : "Ningún vehículo coincide con la búsqueda."}</p>
       ) : (
         <div className="veh-grid">
           {shown.map((v) => (
-            <Link key={v.id} href={`/flota/${v.id}`} className={v.activo ? "veh-card" : "veh-card inactivo"}>
+            <Link key={v.id} href={`/flota/${v.id}`} className={v.activo ? "veh-card" : "veh-card inactivo"} style={{ position: "relative" }}>
+              {puedeActivar && (
+                <input type="checkbox" aria-label={`Seleccionar ${v.targa}`} checked={sel.includes(v.id)} style={{ position: "absolute", top: 8, left: 8, zIndex: 2, width: 20, height: 20 }}
+                  onClick={(e) => e.stopPropagation()} onChange={(e) => setSel(e.target.checked ? [...sel, v.id] : sel.filter((x) => x !== v.id))} />
+              )}
               <div className="veh-foto">{v.tieneFoto ? <img src={`/api/vehiculos/${v.id}/foto`} alt="" loading="lazy" /> : <span aria-hidden="true">🚐</span>}</div>
               <span className="veh-placa">{v.pendiente ? "Placa pendiente" : v.targa}</span>
               {(v.codigo || v.empresa) && <span className="muted" style={{ fontSize: 12 }}>{[v.codigo, v.empresa].filter(Boolean).join(" · ")}</span>}
@@ -94,6 +109,8 @@ export default function VehicleList({ items, apps }: { items: VehicleCard[]; app
                 {v.estado && v.estado !== "activo" && ESTADOS[v.estado] && <span className={`veh-badge ${ESTADOS[v.estado].c}`}>{ESTADOS[v.estado].t}</span>}
                 <span className={`veh-badge ${v.tieneGps ? "veh-ok" : "veh-gris"}`}>{v.tieneGps ? "GPS" : "Sin GPS"}</span>
                 {v.apps.length > 0 && <span className="veh-badge veh-gris">{v.apps.length} {v.apps.length === 1 ? "app" : "apps"}</span>}
+                {v.apps.includes("trasporti") && <span className="veh-badge veh-ok">Trasporti</span>}
+                {v.apps.includes("farmacia") && <span className="veh-badge veh-ok">Farmacia</span>}
                 {v.avisoTexto && <span className={`veh-badge ${v.avisoClase}`}>{v.avisoTexto}</span>}
               </span>
             </Link>

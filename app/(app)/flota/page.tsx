@@ -78,7 +78,7 @@ export default async function Flota({ searchParams }: { searchParams: Promise<{ 
         {session.role === "admin" && hayBd && (
           <p style={{ margin: 0 }}><Link className="btn" href="/flota/importar">Importar Excel</Link></p>
         )}
-        <VehicleList items={items} apps={HUB_APPS.map((a) => ({ id: a.id, nombre: a.nombre }))} />
+        <VehicleList items={items} apps={HUB_APPS.map((a) => ({ id: a.id, nombre: a.nombre }))} puedeActivar={session.role === "admin" && hayBd} />
 
         {hayBd && puedeEditar && (
           <details className="card">

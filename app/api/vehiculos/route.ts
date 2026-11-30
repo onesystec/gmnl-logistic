@@ -7,7 +7,7 @@ import { ponerKmBase } from "@/lib/kmDb";
 import { isGpsProveedor, matrizDeForm } from "@/lib/hubApps";
 import { isDocTipo, normalizeTargaInput, parseEntero, parseFecha } from "@/lib/vehicles";
 import { MAX_DOC, MAX_FOTO, validarDataUrl } from "@/lib/dataUrl";
-import { createVehicle, deleteDoc, setFoto, deleteVehicle, getVehicle, saveDoc, updateVehicle, type VehicleData } from "@/lib/vehiclesDb";
+import { createVehicle, placaDuplicada, deleteDoc, setFoto, deleteVehicle, getVehicle, saveDoc, updateVehicle, type VehicleData } from "@/lib/vehiclesDb";
 
 const texto = (v: FormDataEntryValue | null, max = 120) => {
   const s = String(v ?? "").trim().slice(0, max);
@@ -47,6 +47,7 @@ export async function POST(req: Request) {
       const targa = normalizeTargaInput(String(form.get("targa") ?? ""));
       const d = datos();
       if (!targa || !d) return go("/flota", "datos");
+      if (await placaDuplicada(targa)) return go("/flota", "existe");
       const nuevo = await createVehicle(targa, d);
       return go(`/flota/${nuevo}`, "creado");
     }
@@ -55,6 +56,7 @@ export async function POST(req: Request) {
       const targa = normalizeTargaInput(String(form.get("targa") ?? ""));
       const d = datos();
       if (!targa || !d) return back("datos");
+      if (await placaDuplicada(targa, id)) return back("existe");
       await updateVehicle(id, targa, d);
       return back("guardado");
     }
