@@ -73,3 +73,17 @@ export async function touchApp(app: EventApp, endpoint: string): Promise<void> {
     /* sin importancia */
   }
 }
+
+// Última vez que cada app habló con el hub: una consulta suya o un evento que mandó. app -> ISO.
+export async function ultimasComunicaciones(): Promise<Map<string, string>> {
+  await ensureSchema();
+  const db = sql();
+  const a = (await db`SELECT app, visto FROM app_ultima_comunicacion`) as { app: string; visto: string | Date }[];
+  const e = (await db`SELECT app, max(recibido_en) AS visto FROM eventos GROUP BY app`) as { app: string; visto: string | Date }[];
+  const out = new Map<string, string>();
+  for (const r of [...a, ...e]) {
+    const iso = new Date(r.visto).toISOString();
+    if (!out.has(r.app) || out.get(r.app)! < iso) out.set(r.app, iso);
+  }
+  return out;
+}
