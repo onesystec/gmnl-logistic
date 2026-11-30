@@ -44,6 +44,26 @@ export function ensureSchema(): Promise<void> {
         created_at TIMESTAMPTZ NOT NULL DEFAULT now()
       )`;
     await db`
+      CREATE TABLE IF NOT EXISTS eventos (
+        id BIGSERIAL PRIMARY KEY,
+        evento_id TEXT NOT NULL,
+        app TEXT NOT NULL,
+        entidad TEXT NOT NULL,
+        entidad_id TEXT NOT NULL,
+        accion TEXT NOT NULL CHECK (accion IN ('crear', 'editar', 'borrar')),
+        usuario TEXT,
+        fecha TIMESTAMPTZ NOT NULL,
+        recibido_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+        antes JSONB,
+        despues JSONB,
+        detalles JSONB,
+        UNIQUE (app, evento_id)
+      )`;
+    await db`CREATE INDEX IF NOT EXISTS eventos_app_fecha ON eventos (app, fecha DESC)`;
+    await db`CREATE INDEX IF NOT EXISTS eventos_entidad ON eventos (entidad, entidad_id)`;
+    await db`CREATE INDEX IF NOT EXISTS eventos_usuario ON eventos (usuario)`;
+    await db`CREATE INDEX IF NOT EXISTS eventos_fecha ON eventos (fecha DESC)`;
+    await db`
       CREATE TABLE IF NOT EXISTS vehicles (
         id SERIAL PRIMARY KEY,
         targa TEXT NOT NULL UNIQUE,
