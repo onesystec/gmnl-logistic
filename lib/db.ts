@@ -21,6 +21,31 @@ export function ensureSchema(): Promise<void> {
         password_hash TEXT NOT NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT now()
       )`;
+    await db`
+      CREATE TABLE IF NOT EXISTS vehicles (
+        id SERIAL PRIMARY KEY,
+        targa TEXT NOT NULL UNIQUE,
+        marca TEXT,
+        modelo TEXT,
+        activo BOOLEAN NOT NULL DEFAULT true,
+        tipo TEXT,
+        anio INTEGER,
+        combustible TEXT,
+        vin TEXT,
+        chofer_habitual TEXT,
+        km_registrados INTEGER,
+        proximo_service_km INTEGER,
+        notas TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )`;
+    await db`
+      CREATE TABLE IF NOT EXISTS vehicle_docs (
+        vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+        tipo TEXT NOT NULL,
+        vence DATE,
+        numero TEXT,
+        PRIMARY KEY (vehicle_id, tipo)
+      )`;
   })().catch((e) => {
     ready = null; // si falla, se reintenta en la siguiente petición
     throw e;

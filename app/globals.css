@@ -18,7 +18,7 @@ button.ghost { background: transparent; color: var(--ink); border-color: var(--l
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .err { color: var(--bad); margin: 0; }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
-.layout { display: grid; grid-template-columns: 1fr 340px; height: calc(100vh - 61px); }
+.layout { display: grid; grid-template-columns: 1fr 340px; height: calc(100vh - 102px); }
 .map { min-height: 300px; }
 .list { overflow: auto; border-left: 1px solid var(--line); background: var(--panel); }
 .row { padding: 10px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 2px; cursor: pointer; }
@@ -47,3 +47,35 @@ button.ghost { background: transparent; color: var(--ink); border-color: var(--l
 }
 .btn { display: inline-block; text-align: center; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; text-decoration: none; }
 .btn:hover { filter: brightness(1.1); }
+
+/* Flota: lista y ficha de vehículos (aspecto de la pantalla Vehículos de One Driver Salute) */
+.tabs { display: flex; gap: 4px; padding: 8px 16px 0; border-bottom: 1px solid var(--line); background: var(--panel); }
+.tabs a { padding: 8px 16px; border-radius: 8px 8px 0 0; color: inherit; text-decoration: none; border: 1px solid transparent; border-bottom: 0; }
+.tabs a[aria-current="page"] { border-color: var(--line); background: var(--bg); font-weight: 600; margin-bottom: -1px; }
+.veh-herramientas { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.veh-herramientas input[type="search"] { flex: 1 1 220px; min-width: 0; }
+.veh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.veh-card { display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--panel); color: inherit; text-decoration: none; border: 1.5px solid var(--line); border-radius: 14px; }
+.veh-card:hover { border-color: var(--accent); }
+.veh-card.inactivo { opacity: 0.6; }
+.veh-placa { display: inline-block; align-self: flex-start; background: #ffd23f; color: #111; font-weight: 800; letter-spacing: 0.06em; border-radius: 6px; padding: 2px 8px; }
+.veh-badge { display: inline-block; font-size: 12px; border-radius: 999px; padding: 2px 8px; font-weight: 600; white-space: nowrap; }
+.veh-ok { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.veh-aviso { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.veh-mal { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+.veh-gris { background: var(--line); color: var(--muted); }
+.veh-perfil { max-width: 720px; display: grid; gap: 14px; }
+.veh-cabecera { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.veh-cabecera h1 { margin: 2px 0; }
+.veh-sec { margin: 8px 0 0; text-transform: uppercase; letter-spacing: 0.06em; font-size: 13px; color: var(--muted); }
+.veh-doc { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--panel); }
+.veh-doc.vacio { border-style: dashed; }
+.veh-doc-fila { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
+.veh-doc-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; align-items: end; }
+.veh-datos { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.veh-datos dt { color: var(--muted); }
+.veh-datos dd { margin: 0; font-weight: 600; white-space: pre-wrap; }
+.veh-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+details.card > summary { cursor: pointer; font-weight: 600; }
+button.danger { background: var(--bad); border-color: var(--bad); }
+textarea { font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }

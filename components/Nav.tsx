@@ -11,7 +11,7 @@ export default function Nav({ email, role }: Props) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
   const links = [
-    { href: "/", label: "Mapa" },
+    { href: "/flota", label: "Flota" },
     { href: "/panel", label: "Panel" },
     { href: "/modulos/envios", label: "Envíos" },
     { href: "/modulos/almacen", label: "Almacén" },
@@ -42,7 +42,7 @@ export default function Nav({ email, role }: Props) {
           <Link
             key={l.href}
             href={l.href}
-            aria-current={path === l.href ? "page" : undefined}
+            aria-current={path === l.href || (l.href === "/flota" && path === "/") ? "page" : undefined}
             onClick={() => setOpen(false)}
           >
             {l.label}
