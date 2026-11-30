@@ -1,0 +1,88 @@
+import { ensureSchema, sql } from "./db";
+import { isPuesto, type Puesto } from "./workers";
+
+export type WorkerData = {
+  nombre: string;
+  apellidos: string | null;
+  puesto: Puesto;
+  telefono: string | null;
+  email: string | null;
+  activo: boolean;
+  vehiculoHabitual: string | null;
+  notas: string | null;
+};
+export type Worker = WorkerData & { id: number; trasportiId: string | null };
+
+type Row = {
+  id: number; nombre: string; apellidos: string | null; puesto: string; telefono: string | null; email: string | null;
+  activo: boolean; vehiculo_habitual: string | null; notas: string | null; trasporti_id: string | null;
+};
+
+const toWorker = (r: Row): Worker => ({
+  id: r.id, nombre: r.nombre, apellidos: r.apellidos, puesto: isPuesto(r.puesto) ? r.puesto : "oficina", telefono: r.telefono,
+  email: r.email, activo: r.activo, vehiculoHabitual: r.vehiculo_habitual, notas: r.notas, trasportiId: r.trasporti_id,
+});
+
+export async function listWorkers(): Promise<Worker[]> {
+  await ensureSchema();
+  return ((await sql()`SELECT * FROM workers ORDER BY activo DESC, nombre, apellidos`) as Row[]).map(toWorker);
+}
+
+export async function getWorker(id: number): Promise<Worker | null> {
+  await ensureSchema();
+  const rows = (await sql()`SELECT * FROM workers WHERE id = ${id}`) as Row[];
+  return rows[0] ? toWorker(rows[0]) : null;
+}
+
+export async function createWorker(d: WorkerData): Promise<number> {
+  await ensureSchema();
+  const rows = (await sql()`
+    INSERT INTO workers (nombre, apellidos, puesto, telefono, email, activo, vehiculo_habitual, notas)
+    VALUES (${d.nombre}, ${d.apellidos}, ${d.puesto}, ${d.telefono}, ${d.email}, ${d.activo}, ${d.vehiculoHabitual}, ${d.notas})
+    RETURNING id`) as { id: number }[];
+  return rows[0].id;
+}
+
+export async function updateWorker(id: number, d: WorkerData): Promise<void> {
+  await ensureSchema();
+  await sql()`
+    UPDATE workers SET nombre = ${d.nombre}, apellidos = ${d.apellidos}, puesto = ${d.puesto}, telefono = ${d.telefono},
+      email = ${d.email}, activo = ${d.activo}, vehiculo_habitual = ${d.vehiculoHabitual}, notas = ${d.notas}
+    WHERE id = ${id}`;
+}
+
+export async function deleteWorker(id: number): Promise<void> {
+  await ensureSchema();
+  await sql()`DELETE FROM workers WHERE id = ${id}`;
+}
+
+// Importa choferes de Trasporti (solo lectura de esa fuente). Los ya importados se actualizan; no se tocan los datos
+// que se hayan editado a mano aquí (email, notas, puesto). Devuelve cuántos se crearon y cuántos se actualizaron.
+export async function importChoferes(
+  choferes: { id: string | number; nombre: string; telefono: string | null; activo: boolean; vehiculoHabitual: string | null }[],
+): Promise<{ creados: number; actualizados: number }> {
+  await ensureSchema();
+  const db = sql();
+  let creados = 0;
+  let actualizados = 0;
+  for (const c of choferes) {
+    const tid = String(c.id);
+    const existe = (await db`SELECT id FROM workers WHERE trasporti_id = ${tid}`) as { id: number }[];
+    if (existe[0]) {
+      await db`UPDATE workers SET telefono = ${c.telefono}, activo = ${c.activo}, vehiculo_habitual = ${c.vehiculoHabitual} WHERE id = ${existe[0].id}`;
+      actualizados++;
+    } else {
+      await db`
+        INSERT INTO workers (nombre, puesto, telefono, activo, vehiculo_habitual, trasporti_id)
+        VALUES (${c.nombre}, 'chofer', ${c.telefono}, ${c.activo}, ${c.vehiculoHabitual}, ${tid})`;
+      creados++;
+    }
+  }
+  return { creados, actualizados };
+}
+
+export async function findWorkerIdByEmail(email: string): Promise<number | null> {
+  await ensureSchema();
+  const rows = (await sql()`SELECT id FROM workers WHERE email = ${email.trim().toLowerCase()}`) as { id: number }[];
+  return rows[0]?.id ?? null;
+}

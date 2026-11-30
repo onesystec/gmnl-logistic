@@ -53,7 +53,9 @@ export default function FleetMap() {
     const seen = new Set<string>();
     for (const p of data.positions) {
       seen.add(p.targa);
-      const color = p.stale ? "#9a6200" : p.ignition ? "#2f7d32" : "#5d6b73";
+      const css = getComputedStyle(document.documentElement);
+      const v = (n: string, f: string) => css.getPropertyValue(n).trim() || f;
+      const color = p.stale ? v("--warn", "#8a5a00") : p.ignition ? v("--ok", "#15803d") : v("--muted", "#4a5c70");
       let m = markers.current.get(p.targa);
       if (!m) {
         m = L.circleMarker([p.lat, p.lng], { radius: 9, weight: 2, fillOpacity: 0.85 }).addTo(map.current);

@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function Panel() {
   const session = await getSession();
   if (!session) redirect("/login");
+  if (session.mc) redirect("/cuenta?m=primer_ingreso");
 
   const { positions, errors } = await mergePositions(getProviders());
   const limit = speedLimit();

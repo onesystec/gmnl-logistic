@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     return NextResponse.redirect(new URL("/login?error=1", req.url), 303);
   }
   attempts.delete(ip);
-  const res = NextResponse.redirect(new URL("/", req.url), 303);
-  res.cookies.set(sessionCookie(createToken(user.email, user.role)));
+  const res = NextResponse.redirect(new URL(user.mustChange ? "/cuenta?m=primer_ingreso" : "/", req.url), 303);
+  res.cookies.set(sessionCookie(createToken(user.email, user.role, Date.now(), user.mustChange)));
   return res;
 }
