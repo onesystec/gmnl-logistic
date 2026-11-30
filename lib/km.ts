@@ -1,4 +1,4 @@
-import { canon } from "./canon";
+import { canon } from "./verification";
 
 // Kilómetros por vehículo y día (Europe/Rome). Parte pura: fechas, lectura de OneTrack, datos de prueba y resúmenes.
 export const ZONA = "Europe/Rome";
