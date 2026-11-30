@@ -18,7 +18,7 @@ button.ghost { background: transparent; color: var(--ink); border-color: var(--l
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .err { color: var(--bad); margin: 0; }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
-.layout { display: grid; grid-template-columns: 1fr 340px; height: calc(100vh - 57px); }
+.layout { display: grid; grid-template-columns: 1fr 340px; height: calc(100vh - 61px); }
 .map { min-height: 300px; }
 .list { overflow: auto; border-left: 1px solid var(--line); background: var(--panel); }
 .row { padding: 10px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 2px; cursor: pointer; }
@@ -28,3 +28,20 @@ button.ghost { background: transparent; color: var(--ink); border-color: var(--l
 .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); } .muted { color: var(--muted); }
 .banner { padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
 @media (max-width: 760px) { .layout { grid-template-columns: 1fr; grid-template-rows: 55vh auto; height: auto; } .list { border-left: 0; border-top: 1px solid var(--line); } }
+
+.brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+.brand img { border-radius: 6px; background: #fff; }
+.menu { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.menu a { color: inherit; text-decoration: none; padding: 4px 2px; border-bottom: 2px solid transparent; }
+.menu a:hover { border-bottom-color: var(--line); }
+.menu a[aria-current="page"] { border-bottom-color: var(--accent); font-weight: 600; }
+.menu-user { display: flex; gap: 12px; align-items: center; margin-left: 8px; }
+.menu-btn { display: none; }
+@media (max-width: 760px) {
+  .top { flex-wrap: wrap; }
+  .menu-btn { display: inline-block; }
+  .menu { display: none; width: 100%; flex-direction: column; align-items: stretch; gap: 4px; padding-top: 8px; }
+  .menu.open { display: flex; }
+  .menu a { padding: 10px 4px; }
+  .menu-user { margin-left: 0; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--line); }
+}
