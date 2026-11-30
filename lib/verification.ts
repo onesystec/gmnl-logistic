@@ -26,8 +26,10 @@ export type Entrada = {
   flota: VehiculoFlota[];
   trasporti: { choferes: Chofer[]; servicios: Uso[] } | null; // null: no conectado, no se cruza con Trasporti
   trabajadores: TrabajadorFuente[];
+  km?: { targa: string; dia: string; km: number; prueba: boolean }[]; // km de los últimos días (opcional)
 };
 
+export const KM_MAX_DIA = 1500;
 export const UMBRALES = { distanciaKm: 2, diferenciaMinutos: 15, antiguaHoras: 24, futuroMinutos: 10 };
 
 // Matrícula "canónica": solo letras y números en mayúsculas. Así "ab-123 cd" y "AB123CD" son la misma.
@@ -278,6 +280,33 @@ export function verificar(e: Entrada): Hallazgo[] {
           fuentes: [{ fuente: "Trabajadores", dice: w.vehiculoHabitual ?? "—" }, { fuente: "Trasporti", dice: c.vehiculoHabitual ?? "—" }],
         });
       }
+    }
+  }
+
+  // ---- Km por día (solo datos reales; los de prueba no se cruzan) ----
+  if (e.km?.length) {
+    const fichas = new Set(e.flota.map((v) => canon(v.targa)));
+    const sinFicha = new Map<string, number>();
+    for (const f of e.km) {
+      if (f.prueba) continue;
+      const k = canon(f.targa);
+      if (!fichas.has(k)) sinFicha.set(k, (sinFicha.get(k) ?? 0) + f.km);
+      if (f.km > KM_MAX_DIA) {
+        add({
+          id: `km_absurdo:${k}:${f.dia}`, tipo: "km_absurdo", severidad: "alta",
+          titulo: `${k}: ${Math.round(f.km)} km en un solo día (${f.dia})`,
+          detalle: `Más de ${KM_MAX_DIA} km en un día no es posible: revisa el GPS o la matrícula.`,
+          fuentes: [{ fuente: "OneTrack", dice: `${f.km} km el ${f.dia}` }],
+        });
+      }
+    }
+    for (const [k, total] of sinFicha) {
+      add({
+        id: `km_sin_ficha:${k}`, tipo: "km_sin_ficha", severidad: "media",
+        titulo: `${k}: tiene km en OneTrack pero no tiene ficha en Flota`,
+        detalle: "Crea el vehículo en Flota (o corrige la matrícula) para que sus km se vean en su ficha.",
+        fuentes: [{ fuente: "OneTrack", dice: `${Math.round(total)} km` }, { fuente: "Flota", dice: "sin ficha" }],
+      });
     }
   }
 

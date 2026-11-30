@@ -122,6 +122,21 @@ async function crearTodo(db: Sql): Promise<void> {
   await db`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS estado_nota TEXT`;
   await db`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS fecha_compra DATE`;
   await db`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS placa_pendiente BOOLEAN NOT NULL DEFAULT false`;
+  await db`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS km_base INTEGER`;
+  await db`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS km_base_desde DATE`;
+  await db`
+    CREATE TABLE IF NOT EXISTS vehiculo_km (
+      targa TEXT NOT NULL,
+      dia DATE NOT NULL,
+      km NUMERIC(10, 2) NOT NULL,
+      horas NUMERIC(8, 2),
+      viajes INTEGER,
+      fuente TEXT NOT NULL,
+      prueba BOOLEAN NOT NULL DEFAULT false,
+      actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (targa, dia, fuente)
+    )`;
+  await db`CREATE INDEX IF NOT EXISTS vehiculo_km_dia ON vehiculo_km (dia)`;
   await db`
     CREATE TABLE IF NOT EXISTS vehiculo_apps (
       vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,

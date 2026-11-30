@@ -7,6 +7,9 @@ import { dbEnabled } from "@/lib/db";
 import { leerPosiciones } from "@/lib/gps";
 import { DOC_TIPOS, docEstado, movimiento, MOVIMIENTO_TEXTO, type DocEstado } from "@/lib/vehicles";
 import { getVehicle } from "@/lib/vehiclesDb";
+import KmGrafico from "@/components/KmGrafico";
+import { diasRango, hoyRoma, odometroEstimado, resumenKm, sumarDias } from "@/lib/km";
+import { kmDeVehiculo, leerKmBase } from "@/lib/kmDb";
 import { getAssignment } from "@/lib/assignDb";
 import { GPS_PROVEEDORES, HUB_APPS } from "@/lib/hubApps";
 
@@ -50,7 +53,18 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
   const msg = m ? MENSAJES[m] : undefined;
   const puedeEditar = session.role !== "lectura";
 
-  const [asignacion, gps] = await Promise.all([getAssignment(v.id), leerPosiciones().catch(() => null)]);
+  const hoy = hoyRoma();
+  const inicioKm = sumarDias(hoy, -29);
+  const [asignacion, gps, kmTodo, base] = await Promise.all([
+    getAssignment(v.id), leerPosiciones().catch(() => null),
+    kmDeVehiculo(v.targa, "2000-01-01", hoy), leerKmBase(v.id),
+  ]);
+  const resKm = resumenKm(kmTodo, hoy);
+  const porDia = new Map<string, number>();
+  for (const f of kmTodo) porDia.set(f.dia, (porDia.get(f.dia) ?? 0) + f.km);
+  const grafico = diasRango(inicioKm, hoy).map((d) => ({ dia: d, km: Math.round((porDia.get(d) ?? 0) * 10) / 10 }));
+  const odo = odometroEstimado(base.km, base.desde, kmTodo);
+  const nkm = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 1 });
   const pos = gps?.positions.find((p) => p.targa === v.targa);
   const mov = movimiento(pos);
   const movClase = { en_marcha: "veh-ok", parado: "veh-aviso", sin_senal: "veh-mal", sin_gps: "veh-gris" }[mov];
@@ -95,6 +109,41 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
               </>
             ) : (
               <span className="muted">Este vehículo no aparece en ningún GPS conectado (se busca por matrícula).</span>
+            )}
+          </div>
+
+          <h2 className="veh-sec">Kilómetros (OneTrack)</h2>
+          <div className="card" style={{ display: "grid", gap: 10 }}>
+            {kmTodo.length === 0 ? (
+              <span className="muted">Todavía no hay km guardados para esta matrícula. Se llenan al sincronizar con OneTrack (Flota → Kilómetros).</span>
+            ) : (
+              <>
+                {resKm.prueba && <span className="veh-badge veh-aviso">Incluye datos de PRUEBA, no reales</span>}
+                <dl className="veh-datos">
+                  <dt>Hoy</dt><dd>{nkm(resKm.hoy)} km</dd>
+                  <dt>Ayer</dt><dd>{nkm(resKm.ayer)} km</dd>
+                  <dt>Últimos 7 días</dt><dd>{nkm(resKm.sieteDias)} km</dd>
+                  <dt>Este mes</dt><dd>{nkm(resKm.mes)} km</dd>
+                  <dt>Acumulado en el hub</dt><dd>{nkm(resKm.total)} km ({resKm.dias} días con dato)</dd>
+                </dl>
+                <KmGrafico datos={grafico} />
+              </>
+            )}
+            <p style={{ margin: 0 }}>
+              <a className="btn" href={`/api/km/exportar?targa=${encodeURIComponent(v.targa)}&desde=${inicioKm}&hasta=${hoy}`}>Exportar últimos 30 días a Excel</a>
+              {" "}<Link href="/flota/km">Ver toda la flota</Link>
+            </p>
+            <p className="muted" style={{ margin: 0 }}>
+              Odómetro estimado: <strong>{odo == null ? "sin odómetro base" : `${nkm(odo)} km (estimado)`}</strong>. Es el odómetro base que se anota aquí + los km que el hub ha sumado desde esa fecha; no es el odómetro real del vehículo.
+            </p>
+            {puedeEditar && (
+              <form method="post" action="/api/vehiculos" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+                <input type="hidden" name="accion" value="km_base" />
+                <input type="hidden" name="id" value={v.id} />
+                <label>Odómetro base (km)<input name="km_base" inputMode="numeric" defaultValue={base.km ?? ""} /></label>
+                <label>Medido el día<input type="date" name="km_base_desde" defaultValue={base.desde ?? hoy} /></label>
+                <button type="submit">Guardar base</button>
+              </form>
             )}
           </div>
 
