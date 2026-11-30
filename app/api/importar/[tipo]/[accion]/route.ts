@@ -1,0 +1,55 @@
+import { getSession } from "@/lib/auth";
+import { dbEnabled, ensureSchema, sql } from "@/lib/db";
+import { parseTrabajadores, parseVehiculos, resumen, type Matriz } from "@/lib/importar";
+import { confirmarTrabajadores, confirmarVehiculos, type Modo } from "@/lib/importarDb";
+import { leerMatriz } from "@/lib/importarXlsx";
+import { canon } from "@/lib/verification";
+import { listWorkers } from "@/lib/workersDb";
+
+export const maxDuration = 60; // crear accesos calcula una contraseña protegida por persona
+
+const json = (cuerpo: unknown, status = 200) =>
+  new Response(JSON.stringify(cuerpo), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+
+// Importación con Excel. El archivo se lee en memoria y NO se guarda. Solo administradores.
+//   .../vista-previa : revisa el archivo y devuelve fila por fila qué pasaría. No cambia nada.
+//   .../confirmar    : vuelve a revisar el archivo con los datos de ahora y lo guarda, todo junto o nada.
+export async function POST(req: Request, ctx: { params: Promise<{ tipo: string; accion: string }> }) {
+  const session = await getSession();
+  if (!session) return json({ error: "No autorizado" }, 401);
+  if (session.role !== "admin") return json({ error: "Solo los administradores pueden importar." }, 403);
+  if (!dbEnabled()) return json({ error: "La base de datos no está conectada." }, 503);
+  const { tipo, accion } = await ctx.params;
+  if ((tipo !== "flota" && tipo !== "trabajadores") || (accion !== "vista-previa" && accion !== "confirmar")) return json({ error: "No existe" }, 404);
+
+  const form = await req.formData().catch(() => null);
+  const archivo = form?.get("archivo");
+  if (!(archivo instanceof File)) return json({ error: "Falta el archivo." }, 400);
+  if (archivo.size > 2 * 1024 * 1024) return json({ error: "El archivo pesa más de 2 MB." }, 413);
+  const lectura = await leerMatriz(archivo.name, Buffer.from(await archivo.arrayBuffer()));
+  if (!lectura.ok) return json({ error: lectura.error }, 422);
+  const matriz: Matriz = lectura.matriz;
+  await ensureSchema();
+
+  const modo: Modo = String(form?.get("modo") ?? "omitir") === "actualizar" ? "actualizar" : "omitir";
+  try {
+    if (tipo === "flota") {
+      const existentes = new Set(((await sql()`SELECT targa FROM vehicles`) as { targa: string }[]).map((r) => canon(r.targa)));
+      const r = parseVehiculos(matriz, existentes);
+      if (!r.ok) return json({ error: r.error }, 422);
+      if (accion === "vista-previa") return json({ tipo, ...resumen(r.filas), totalFilas: r.totalFilas, filas: r.filas });
+      const res = await confirmarVehiculos(r.filas, modo, session.email, archivo.name);
+      return json({ tipo, ...res, errores: resumen(r.filas).errores });
+    }
+    const existentes = (await listWorkers()).map((w) => ({ id: w.id, email: w.email, nombre: w.nombre, apellidos: w.apellidos }));
+    const r = parseTrabajadores(matriz, existentes);
+    if (!r.ok) return json({ error: r.error }, 422);
+    if (accion === "vista-previa") return json({ tipo, ...resumen(r.filas), totalFilas: r.totalFilas, filas: r.filas });
+    const crearAccesos = String(form?.get("crearAccesos") ?? "") === "1";
+    const res = await confirmarTrabajadores(r.filas, modo, crearAccesos, session.email, archivo.name);
+    return json({ tipo, ...res, errores: resumen(r.filas).errores });
+  } catch (e) {
+    console.error("Importación fallida", e);
+    return json({ error: "No se pudo guardar la importación. No se cambió nada. Inténtalo de nuevo." }, 500);
+  }
+}

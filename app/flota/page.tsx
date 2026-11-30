@@ -73,6 +73,9 @@ export default async function Flota({ searchParams }: { searchParams: Promise<{ 
         {!hayBd && <p className="muted">Base de datos no conectada: no se pueden guardar vehículos.</p>}
         {gps && gps.errors.length > 0 && <p className="err">Sin GPS de: {gps.errors.map((e) => e.provider).join(", ")}</p>}
 
+        {session.role === "admin" && hayBd && (
+          <p style={{ margin: 0 }}><Link className="btn" href="/flota/importar">Importar Excel</Link></p>
+        )}
         <VehicleList items={items} apps={HUB_APPS.map((a) => ({ id: a.id, nombre: a.nombre }))} />
 
         {hayBd && puedeEditar && (
