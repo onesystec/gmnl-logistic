@@ -3,7 +3,6 @@
   --primary: #0b2a4a; --on-primary: #ffffff; --link: #0b4a8a;
   --accent: var(--primary);
   --ok: #15803d; --warn: #8a5a00; --bad: #c81d29;
-  --verde: #1e9e3a; --rojo: #e5202e; /* tricolor del logo (solo para detalles, no para texto) */
   --season: #1e9e3a; --season-icon: "";
 }
 @media (prefers-color-scheme: dark) {
@@ -24,7 +23,7 @@
 :root[data-modo="claro"] { color-scheme: light; }
 :root[data-modo="oscuro"] { color-scheme: dark; }
 
-/* Temas por época: solo cambian el acento del encabezado y un detalle pequeño; el azul marino, el verde y el rojo del logo no se tocan. */
+/* Temas por época: solo cambian el acento del encabezado y un detalle pequeño; el azul marino del logo no se toca. El verde y el rojo se usan solo para estados (ok / alerta), nunca como adorno. */
 :root[data-tema="primavera"] { --season: #e0679a; --season-icon: "🌸"; }
 :root[data-tema="verano"] { --season: #f2b01e; --season-icon: "☀️"; }
 :root[data-tema="otono"] { --season: #d9822b; --season-icon: "🍂"; }
@@ -43,7 +42,6 @@ button.ghost { background: transparent; color: var(--ink); border-color: var(--l
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .err { color: var(--bad); margin: 0; }
 .top { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--season) 7%, var(--panel)); border-top: 4px solid var(--season); }
-.top::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: linear-gradient(90deg, var(--verde) 0 33.3%, #fff 33.3% 66.6%, var(--rojo) 66.6% 100%); opacity: .85; }
 .brand strong::after { content: " " var(--season-icon); }
 a { color: var(--link); }
 .layout { display: grid; grid-template-columns: 1fr 340px; height: calc(100vh - 106px); }
@@ -119,12 +117,11 @@ a.campana { position: relative; display: inline-flex; align-items: center; font-
   position: fixed; top: 0; left: 0; bottom: 0; width: var(--sb-w); z-index: 40; overflow-y: auto; overflow-x: hidden;
   background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; transition: width .18s ease;
 }
-.sidebar::after { content: ""; position: absolute; top: 0; right: -1px; bottom: 0; width: 3px; background: linear-gradient(180deg, var(--verde) 0 33.3%, #fff 33.3% 66.6%, var(--rojo) 66.6% 100%); opacity: .85; pointer-events: none; }
 .sb-marca { padding: 14px 14px 14px 14px; border-bottom: 1px solid var(--line); min-height: 61px; white-space: nowrap; }
 .sb-lista { list-style: none; margin: 0; padding: 8px; display: grid; gap: 2px; }
 .sb-enlace { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; color: var(--ink); text-decoration: none; border-left: 3px solid transparent; white-space: nowrap; }
 .sb-enlace:hover { background: color-mix(in srgb, var(--primary) 10%, transparent); }
-.sb-enlace[aria-current="page"] { background: var(--primary); color: var(--on-primary); border-left-color: var(--verde); font-weight: 600; }
+.sb-enlace[aria-current="page"] { background: var(--primary); color: var(--on-primary); border-left-color: var(--on-primary); font-weight: 600; }
 .sb-icono { display: inline-flex; flex: none; }
 .sidebar:focus-visible, .sb-enlace:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 :root[data-sb="plegado"] .sb-texto { display: none; }
@@ -169,3 +166,11 @@ button.enviando::after { content: " …"; }
 .sb-esqueleto { pointer-events: none; }
 @keyframes esq { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .esq { animation: none; } }
+
+/* ---- Cabecera ordenada en una sola fila ---- */
+.top-acciones { flex: 1; min-width: 0; flex-wrap: nowrap; gap: 10px; }
+.top .tema-ctl { flex-wrap: nowrap; }
+.top .tema-ctl label { font-size: 0; gap: 0; }
+.top .tema-ctl select { font-size: 13px; max-width: 128px; }
+.menu-yo { min-width: 0; }
+.yo-texto { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
