@@ -12,6 +12,8 @@ export type WorkerCard = {
   activo: boolean;
   acceso: "activo" | "desactivado" | "sin_acceso";
   apps: string[]; // apps operativas donde está activo (trasporti, farmacia)
+  tieneFoto: boolean;
+  docs: { tipo: string; clase: string; texto: string; titulo: string }[]; // chips de documentos
 };
 
 const ACCESO = {
@@ -48,17 +50,25 @@ export default function WorkerList({ items, puedeActivar = false }: { items: Wor
           {shown.map((w) => (
             <Link key={w.id} href={`/trabajadores/${w.id}`} className={w.activo ? "veh-card" : "veh-card inactivo"} style={{ position: "relative" }}>
               {puedeActivar && (
-                <input type="checkbox" aria-label={`Seleccionar ${w.nombre}`} checked={sel.includes(w.id)} style={{ position: "absolute", top: 8, right: 8, zIndex: 2, width: 20, height: 20 }}
+                <input type="checkbox" aria-label={`Seleccionar ${w.nombre}`} checked={sel.includes(w.id)} style={{ position: "absolute", top: 8, right: 6, zIndex: 2, width: 18, height: 18 }}
                   onClick={(e) => e.stopPropagation()} onChange={(e) => setSel(e.target.checked ? [...sel, w.id] : sel.filter((x) => x !== w.id))} />
               )}
-              <strong>{w.nombre}</strong>
-              <span className="muted">{w.puesto}{w.contacto ? ` · ${w.contacto}` : ""}</span>
-              <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <span className={`veh-badge ${ACCESO[w.acceso].clase}`}>{ACCESO[w.acceso].texto}</span>
-                {!w.activo && <span className="veh-badge veh-gris">Inactivo</span>}
-                {w.apps.includes("trasporti") && <span className="veh-badge veh-ok">Trasporti</span>}
-                {w.apps.includes("farmacia") && <span className="veh-badge veh-ok">Farmacia</span>}
-              </span>
+              <div className="veh-card-fila">
+                <div className="veh-card-izq">
+                  <div className="veh-mini">{w.tieneFoto ? <img src={`/api/trabajadores/${w.id}/foto`} alt="" loading="lazy" /> : <span aria-hidden="true">👤</span>}</div>
+                  <div className="veh-card-texto">
+                    <strong>{w.nombre}</strong>
+                    <span className="muted" style={{ fontSize: 12 }}>{w.puesto}{w.contacto ? ` · ${w.contacto}` : ""}</span>
+                  </div>
+                </div>
+                <div className="veh-card-chips">
+                  <span className={`veh-badge ${ACCESO[w.acceso].clase}`}>{ACCESO[w.acceso].texto}</span>
+                  {!w.activo && <span className="veh-badge veh-gris">Inactivo</span>}
+                  {w.apps.includes("trasporti") && <span className="veh-badge veh-ok">Trasporti</span>}
+                  {w.apps.includes("farmacia") && <span className="veh-badge veh-ok">Farmacia</span>}
+                  {w.docs.map((d) => <span key={d.tipo} className={`veh-badge ${d.clase}`} title={d.titulo} aria-label={d.titulo}>{d.texto}</span>)}
+                </div>
+              </div>
             </Link>
           ))}
         </div>

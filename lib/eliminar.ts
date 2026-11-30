@@ -16,6 +16,6 @@ export function bloqueoPorApps(apps: AppOp[], que: "vehículo" | "trabajador"): 
   return `Este ${que} sigue activo en ${lista}. Desactívalo primero (o usa «Archivar», que lo desactiva y deja el aviso de baja) para no dejar datos huérfanos en esas apps.`;
 }
 
-export const ACCIONES_ELIMINAR = ["foto", "archivo_doc", "documento", "vehiculo_archivar", "vehiculo_eliminar", "trabajador_archivar", "trabajador_eliminar"] as const;
+export const ACCIONES_ELIMINAR = ["foto", "archivo_doc", "documento", "vehiculo_archivar", "vehiculo_eliminar", "trabajador_archivar", "trabajador_eliminar", "trabajador_foto", "trabajador_archivo_doc", "trabajador_documento"] as const;
 export type AccionEliminar = (typeof ACCIONES_ELIMINAR)[number];
 export const isAccionEliminar = (s: string): s is AccionEliminar => (ACCIONES_ELIMINAR as readonly string[]).includes(s);

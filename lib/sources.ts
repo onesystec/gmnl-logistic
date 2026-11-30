@@ -7,6 +7,7 @@ import { kmDeTodos } from "./kmDb";
 import { baseUrl, loadTrasporti } from "./trasporti";
 import { listVehicles } from "./vehiclesDb";
 import { listWorkers } from "./workersDb";
+import { listAllWorkerDocs } from "./workerDocsDb";
 import type { Entrada, GpsFuente } from "./verification";
 
 // Carga las fuentes (GPS, Flota, Trabajadores, Trasporti) para cruzarlas y para ver cómo está cada conexión. Solo lee.
@@ -81,14 +82,14 @@ export async function cargar(env: Record<string, string | undefined> = process.e
   let trabajadores: Entrada["trabajadores"] = [];
   if (dbEnabled()) {
     try {
-      const [vs, asig, ws] = await Promise.all([listVehicles(), listAssignments(), listWorkers()]);
+      const [vs, asig, ws, wdocs] = await Promise.all([listVehicles(), listAssignments(), listWorkers(), listAllWorkerDocs()]);
       flota = vs.map((v) => ({
         targa: v.targa, activo: v.activo, gpsProvider: v.gpsProvider, docs: v.docs.map((d) => ({ tipo: d.tipo, vence: d.vence })),
         apps: HUB_APPS.filter((a) => asig.get(v.id)?.[a.id]?.ver).map((a) => a.id),
       }));
       trabajadores = ws.map((w) => ({
         id: w.id, nombre: w.nombre, apellidos: w.apellidos, telefono: w.telefono, email: w.email,
-        trasportiId: w.trasportiId, activo: w.activo, vehiculoHabitual: w.vehiculoHabitual,
+        trasportiId: w.trasportiId, activo: w.activo, vehiculoHabitual: w.vehiculoHabitual, docs: wdocs.get(w.id) ?? [],
       }));
     } catch {
       /* sin base de datos legible: se cruza lo que haya */
