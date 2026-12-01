@@ -34,7 +34,7 @@ export function docEstado(vence: string | null, now = new Date()): { estado: Doc
 }
 
 export const DOC_ICONOS: Record<DocTipo, string> = { seguro: "🛡", revision: "🔧", bollo: "🧾", libretto: "📄", otro: "📎" };
-export type VehicleDoc = { tipo: DocTipo; vence: string | null; numero: string | null; inicio?: string | null; nombreOriginal?: string | null; tieneArchivo?: boolean };
+export type VehicleDoc = { tipo: DocTipo; vence: string | null; numero: string | null; inicio?: string | null; nombreOriginal?: string | null; tieneArchivo?: boolean; esPdf?: boolean; tieneMiniatura?: boolean };
 export type Aviso = { tipo: DocTipo; estado: DocEstado; dias: number | null } | null;
 
 const ORDEN: Record<DocEstado, number> = { vencido: 0, por_vencer: 1, al_dia: 2, sin_fecha: 3 };

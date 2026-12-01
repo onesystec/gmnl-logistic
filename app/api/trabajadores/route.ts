@@ -108,6 +108,12 @@ export async function POST(req: Request) {
       const archivo = crudo ? validarDataUrl(crudo, MAX_DOC, true) : null;
       if (crudo && !archivo) return back("archivo");
 
+      const miniatura = archivo ? validarDataUrl(String(form.get("miniatura") ?? ""), 60_000, false) : null;
+      // Si la lectura no encontró datos, no se guarda como documento válido salvo decisión expresa del admin.
+      if (form.get("lectura_vacia") === "1") {
+        if (form.get("confirmo_sin_datos") !== "1") return back("doc_sin_datos");
+        await audit({ usuario: session.email, entidad: "alerta_documento_personal", entidadId: nombreCompleto(w), accion: "crear", despues: { tipo, motivo: "archivo guardado sin datos legibles" }, detalles: { resultado: "confirmado por el admin" } });
+      }
       // Lo que se leyó: nombre, codice fiscale y nacimiento deben ser de ESTA persona.
       const lecNombre = String(form.get("lectura_nombre") ?? "").trim();
       const lecCF = canon(String(form.get("lectura_cf") ?? ""));
@@ -132,7 +138,7 @@ export async function POST(req: Request) {
       const actual = (await listWorkerDocs(destino.id)).find((d) => d.tipo === tipo);
       if (actual?.vence && vence && vence < actual.vence && docEstado(actual.vence).estado !== "vencido" && form.get("confirmo_reemplazo") !== "1") return back("doc_reemplazo");
       const numero = texto(form.get("numero"), 64);
-      await saveWorkerDoc(destino.id, tipo, vence, numero, { inicio, autoridad: texto(form.get("autoridad"), 80), archivo, nombreOriginal: archivo ? texto(form.get("nombre_original"), 120) : null, actor: session.email });
+      await saveWorkerDoc(destino.id, tipo, vence, numero, { inicio, autoridad: texto(form.get("autoridad"), 80), archivo, miniatura, nombreOriginal: archivo ? texto(form.get("nombre_original"), 120) : null, actor: session.email });
       await audit({
         usuario: session.email, entidad: "documento_personal", entidadId: `${nombreCompleto(destino)}/${tipo}`, accion: actual ? "editar" : "crear",
         antes: actual ? { vence: actual.vence } : null, despues: { vence, inicio, numero: numero ? "indicado" : null },

@@ -8,6 +8,7 @@ import { leerPosiciones } from "@/lib/gps";
 import { DOC_TIPOS, docEstado, movimiento, MOVIMIENTO_TEXTO, type DocEstado } from "@/lib/vehicles";
 import { getVehicle, listHistorial } from "@/lib/vehiclesDb";
 import { Icono, IconoDoc } from "@/components/Iconos";
+import VisorDocumento from "@/components/VisorDocumento";
 import BotonBorrar from "@/components/BotonBorrar";
 import FotoVehiculo from "@/components/FotoVehiculo";
 import FormDocumento from "@/components/FormDocumento";
@@ -25,6 +26,7 @@ const MENSAJES: Record<string, { texto: string; ok: boolean }> = {
   creado: { texto: "Vehículo creado. Completa sus datos y documentos.", ok: true },
   guardado: { texto: "Datos guardados.", ok: true },
   asignado: { texto: "Aplicaciones y GPS guardados. El cambio queda en la actividad.", ok: true },
+  doc_sin_datos: { texto: "No se guardó: no se leyó ningún dato del archivo. Sube otra foto más nítida, o usa «Guardar de todos modos sin datos».", ok: false },
   doc_otra_placa: { texto: "No se guardó: el documento es de otra placa o telaio. Elige «mover» o «guardar de todos modos» al subirlo.", ok: false },
   doc_reemplazo: { texto: "No se guardó: el documento nuevo vence antes que el actual (vigente). Marca que quieres reemplazarlo.", ok: false },
   foto_ok: { texto: "Foto guardada.", ok: true },
@@ -240,7 +242,6 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
           {DOC_TIPOS.map(({ tipo, nombre }) => {
             const d = docsPorTipo.get(tipo);
             const e = docEstado(d?.vence ?? null);
-            const esFoto = /\.(jpe?g|png|webp|gif)$/i.test(d?.nombreOriginal ?? "") || !d?.nombreOriginal;
             return (
               <details key={tipo} className={d ? "veh-doc" : "veh-doc vacio"}>
                 <summary>
@@ -252,10 +253,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
                 </summary>
                 <div style={{ marginTop: 8 }}>
                   {d?.tieneArchivo && (
-                    <a className="veh-doc-vista" href={`/api/vehiculos/${v.id}/documento/${tipo}`} target="_blank" rel="noopener noreferrer">
-                      {esFoto ? <img src={`/api/vehiculos/${v.id}/documento/${tipo}`} alt={nombre} /> : <span>📄 {d.nombreOriginal ?? "Documento"}</span>}
-                      <small className="muted">Abrir documento</small>
-                    </a>
+                    <VisorDocumento src={`/api/vehiculos/${v.id}/documento/${tipo}`} esPdf={Boolean(d.esPdf)} tieneMiniatura={Boolean(d.tieneMiniatura)} titulo={nombre} />
                   )}
                   {session.role === "admin" && d && (
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
