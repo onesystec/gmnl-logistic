@@ -50,21 +50,33 @@ export const CAMPOS_VEHICULOS: { id: string; nombre: string }[] = [
 ];
 const COLS_TRABAJADORES: Spec = {
   nombre: ["nombre", "nome", "name", "first name"],
+  completo: ["trabajador", "trabajadora", "empleado", "empleada", "dipendente", "nombre completo", "nombre y apellidos", "apellidos y nombre", "nominativo", "autista", "chofer", "conductor", "persona", "personal", "operario", "nome e cognome", "cognome e nome", "full name", "employee", "worker"],
   apellidos: ["apellidos", "apellido", "cognome", "surname", "last name"],
-  puesto: ["puesto", "cargo", "ruolo", "mansione", "role", "position"],
+  puesto: ["puesto", "cargo", "ruolo", "mansione", "role", "position", "posicion", "funcion", "qualifica", "categoria"],
+  area: ["area", "departamento", "reparto", "sede", "zona", "settore", "ufficio", "department", "seccion"],
+  empresa: ["empresa", "azienda", "societa", "company"],
   telefono: ["telefono", "tel", "movil", "celular", "cellulare", "phone", "mobile"],
   email: ["email", "correo", "correo electronico", "e mail", "mail", "posta elettronica"],
+  documento: ["codice fiscale", "cf", "codigo fiscal", "documento", "dni", "nie", "cedula", "identificacion", "documento identidad"],
+  fechaNacimiento: ["fecha de nacimiento", "fecha nacimiento", "nacimiento", "data di nascita", "nascita"],
+  lugarNacimiento: ["lugar de nacimiento", "lugar nacimiento", "luogo di nascita", "luogo nascita"],
+  nacionalidad: ["nacionalidad", "cittadinanza", "nazionalita", "nationality"],
+  direccion: ["direccion", "indirizzo", "residencia", "residenza", "domicilio", "address"],
   estado: ["estado", "activo", "stato", "attivo", "status"],
   vehiculo: ["vehiculo habitual", "vehiculo", "placa", "matricula", "targa", "veicolo"],
   notas: ["notas", "observaciones", "note", "osservazioni"],
   apps: ["apps", "aplicaciones", "acceso a", "acceso a apps"],
   crearAcceso: ["crear acceso", "acceso", "crear usuario"],
   rol: ["rol", "rol de acceso"],
+  ignorar: ["n", "num", "numero", "nro", "no", "item", "orden", "id", "indice", "progressivo"], // números de fila: no son datos
 };
 export const CAMPOS_TRABAJADORES: { id: string; nombre: string }[] = [
-  { id: "nombre", nombre: "Nombre" }, { id: "apellidos", nombre: "Apellidos" }, { id: "puesto", nombre: "Puesto" }, { id: "telefono", nombre: "Teléfono" },
-  { id: "email", nombre: "Correo" }, { id: "estado", nombre: "Estado" }, { id: "vehiculo", nombre: "Vehículo habitual" }, { id: "notas", nombre: "Notas" },
-  { id: "apps", nombre: "Apps" }, { id: "crearAcceso", nombre: "Crear acceso" }, { id: "rol", nombre: "Rol" },
+  { id: "completo", nombre: "Nombre completo (nombre y apellidos juntos)" }, { id: "nombre", nombre: "Nombre" }, { id: "apellidos", nombre: "Apellidos" },
+  { id: "puesto", nombre: "Cargo / puesto" }, { id: "area", nombre: "Área / departamento" }, { id: "empresa", nombre: "Empresa" }, { id: "telefono", nombre: "Teléfono" },
+  { id: "email", nombre: "Correo" }, { id: "documento", nombre: "Codice fiscale / documento" }, { id: "fechaNacimiento", nombre: "Fecha de nacimiento" },
+  { id: "lugarNacimiento", nombre: "Lugar de nacimiento" }, { id: "nacionalidad", nombre: "Nacionalidad" }, { id: "direccion", nombre: "Dirección" },
+  { id: "estado", nombre: "Estado (activo/inactivo)" }, { id: "vehiculo", nombre: "Vehículo habitual" }, { id: "notas", nombre: "Notas" },
+  { id: "apps", nombre: "Apps" }, { id: "crearAcceso", nombre: "Crear acceso" }, { id: "rol", nombre: "Rol" }, { id: "ignorar", nombre: "Número de fila (ignorar)" },
 ];
 
 export type ColumnaInfo = { indice: number; titulo: string; campo: string | null };
@@ -291,11 +303,13 @@ export type TrabajadorImport = {
   nombre: string; apellidos: string | null; puesto: Puesto; telefono: string | null; email: string | null; activo: boolean | null;
   vehiculoHabitual: string | null; notas: string | null; apps: Partial<Record<EventApp, Nivel>>; crearAcceso: boolean;
   rol: "admin" | "oficina" | "lectura" | null;
+  area: string | null; cargo: string | null; empresa: string | null; documento: string | null;
+  fechaNacimiento: string | null; lugarNacimiento: string | null; nacionalidad: string | null; direccion: string | null;
 };
 export type FilaTrabajador = {
-  fila: number; estado: EstadoFila; motivo: string | null; nombre: string; datos: TrabajadorImport | null; existenteId: number | null;
+  fila: number; estado: EstadoFila; motivo: string | null; aviso: string | null; nombre: string; datos: TrabajadorImport | null; existenteId: number | null;
 };
-export type TrabajadorExistente = { id: number; email: string | null; nombre: string; apellidos: string | null };
+export type TrabajadorExistente = { id: number; email: string | null; nombre: string; apellidos: string | null; documento?: string | null };
 
 const PUESTO_ALIAS: Record<string, Puesto> = {
   chofer: "chofer", conductor: "chofer", autista: "chofer", oficina: "oficina", ufficio: "oficina",
@@ -305,26 +319,67 @@ const ROL_ALIAS: Record<string, TrabajadorImport["rol"]> = {
   admin: "admin", administrador: "admin", oficina: "oficina", lectura: "lectura", "solo lectura": "lectura",
 };
 
+// Cargo libre ("Administrativa", "Autista", "Operario de almacén"…) -> puesto del hub. null = no se reconoce.
+export function puestoDesdeCargo(texto: string): Puesto | null {
+  const n = norm(texto);
+  if (!n) return null;
+  if (PUESTO_ALIAS[n]) return PUESTO_ALIAS[n];
+  if (/administrativ|oficina|ufficio|secretar|contab|recepci|segreter|impiegat|ventas|commercial/.test(n)) return "oficina";
+  if (/chofer|conductor|autista|driver|repartidor|transportista|fattorino|camionero/.test(n)) return "chofer";
+  if (/almacen|magazzin|bodega|operari|logistic|carretill|mozo/.test(n)) return "almacen";
+  if (/admin|gerente|direct|titolare|due[nñ]o|propiet|amministr|ceo|jefe|responsable/.test(n)) return "administrador";
+  return null;
+}
+
+// Columna que parece contener nombres de personas (2 a 4 palabras con letras) entre las que no se han reconocido.
+function columnaDeNombres(matriz: Matriz, cabecera: number, columnas: ColumnaInfo[]): ColumnaInfo | null {
+  let mejor: { c: ColumnaInfo; n: number } | null = null;
+  for (const c of columnas.filter((x) => !x.campo)) {
+    let n = 0;
+    for (const f of matriz.slice(cabecera + 1, cabecera + 40)) {
+      const v = String(f[c.indice] ?? "").trim();
+      if (/^[A-Za-zÀ-ÿ'’.\- ]{4,60}$/.test(v) && v.split(/\s+/).length >= 2 && v.split(/\s+/).length <= 5) n++;
+    }
+    if (n >= 2 && (!mejor || n > mejor.n)) mejor = { c, n };
+  }
+  return mejor?.c ?? null;
+}
+
 export function parseTrabajadores(matriz: Matriz, existentes: TrabajadorExistente[], manual?: Mapeo): ResultadoParseo<FilaTrabajador> {
-  const m = mapear(matriz, COLS_TRABAJADORES, ["nombre"], manual);
-  if (m.falta) return { ok: false, error: "No encuentro la columna Nombre (Nombre, Nome…). Asígnala a mano abajo.", columnas: m.columnas };
+  const m = mapear(matriz, COLS_TRABAJADORES, ["nombre", "completo"], manual);
+  if (m.falta) {
+    const hallazgo = columnaDeNombres(matriz, m.cabecera, m.columnas);
+    const encontradas = m.columnas.map((c) => `«${c.titulo || `columna ${c.indice + 1}`}»`).join(", ") || "ninguna";
+    return {
+      ok: false, columnas: m.columnas,
+      error: `No encuentro la columna del nombre. Columnas del archivo: ${encontradas}. ` +
+        (hallazgo ? `Parece que «${hallazgo.titulo || `columna ${hallazgo.indice + 1}`}» tiene los nombres: asígnala a «Nombre completo» abajo.` : "Asigna a mano la columna que tiene los nombres (opción «Nombre completo») abajo."),
+    };
+  }
   const datos = matriz.slice(m.cabecera + 1).map((f, i) => ({ f, n: m.cabecera + 2 + i })).filter(({ f }) => f.some((c) => String(c ?? "").trim() !== ""));
-  if (datos.length > MAX_FILAS) return { ok: false, error: `El archivo tiene ${datos.length} filas con datos; el máximo es ${MAX_FILAS}.` };
+  if (datos.length > MAX_FILAS) return { ok: false, error: `El archivo tiene ${datos.length} filas con datos; el máximo es ${MAX_FILAS}.`, columnas: m.columnas };
   const porEmail = new Map(existentes.filter((e) => e.email).map((e) => [e.email!.toLowerCase(), e]));
+  const porDocumento = new Map(existentes.filter((e) => e.documento).map((e) => [canon(e.documento), e]));
   const porNombre = new Map(existentes.map((e) => [norm(nombreCompleto(e)), e]));
   const emailsVistos = new Map<string, number>();
+  const docsVistos = new Map<string, number>();
   const nombresVistos = new Map<string, number>();
 
   const filas = datos.map(({ f, n }): FilaTrabajador => {
-    const err = (motivo: string, nombre = ""): FilaTrabajador => ({ fila: n, estado: "error", motivo, nombre, datos: null, existenteId: null });
-    const nombre = celda(f, m.cols.nombre);
-    if (!nombre) return err("Falta el nombre.");
+    const err = (motivo: string, nombre = ""): FilaTrabajador => ({ fila: n, estado: "error", motivo, aviso: null, nombre, datos: null, existenteId: null });
+    const avisos: string[] = [];
+    // Nombre: columna «Nombre» (y «Apellidos»), o «Trabajador»/«Nombre completo» con todo junto (se guarda tal cual en Nombre).
+    const nombre = celda(f, m.cols.nombre) || celda(f, m.cols.completo);
+    if (!nombre) return err(`Falta el nombre (columna «${(matriz[m.cabecera]?.[m.cols.completo ?? m.cols.nombre] ?? "Nombre").trim() || "Nombre"}» vacía).`);
     const apellidos = celda(f, m.cols.apellidos) || null;
     const completo = nombreCompleto({ nombre, apellidos });
     if (nombre.length > 80 || (apellidos ?? "").length > 80) return err("El nombre o los apellidos son demasiado largos.", completo);
-    const puestoTxt = norm(celda(f, m.cols.puesto));
-    const puesto = PUESTO_ALIAS[puestoTxt] ?? (isPuesto(puestoTxt) ? puestoTxt : null);
-    if (!puesto) return err(puestoTxt ? `Puesto «${celda(f, m.cols.puesto)}» desconocido (chofer, oficina, almacén o administrador).` : "Falta el puesto.", completo);
+    const cargoTxt = celda(f, m.cols.puesto);
+    let puesto = puestoDesdeCargo(cargoTxt);
+    if (!puesto) {
+      puesto = "oficina";
+      avisos.push(cargoTxt ? `Cargo «${cargoTxt}» sin equivalente: se guarda como Oficina (el texto queda en Cargo).` : "Sin cargo: se guarda como Oficina.");
+    }
     const emailTxt = celda(f, m.cols.email).toLowerCase();
     if (emailTxt && !emailValido(emailTxt)) return err(`El correo «${emailTxt}» no es válido.`, completo);
     const email = emailTxt || null;
@@ -337,6 +392,11 @@ export function parseTrabajadores(matriz: Matriz, existentes: TrabajadorExistent
     const vehiculoHabitual = vehTxt ? canon(vehTxt) : null;
     if (vehTxt && (vehiculoHabitual!.length < 5 || vehiculoHabitual!.length > 10)) return err(`El vehículo habitual «${vehTxt}» no es una placa válida.`, completo);
     const notas = celda(f, m.cols.notas).slice(0, 1000) || null;
+    const docTxt = celda(f, m.cols.documento);
+    const documento = docTxt ? canon(docTxt) : null;
+    if (documento && (documento.length < 5 || documento.length > 20)) return err(`El documento «${docTxt}» no es válido (5 a 20 letras y números).`, completo);
+    const fn = parseFechaImport(celda(f, m.cols.fechaNacimiento));
+    if (fn === undefined) return err(`La fecha de nacimiento «${celda(f, m.cols.fechaNacimiento)}» no se entiende (usa dd/mm/aaaa).`, completo);
     const apps: TrabajadorImport["apps"] = {};
     const appsTxt = celda(f, m.cols.apps);
     if (appsTxt) {
@@ -350,19 +410,29 @@ export function parseTrabajadores(matriz: Matriz, existentes: TrabajadorExistent
     const rol = rolTxt ? ROL_ALIAS[rolTxt] ?? undefined : null;
     if (rol === undefined) return err(`Rol «${celda(f, m.cols.rol)}» desconocido (admin, oficina o solo lectura).`, completo);
     if (crear && !email) return err("Para crear el acceso hace falta el correo.", completo);
+    const texto = (campo: string, max: number) => celda(f, m.cols[campo]).slice(0, max) || null;
 
     if (email) {
       if (emailsVistos.has(email)) return err(`El correo ${email} ya está en la fila ${emailsVistos.get(email)} de este archivo.`, completo);
       emailsVistos.set(email, n);
-    } else {
-      const k = norm(completo);
-      if (nombresVistos.has(k)) return err(`${completo} ya está en la fila ${nombresVistos.get(k)} de este archivo.`, completo);
-      nombresVistos.set(k, n);
     }
-    const ex = (email ? porEmail.get(email) : undefined) ?? (email ? undefined : porNombre.get(norm(completo)));
+    if (documento) {
+      if (docsVistos.has(documento)) return err(`El documento ${documento} ya está en la fila ${docsVistos.get(documento)} de este archivo.`, completo);
+      docsVistos.set(documento, n);
+    }
+    const k = norm(completo);
+    if (!email && !documento) {
+      if (nombresVistos.has(k)) return err(`${completo} ya está en la fila ${nombresVistos.get(k)} de este archivo.`, completo);
+    } else if (nombresVistos.has(k)) avisos.push(`El nombre ${completo} también está en la fila ${nombresVistos.get(k)}: comprueba que no sea la misma persona.`);
+    nombresVistos.set(k, n);
+    const ex = (email ? porEmail.get(email) : undefined) ?? (documento ? porDocumento.get(documento) : undefined) ?? porNombre.get(k);
     return {
-      fila: n, estado: ex ? "existe" : "nuevo", motivo: null, nombre: completo, existenteId: ex?.id ?? null,
-      datos: { nombre, apellidos, puesto, telefono, email, activo, vehiculoHabitual, notas, apps, crearAcceso: crear, rol },
+      fila: n, estado: ex ? "existe" : "nuevo", motivo: null, aviso: avisos.join(" ") || null, nombre: completo, existenteId: ex?.id ?? null,
+      datos: {
+        nombre, apellidos, puesto, telefono, email, activo, vehiculoHabitual, notas, apps, crearAcceso: crear, rol,
+        area: texto("area", 80), cargo: cargoTxt ? cargoTxt.slice(0, 80) : null, empresa: texto("empresa", 80), documento,
+        fechaNacimiento: fn, lugarNacimiento: texto("lugarNacimiento", 80), nacionalidad: texto("nacionalidad", 60), direccion: texto("direccion", 160),
+      },
     };
   });
   return { ok: true, filas, totalFilas: datos.length, columnas: m.columnas };

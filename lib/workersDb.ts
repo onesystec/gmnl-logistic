@@ -16,28 +16,30 @@ export type WorkerData = {
 export type Worker = WorkerData & {
   id: number; trasportiId: string | null; tieneFoto: boolean;
   fechaNacimiento: string | null; lugarNacimiento: string | null; nacionalidad: string | null; direccion: string | null;
+  area: string | null; cargo: string | null; empresa: string | null;
 };
 
 type Row = {
   id: number; nombre: string; apellidos: string | null; puesto: string; telefono: string | null; email: string | null;
   activo: boolean; vehiculo_habitual: string | null; notas: string | null; trasporti_id: string | null; documento: string | null;
   tiene_foto: boolean; fecha_nacimiento: string | null; lugar_nacimiento: string | null; nacionalidad: string | null; direccion: string | null;
+  area: string | null; cargo: string | null; empresa: string | null;
 };
 
 const toWorker = (r: Row): Worker => ({
   id: r.id, nombre: r.nombre, apellidos: r.apellidos, puesto: isPuesto(r.puesto) ? r.puesto : "oficina", telefono: r.telefono,
   email: r.email, activo: r.activo, vehiculoHabitual: r.vehiculo_habitual, notas: r.notas, trasportiId: r.trasporti_id, documento: r.documento ?? null,
-  tieneFoto: r.tiene_foto ?? false, fechaNacimiento: r.fecha_nacimiento ?? null, lugarNacimiento: r.lugar_nacimiento ?? null, nacionalidad: r.nacionalidad ?? null, direccion: r.direccion ?? null,
+  tieneFoto: r.tiene_foto ?? false, fechaNacimiento: r.fecha_nacimiento ?? null, lugarNacimiento: r.lugar_nacimiento ?? null, nacionalidad: r.nacionalidad ?? null, direccion: r.direccion ?? null, area: r.area ?? null, cargo: r.cargo ?? null, empresa: r.empresa ?? null,
 });
 
 export async function listWorkers(): Promise<Worker[]> {
   await ensureSchema();
-  return ((await sql()`SELECT id, nombre, apellidos, puesto, telefono, email, activo, vehiculo_habitual, notas, trasporti_id, documento, (foto IS NOT NULL) AS tiene_foto, fecha_nacimiento::text AS fecha_nacimiento, lugar_nacimiento, nacionalidad, direccion FROM workers ORDER BY activo DESC, nombre, apellidos`) as Row[]).map(toWorker);
+  return ((await sql()`SELECT id, nombre, apellidos, puesto, telefono, email, activo, vehiculo_habitual, notas, trasporti_id, documento, (foto IS NOT NULL) AS tiene_foto, fecha_nacimiento::text AS fecha_nacimiento, lugar_nacimiento, nacionalidad, direccion, area, cargo, empresa FROM workers ORDER BY activo DESC, nombre, apellidos`) as Row[]).map(toWorker);
 }
 
 export async function getWorker(id: number): Promise<Worker | null> {
   await ensureSchema();
-  const rows = (await sql()`SELECT id, nombre, apellidos, puesto, telefono, email, activo, vehiculo_habitual, notas, trasporti_id, documento, (foto IS NOT NULL) AS tiene_foto, fecha_nacimiento::text AS fecha_nacimiento, lugar_nacimiento, nacionalidad, direccion FROM workers WHERE id = ${id}`) as Row[];
+  const rows = (await sql()`SELECT id, nombre, apellidos, puesto, telefono, email, activo, vehiculo_habitual, notas, trasporti_id, documento, (foto IS NOT NULL) AS tiene_foto, fecha_nacimiento::text AS fecha_nacimiento, lugar_nacimiento, nacionalidad, direccion, area, cargo, empresa FROM workers WHERE id = ${id}`) as Row[];
   return rows[0] ? toWorker(rows[0]) : null;
 }
 
