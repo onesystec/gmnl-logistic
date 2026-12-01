@@ -10,6 +10,7 @@ export type LecturaPersona = {
   codiceFiscale: string | null; numero: string | null;
   emision: string | null; vence: string | null; autoridad: string | null;
   direccion: string | null; categorias: string | null; tipoPermesso: string | null; extranjera: boolean | null;
+  legible?: boolean | null; // la IA dice si el documento se pudo leer
 };
 
 const QUE: Record<PersonaDocTipo, string> = {
@@ -26,8 +27,8 @@ const QUE: Record<PersonaDocTipo, string> = {
 export function promptPersona(tipo: PersonaDocTipo): string {
   return (
     "Leggi questo documento di una persona. " + QUE[tipo] +
-    " Rispondi SOLO con un oggetto JSON con queste chiavi: tipoDetectado (carta_identita|codice_fiscale|tessera_sanitaria|permesso_soggiorno|pasaporte|patente|patente_traduccion|otro), nombre (nome di battesimo), apellidos (cognome), sexo, fechaNacimiento, lugarNacimiento, nacionalidad, codiceFiscale, numero, emision, vence, autoridad, direccion, categorias, tipoPermesso, extranjera (true/false/null). " +
-    "Le date in formato AAAA-MM-GG (nel documento sono giorno/mese/anno). Se un dato non e' chiaramente visibile usa null: non inventare."
+    " Rispondi SOLO con un oggetto JSON con queste chiavi: tipoDetectado (carta_identita|codice_fiscale|tessera_sanitaria|permesso_soggiorno|pasaporte|patente|patente_traduccion|otro), nombre (nome di battesimo), apellidos (cognome), sexo, fechaNacimiento, lugarNacimiento, nacionalidad, codiceFiscale, numero, emision, vence, autoridad, direccion, categorias, tipoPermesso, extranjera (true/false/null), legible (true/false). " +
+    "'legible' = true se e' un documento di identita'/personale leggibile, false se e' sfocato, tagliato, illeggibile o non e' un documento di una persona. Se l'immagine e' ruotata, leggila comunque. Le date in formato AAAA-MM-GG (nel documento sono giorno/mese/anno). Se un dato non e' chiaramente visibile usa null: non inventare."
   );
 }
 
@@ -49,6 +50,7 @@ export function normalizarPersona(texto: string): LecturaPersona | null {
     emision: fecha(d.emision), vence: fecha(d.vence), autoridad: txt(d.autoridad, 80),
     direccion: txt(d.direccion, 160), categorias: txt(d.categorias, 40), tipoPermesso: txt(d.tipoPermesso, 80),
     extranjera: typeof d.extranjera === "boolean" ? d.extranjera : null,
+    legible: typeof d.legible === "boolean" ? d.legible : null,
   };
 }
 

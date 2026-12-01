@@ -4,7 +4,8 @@ import { MAX_DOC, validarDataUrl } from "@/lib/dataUrl";
 import { compararPersona } from "@/lib/docCompararPersona";
 import { leerPersona } from "@/lib/docLecturaPersona";
 import { lecturaConfigurada } from "@/lib/docLectura";
-import { isPersonaDocTipo } from "@/lib/personaDocs";
+import { isPersonaDocTipo, PERSONA_DOC_TIPOS } from "@/lib/personaDocs";
+import { lecturaVaciaPersona, MENSAJE_SIN_DATOS_PERSONA, tipoNoCoincide } from "@/lib/docChequeos";
 import { listWorkerDocs } from "@/lib/workerDocsDb";
 import { getWorker, listWorkers } from "@/lib/workersDb";
 import { mismoNombre } from "@/lib/docCompararPersona";
@@ -30,6 +31,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const lectura = await leerPersona(archivo, b.tipo);
   if (!lectura) return json({ configurado: true, leido: false });
   const actual = (await listWorkerDocs(id)).find((d) => d.tipo === b.tipo);
+  const vacia = lecturaVaciaPersona(lectura);
+  const tipoDistinto = tipoNoCoincide(lectura.tipoDetectado, b.tipo, Object.fromEntries(PERSONA_DOC_TIPOS.map((t) => [t.tipo, t.nombre])));
   const comparacion = compararPersona(lectura, w, actual ? { vence: actual.vence, tieneDatos: true } : null);
   let otraPersona: { id: number; nombre: string } | null = null;
   if (comparacion.bloquear) {
@@ -37,5 +40,5 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const otra = (await listWorkers()).find((x) => x.id !== id && ((lectura.codiceFiscale && x.documento && canon(x.documento) === lectura.codiceFiscale) || (nombreLeido && mismoNombre(nombreLeido, nombreCompleto(x)))));
     if (otra) otraPersona = { id: otra.id, nombre: nombreCompleto(otra) };
   }
-  return json({ configurado: true, leido: true, lectura, comparacion, otraPersona, persona: { nombre: nombreCompleto(w), documento: w.documento ?? null, fechaNacimiento: w.fechaNacimiento, lugarNacimiento: w.lugarNacimiento, nacionalidad: w.nacionalidad, direccion: w.direccion } });
+  return json({ configurado: true, leido: true, vacia, mensajeVacia: vacia ? MENSAJE_SIN_DATOS_PERSONA : null, tipoDistinto, lectura, comparacion, otraPersona, persona: { nombre: nombreCompleto(w), documento: w.documento ?? null, fechaNacimiento: w.fechaNacimiento, lugarNacimiento: w.lugarNacimiento, nacionalidad: w.nacionalidad, direccion: w.direccion } });
 }

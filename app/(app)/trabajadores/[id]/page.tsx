@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Icono, IconoDoc } from "@/components/Iconos";
+import VisorDocumento from "@/components/VisorDocumento";
 import BotonBorrar from "@/components/BotonBorrar";
 import WorkerForm from "@/components/WorkerForm";
 import { getSession } from "@/lib/auth";
@@ -38,6 +39,7 @@ const MENSAJES: Record<string, { texto: string; ok: boolean }> = {
   doc_ok: { texto: "Documento guardado.", ok: true },
   fecha: { texto: "La fecha no es válida.", ok: false },
   archivo: { texto: "El archivo no es válido (foto o PDF de hasta unos 600 KB).", ok: false },
+  doc_sin_datos: { texto: "No se guardó: no se leyó ningún dato del archivo. Sube otra foto más nítida, o usa «Guardar de todos modos sin datos».", ok: false },
   doc_otra_persona: { texto: "No se guardó: el documento parece de otra persona. Elige «moverlo» o «guardar de todos modos» al subirlo.", ok: false },
   doc_reemplazo: { texto: "No se guardó: el documento nuevo vence antes que el actual (vigente). Marca que quieres reemplazarlo.", ok: false },
   doc_cf_duplicado: { texto: "El documento se guardó, pero el codice fiscale ya lo tiene otra persona: no se copió a la ficha.", ok: false },
@@ -110,7 +112,6 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             const d = docPorTipo.get(tipo);
             const e = docEstado(d?.vence ?? null);
             const clase = e.estado === "vencido" ? "veh-aviso" : e.estado === "por_vencer" ? "veh-aviso" : "veh-ok";
-            const esFoto = !d?.nombreOriginal || /\.(jpe?g|png|webp|gif)$/i.test(d.nombreOriginal);
             return (
               <details key={tipo} className={d ? "veh-doc" : "veh-doc vacio"}>
                 <summary>
@@ -122,10 +123,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
                 </summary>
                 <div style={{ marginTop: 8 }}>
                   {d?.tieneArchivo && (
-                    <a className="veh-doc-vista" href={`/api/trabajadores/${w.id}/documento/${tipo}`} target="_blank" rel="noopener noreferrer">
-                      {esFoto ? <img src={`/api/trabajadores/${w.id}/documento/${tipo}`} alt={nombre} /> : <span>📄 {d.nombreOriginal ?? "Documento"}</span>}
-                      <small className="muted">Abrir documento</small>
-                    </a>
+                    <VisorDocumento src={`/api/trabajadores/${w.id}/documento/${tipo}`} esPdf={Boolean(d.esPdf)} tieneMiniatura={Boolean(d.tieneMiniatura)} titulo={nombre} />
                   )}
                   {d && (
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>

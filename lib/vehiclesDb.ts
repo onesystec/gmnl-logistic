@@ -27,7 +27,7 @@ type Row = {
   codigo: string | null; empresa: string | null; estado: string | null; estado_nota: string | null; placa_pendiente: boolean;
   fecha_compra: string | null; tiene_foto: boolean; titular: string | null;
 };
-type DocRow = { vehicle_id: number; tipo: string; vence: string | null; numero: string | null; inicio: string | null; nombre_original: string | null; tiene_archivo: boolean };
+type DocRow = { vehicle_id: number; tipo: string; vence: string | null; numero: string | null; inicio: string | null; nombre_original: string | null; tiene_archivo: boolean; es_pdf: boolean; tiene_miniatura: boolean };
 
 const toVehicle = (r: Row, docs: VehicleDoc[]): Vehicle => ({
   id: r.id, targa: r.targa, marca: r.marca, modelo: r.modelo, activo: r.activo, tipo: r.tipo, anio: r.anio,
@@ -38,14 +38,14 @@ const toVehicle = (r: Row, docs: VehicleDoc[]): Vehicle => ({
 });
 
 const toDocs = (rows: DocRow[]): VehicleDoc[] =>
-  rows.filter((d) => isDocTipo(d.tipo)).map((d) => ({ tipo: d.tipo as DocTipo, vence: d.vence, numero: d.numero, inicio: d.inicio, nombreOriginal: d.nombre_original, tieneArchivo: d.tiene_archivo }));
+  rows.filter((d) => isDocTipo(d.tipo)).map((d) => ({ tipo: d.tipo as DocTipo, vence: d.vence, numero: d.numero, inicio: d.inicio, nombreOriginal: d.nombre_original, tieneArchivo: d.tiene_archivo, esPdf: d.es_pdf, tieneMiniatura: d.tiene_miniatura }));
 
 export async function listVehicles(): Promise<Vehicle[]> {
   await ensureSchema();
   const db = sql();
   const [rows, docs] = (await Promise.all([
     db`SELECT id, targa, marca, modelo, activo, tipo, anio, combustible, vin, chofer_habitual, km_registrados, proximo_service_km, notas, gps_provider, codigo, empresa, estado, estado_nota, placa_pendiente, fecha_compra::text AS fecha_compra, (foto IS NOT NULL) AS tiene_foto, titular FROM vehicles ORDER BY activo DESC, targa`,
-    db`SELECT vehicle_id, tipo, vence::text AS vence, numero, inicio::text AS inicio, nombre_original, (archivo IS NOT NULL) AS tiene_archivo FROM vehicle_docs`,
+    db`SELECT vehicle_id, tipo, vence::text AS vence, numero, inicio::text AS inicio, nombre_original, (archivo IS NOT NULL) AS tiene_archivo, coalesce(archivo LIKE 'data:application/pdf%', false) AS es_pdf, (miniatura IS NOT NULL) AS tiene_miniatura FROM vehicle_docs`,
   ])) as [Row[], DocRow[]];
   return rows.map((r) => toVehicle(r, toDocs(docs.filter((d) => d.vehicle_id === r.id))));
 }
@@ -55,7 +55,7 @@ export async function getVehicle(id: number): Promise<Vehicle | null> {
   const db = sql();
   const [rows, docs] = (await Promise.all([
     db`SELECT id, targa, marca, modelo, activo, tipo, anio, combustible, vin, chofer_habitual, km_registrados, proximo_service_km, notas, gps_provider, codigo, empresa, estado, estado_nota, placa_pendiente, fecha_compra::text AS fecha_compra, (foto IS NOT NULL) AS tiene_foto, titular FROM vehicles WHERE id = ${id}`,
-    db`SELECT vehicle_id, tipo, vence::text AS vence, numero, inicio::text AS inicio, nombre_original, (archivo IS NOT NULL) AS tiene_archivo FROM vehicle_docs WHERE vehicle_id = ${id}`,
+    db`SELECT vehicle_id, tipo, vence::text AS vence, numero, inicio::text AS inicio, nombre_original, (archivo IS NOT NULL) AS tiene_archivo, coalesce(archivo LIKE 'data:application/pdf%', false) AS es_pdf, (miniatura IS NOT NULL) AS tiene_miniatura FROM vehicle_docs WHERE vehicle_id = ${id}`,
   ])) as [Row[], DocRow[]];
   if (!rows[0]) return null;
   return toVehicle(rows[0], toDocs(docs));
@@ -85,7 +85,7 @@ export async function deleteVehicle(id: number): Promise<void> {
   await sql()`DELETE FROM vehicles WHERE id = ${id}`;
 }
 
-export type DocExtra = { inicio?: string | null; archivo?: string | null; nombreOriginal?: string | null };
+export type DocExtra = { inicio?: string | null; archivo?: string | null; nombreOriginal?: string | null; miniatura?: string | null };
 
 // Guarda el documento. Si no llega archivo nuevo, se conserva el que ya había.
 export async function saveDoc(id: number, tipo: DocTipo, vence: string | null, numero: string | null, extra: DocExtra & { actor?: string } = {}): Promise<void> {
@@ -96,10 +96,11 @@ export async function saveDoc(id: number, tipo: DocTipo, vence: string | null, n
     SELECT vehicle_id, tipo, vence, numero, inicio, archivo, nombre_original, ${extra.actor ?? null}
     FROM vehicle_docs WHERE vehicle_id = ${id} AND tipo = ${tipo} AND (archivo IS NOT NULL OR vence IS NOT NULL OR numero IS NOT NULL)`;
   await sql()`
-    INSERT INTO vehicle_docs (vehicle_id, tipo, vence, numero, inicio, archivo, nombre_original)
-    VALUES (${id}, ${tipo}, ${vence}, ${numero}, ${extra.inicio ?? null}, ${extra.archivo ?? null}, ${extra.nombreOriginal ?? null})
+    INSERT INTO vehicle_docs (vehicle_id, tipo, vence, numero, inicio, archivo, nombre_original, miniatura)
+    VALUES (${id}, ${tipo}, ${vence}, ${numero}, ${extra.inicio ?? null}, ${extra.archivo ?? null}, ${extra.nombreOriginal ?? null}, ${extra.miniatura ?? null})
     ON CONFLICT (vehicle_id, tipo) DO UPDATE SET vence = EXCLUDED.vence, numero = EXCLUDED.numero, inicio = EXCLUDED.inicio,
-      archivo = COALESCE(EXCLUDED.archivo, vehicle_docs.archivo), nombre_original = COALESCE(EXCLUDED.nombre_original, vehicle_docs.nombre_original)`;
+      archivo = COALESCE(EXCLUDED.archivo, vehicle_docs.archivo), nombre_original = COALESCE(EXCLUDED.nombre_original, vehicle_docs.nombre_original),
+      miniatura = CASE WHEN EXCLUDED.archivo IS NOT NULL THEN EXCLUDED.miniatura ELSE vehicle_docs.miniatura END`;
 }
 
 export async function setFoto(id: number, dataUrl: string): Promise<void> {
@@ -153,4 +154,9 @@ export async function aplicarDatosLeidos(id: number, d: { vin?: string; marca?: 
 export async function setTitular(id: number, titular: string | null): Promise<void> {
   await ensureSchema();
   await sql()`UPDATE vehicles SET titular = ${titular} WHERE id = ${id}`;
+}
+
+export async function getDocMiniatura(id: number, tipo: DocTipo): Promise<string | null> {
+  await ensureSchema();
+  return ((await sql()`SELECT miniatura FROM vehicle_docs WHERE vehicle_id = ${id} AND tipo = ${tipo}`) as { miniatura: string | null }[])[0]?.miniatura ?? null;
 }

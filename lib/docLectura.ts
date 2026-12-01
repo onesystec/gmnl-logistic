@@ -12,6 +12,7 @@ export type Lectura = {
   primeraMatricula: string | null; // libretto (B)
   fechaRegistro: string | null; // libretto (I): fecha de matriculación del titular actual
   ultimaRevision: string | null; // libretto: fecha de la última revisión anotada
+  legible?: boolean | null; // la IA dice si el documento se pudo leer (false: borroso, cortado…)
 };
 
 export const MODELO_POR_DEFECTO = "claude-sonnet-5-5";
@@ -28,9 +29,9 @@ const QUE_BUSCAR: Record<DocTipo, string> = {
 export function promptDocumento(tipo: DocTipo): string {
   return (
     "Leggi questo documento di un veicolo. " + QUE_BUSCAR[tipo] +
-    " Rispondi SOLO con un oggetto JSON con queste chiavi: tipoDetectado (seguro|revision|bollo|libretto|otro), targa, vin, emision, vence, numero, marca, modelo, anio (numero), combustible, titular, primeraMatricula, fechaRegistro, ultimaRevision. " +
+    " Rispondi SOLO con un oggetto JSON con queste chiavi: tipoDetectado (seguro|revision|bollo|libretto|otro), targa, vin, emision, vence, numero, marca, modelo, anio (numero), combustible, titular, primeraMatricula, fechaRegistro, ultimaRevision, legible (true/false). " +
     "'targa' = targa del veicolo (campo A, solo lettere e numeri, maiuscolo). 'anio' = anno di prima immatricolazione (B) se non diversamente indicato. 'combustible' = alimentazione in chiaro (es. BENZINA/METANO). Le date in formato AAAA-MM-GG (nel documento sono giorno/mese/anno). " +
-    "Se un dato non e chiaramente visibile usa null: non inventare."
+    "'legible' = true se il documento e' un documento di veicolo leggibile, false se e' sfocato, tagliato, non e' un documento di veicolo o non si legge. Se l'immagine e' ruotata, leggila comunque. Se un dato non e chiaramente visibile usa null: non inventare."
   );
 }
 

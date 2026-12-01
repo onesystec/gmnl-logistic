@@ -136,6 +136,7 @@ async function crearTodo(db: Sql): Promise<void> {
       nombre_original TEXT,
       PRIMARY KEY (worker_id, tipo)
     )`;
+  await db`ALTER TABLE worker_docs ADD COLUMN IF NOT EXISTS miniatura TEXT`;
   await db`
     CREATE TABLE IF NOT EXISTS worker_docs_historial (
       id SERIAL PRIMARY KEY,
@@ -213,6 +214,7 @@ async function crearTodo(db: Sql): Promise<void> {
   await db`ALTER TABLE vehicle_docs ADD COLUMN IF NOT EXISTS inicio DATE`;
   await db`ALTER TABLE vehicle_docs ADD COLUMN IF NOT EXISTS archivo TEXT`;
   await db`ALTER TABLE vehicle_docs ADD COLUMN IF NOT EXISTS nombre_original TEXT`;
+  await db`ALTER TABLE vehicle_docs ADD COLUMN IF NOT EXISTS miniatura TEXT`;
   await db`
     CREATE TABLE IF NOT EXISTS vehicle_docs_historial (
       id SERIAL PRIMARY KEY,

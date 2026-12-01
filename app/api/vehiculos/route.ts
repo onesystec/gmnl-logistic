@@ -77,6 +77,12 @@ export async function POST(req: Request) {
       const lecVin = canon(String(form.get("lectura_vin") ?? ""));
       const v = await getVehicle(id);
       if (!v) return go("/flota", "datos");
+      const miniatura = archivo ? validarDataUrl(String(form.get("miniatura") ?? ""), 60_000, false) : null;
+      // Si la lectura no encontró datos, no se guarda como documento válido salvo decisión expresa del admin.
+      if (form.get("lectura_vacia") === "1") {
+        if (form.get("confirmo_sin_datos") !== "1") return back("doc_sin_datos");
+        await audit({ usuario: session.email, entidad: "alerta_documento", entidadId: v.targa, accion: "crear", despues: { tipo, motivo: "archivo guardado sin datos legibles" }, detalles: { resultado: "confirmado por el admin" } });
+      }
       let destino = v;
       const otra = (lecTarga && lecTarga !== canon(v.targa)) || (lecVin && v.vin && lecVin !== canon(v.vin));
       if (otra) {
@@ -97,7 +103,7 @@ export async function POST(req: Request) {
       const actual = destino.docs.find((d) => d.tipo === tipo);
       if (actual?.vence && vence && vence < actual.vence && docEstado(actual.vence).estado !== "vencido" && form.get("confirmo_reemplazo") !== "1") return back("doc_reemplazo");
       const numero = texto(form.get("numero"), 60);
-      await saveDoc(destino.id, tipo, vence, numero, { inicio, archivo, nombreOriginal: archivo ? texto(form.get("nombre_original"), 120) : null, actor: session.email });
+      await saveDoc(destino.id, tipo, vence, numero, { inicio, archivo, miniatura, nombreOriginal: archivo ? texto(form.get("nombre_original"), 120) : null, actor: session.email });
       await audit({
         usuario: session.email, entidad: "documento_vehiculo", entidadId: `${destino.targa}/${tipo}`, accion: actual ? "editar" : "crear",
         antes: actual ? { vence: actual.vence, numero: actual.numero } : null, despues: { vence, numero, inicio },
