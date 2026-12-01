@@ -118,7 +118,11 @@ export async function confirmarTrabajadores(filas: FilaTrabajador[], modo: Modo,
       ops.push((tx) => tx`
         UPDATE workers SET nombre = ${d.nombre}, apellidos = COALESCE(${d.apellidos}, apellidos), puesto = ${d.puesto},
           telefono = COALESCE(${d.telefono}, telefono), email = COALESCE(${d.email}, email), activo = COALESCE(${d.activo}::boolean, activo),
-          vehiculo_habitual = COALESCE(${d.vehiculoHabitual}, vehiculo_habitual), notas = COALESCE(${d.notas}, notas)
+          vehiculo_habitual = COALESCE(${d.vehiculoHabitual}, vehiculo_habitual), notas = COALESCE(${d.notas}, notas),
+          area = COALESCE(${d.area}, area), cargo = COALESCE(${d.cargo}, cargo), empresa = COALESCE(${d.empresa}, empresa),
+          documento = COALESCE(${d.documento}, documento), fecha_nacimiento = COALESCE(${d.fechaNacimiento}::date, fecha_nacimiento),
+          lugar_nacimiento = COALESCE(${d.lugarNacimiento}, lugar_nacimiento), nacionalidad = COALESCE(${d.nacionalidad}, nacionalidad),
+          direccion = COALESCE(${d.direccion}, direccion)
         WHERE id = ${id}`);
       for (const [app, nivel] of Object.entries(apps)) {
         ops.push((tx) => tx`
@@ -128,8 +132,9 @@ export async function confirmarTrabajadores(filas: FilaTrabajador[], modo: Modo,
       actualizados++;
     } else {
       ops.push((tx) => tx`
-        INSERT INTO workers (nombre, apellidos, puesto, telefono, email, activo, vehiculo_habitual, notas)
-        VALUES (${d.nombre}, ${d.apellidos}, ${d.puesto}, ${d.telefono}, ${d.email}, ${d.activo ?? true}, ${d.vehiculoHabitual}, ${d.notas})
+        INSERT INTO workers (nombre, apellidos, puesto, telefono, email, activo, vehiculo_habitual, notas, area, cargo, empresa, documento, fecha_nacimiento, lugar_nacimiento, nacionalidad, direccion)
+        VALUES (${d.nombre}, ${d.apellidos}, ${d.puesto}, ${d.telefono}, ${d.email}, ${d.activo ?? true}, ${d.vehiculoHabitual}, ${d.notas},
+          ${d.area}, ${d.cargo}, ${d.empresa}, ${d.documento}, ${d.fechaNacimiento}::date, ${d.lugarNacimiento}, ${d.nacionalidad}, ${d.direccion})
         ON CONFLICT (email) DO NOTHING`);
       for (const [app, nivel] of Object.entries(apps)) {
         // Se busca a la persona recién creada por su correo, o por su nombre si no tiene (en el archivo no hay nombres repetidos).

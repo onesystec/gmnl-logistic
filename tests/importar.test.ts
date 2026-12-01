@@ -112,9 +112,9 @@ test("trabajadores: errores claros", () => {
     ["Pedro", "", "chofer", "", "p@x.it"], ["Pedro2", "", "chofer", "", "p@x.it"]), []);
   assert.ok(r.ok);
   if (!r.ok) return;
-  assert.deepEqual(r.filas.map((f) => f.estado), ["error", "error", "error", "error", "nuevo", "error"]);
+  assert.deepEqual(r.filas.map((f) => f.estado), ["error", "nuevo", "error", "error", "nuevo", "error"]);
   assert.match(r.filas[0].motivo ?? "", /nombre/i);
-  assert.match(r.filas[1].motivo ?? "", /puesto/i);
+  assert.equal(r.filas[1].datos?.puesto, "administrador"); // «jefe» se reconoce como administrador
   assert.match(r.filas[2].motivo ?? "", /correo/i);
   assert.match(r.filas[3].motivo ?? "", /hace falta el correo/i);
   assert.match(r.filas[5].motivo ?? "", /fila 6|fila 5/);

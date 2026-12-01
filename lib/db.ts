@@ -116,6 +116,9 @@ async function crearTodo(db: Sql): Promise<void> {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )`;
   await db`ALTER TABLE workers ADD COLUMN IF NOT EXISTS documento TEXT`;
+  await db`ALTER TABLE workers ADD COLUMN IF NOT EXISTS area TEXT`;
+  await db`ALTER TABLE workers ADD COLUMN IF NOT EXISTS cargo TEXT`;
+  await db`ALTER TABLE workers ADD COLUMN IF NOT EXISTS empresa TEXT`;
   await db`ALTER TABLE workers ADD COLUMN IF NOT EXISTS foto TEXT`;
   await db`ALTER TABLE workers ADD COLUMN IF NOT EXISTS fecha_nacimiento DATE`;
   await db`ALTER TABLE workers ADD COLUMN IF NOT EXISTS lugar_nacimiento TEXT`;

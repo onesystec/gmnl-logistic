@@ -97,6 +97,9 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             <dt>Lugar de nacimiento</dt><dd>{w.lugarNacimiento ?? "—"}</dd>
             <dt>Nacionalidad</dt><dd>{w.nacionalidad ?? "—"}</dd>
             <dt>Dirección</dt><dd>{w.direccion ?? "—"}</dd>
+            <dt>Cargo</dt><dd>{w.cargo ?? "—"}</dd>
+            <dt>Área</dt><dd>{w.area ?? "—"}</dd>
+            <dt>Empresa</dt><dd>{w.empresa ?? "—"}</dd>
             <dt>Teléfono</dt><dd>{w.telefono ?? "—"}</dd>
             <dt>Correo</dt><dd>{w.email ?? "—"}</dd>
           </dl>

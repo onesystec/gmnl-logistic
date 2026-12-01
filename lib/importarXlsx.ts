@@ -102,26 +102,30 @@ export async function plantillaTrabajadores(): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Trabajadores");
   ws.columns = [
-    { header: "Nombre", width: 16 }, { header: "Apellidos", width: 20 }, { header: "Puesto", width: 14 }, { header: "Teléfono", width: 16 },
-    { header: "Email", width: 28 }, { header: "Estado", width: 10 }, { header: "Vehículo habitual", width: 18 }, { header: "Apps", width: 30 },
-    { header: "Crear acceso", width: 14 }, { header: "Rol", width: 12 }, { header: "Notas", width: 24 },
+    { header: "Nombre completo", width: 24 }, { header: "Cargo", width: 16 }, { header: "Área", width: 16 }, { header: "Teléfono", width: 16 },
+    { header: "Email", width: 28 }, { header: "Codice fiscale", width: 20 }, { header: "Fecha de nacimiento", width: 18 }, { header: "Nacionalidad", width: 14 },
+    { header: "Estado", width: 10 }, { header: "Vehículo habitual", width: 18 }, { header: "Apps", width: 30 }, { header: "Crear acceso", width: 14 }, { header: "Rol", width: 12 }, { header: "Notas", width: 24 },
   ];
   estiloCabecera(ws);
-  ws.addRow(["Ana", "Pérez", "chofer", "333 111 2222", "ana@ejemplo.com", "activo", "AB123CD", "farmacia:ver, trasporti:editar", "no", "", ""]);
-  ws.addRow(["Luis", "Gómez", "oficina", "", "luis@ejemplo.com", "activo", "", "todas:ver", "sí", "oficina", "Administración"]);
+  ws.addRow(["Ana Pérez", "Chofer", "Reparto Norte", "333 111 2222", "ana@ejemplo.com", "PRZNAA85A41F205X", "01/01/1985", "Peruana", "activo", "AB123CD", "farmacia:ver, trasporti:editar", "no", "", ""]);
+  ws.addRow(["Luis Gómez", "Administrativo", "Oficina", "", "luis@ejemplo.com", "", "", "", "activo", "", "todas:ver", "sí", "oficina", "Administración"]);
   const ayuda = wb.addWorksheet("Instrucciones");
-  ayuda.columns = [{ header: "Columna", width: 18 }, { header: "Qué poner", width: 90 }];
+  ayuda.columns = [{ header: "Columna", width: 22 }, { header: "Qué poner", width: 90 }];
   estiloCabecera(ayuda);
   [
-    ["Nombre / Apellidos", "El nombre es obligatorio."],
-    ["Puesto", "Obligatorio: chofer, oficina, almacén o administrador."],
-    ["Teléfono / Email", "Opcionales. El correo debe ser válido; sirve también para reconocer a quien ya existe."],
+    ["Nombre completo", "Obligatorio. Nombre y apellidos juntos («Trabajador», «Dipendente», «Nominativo»…) o en dos columnas «Nombre» y «Apellidos». Se guarda tal cual."],
+    ["Cargo", "chofer / autista, oficina / administrativo, almacén / magazzino, administrador / gerente. Si no se reconoce se guarda como Oficina y el texto queda en el perfil."],
+    ["Área", "Departamento, reparto, sede o zona (texto libre)."],
+    ["Teléfono / Email", "Opcionales. El correo sirve también para reconocer a quien ya existe."],
+    ["Codice fiscale / documento", "Opcional. Identifica a la persona: no puede repetirse."],
+    ["Fecha de nacimiento / Nacionalidad", "Opcionales. Fecha como dd/mm/aaaa."],
     ["Estado", "activo o inactivo. Vacío = activo."],
     ["Vehículo habitual", "Opcional. La placa."],
     ["Apps", "Opcional. app o app:nivel, separadas por coma. Niveles: ver, editar, admin (sin nivel = ver). «todas:ver» pone el mismo nivel en las cinco."],
     ["Crear acceso", "sí o no. Solo se crea si quien importa marca la casilla «Crear accesos» en la pantalla y la fila tiene correo. La contraseña temporal se muestra UNA vez al terminar."],
-    ["Rol", "Opcional: admin, oficina o solo lectura. Si falta, el del perfil según el puesto."],
-    ["Importante", "Si la persona ya existe (mismo correo, o mismo nombre si no hay correo), puedes omitirla o actualizarla al importar."],
+    ["Rol", "Opcional: admin, oficina o solo lectura."],
+    ["Columnas con otros nombres", "No hace falta renombrar: el importador reconoce español, italiano e inglés («N°» se ignora) y en la vista previa puedes asignar cualquier columna a mano."],
+    ["Importante", "Si la persona ya existe (mismo correo, codice fiscale o nombre), puedes omitirla o actualizarla al importar."],
   ].forEach((f) => ayuda.addRow(f));
   return aBuffer(wb);
 }

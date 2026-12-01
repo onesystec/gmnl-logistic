@@ -160,7 +160,7 @@ export default function ImportarExcel({ tipo }: { tipo: Tipo }) {
             <table style={{ borderCollapse: "collapse", width: "100%" }}>
               <thead>
                 <tr>
-                  {(esFlota ? ["Fila", "Estado", "Código", "Placa", "Tipo", "Marca / modelo", "Empresa", "Situación", "Chofer · GPS", "Apps", "Motivo"] : ["Fila", "Estado", "Nombre", "Puesto", "Correo", "Apps", "Motivo"]).map((h) => (
+                  {(esFlota ? ["Fila", "Estado", "Código", "Placa", "Tipo", "Marca / modelo", "Empresa", "Situación", "Chofer · GPS", "Apps", "Motivo"] : ["Fila", "Estado", "Nombre", "Puesto", "Área", "Correo", "Apps", "Aviso / motivo"]).map((h) => (
                     <th key={h} style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid var(--line)", whiteSpace: "nowrap" }}>{h}</th>
                   ))}
                 </tr>
@@ -186,7 +186,8 @@ export default function ImportarExcel({ tipo }: { tipo: Tipo }) {
                       ) : (
                         <>
                           <td style={td}>{f.nombre}</td>
-                          <td style={td}>{String(d.puesto ?? "—")}</td>
+                          <td style={td}>{String(d.puesto ?? "—")}{d.cargo && String(d.cargo).toLowerCase() !== String(d.puesto ?? "").toLowerCase() ? <span className="muted"> ({String(d.cargo)})</span> : null}</td>
+                          <td style={td}>{String(d.area ?? "—")}</td>
                           <td style={td}>{String(d.email ?? "—")}</td>
                         </>
                       )}
