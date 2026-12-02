@@ -66,20 +66,22 @@ export async function saveWorkerApps(workerId: number, nombre: string, apps: App
 export type WorkerForApp = {
   id: number; nombre: string; apellidos: string | null; puesto: string; telefono: string | null; email: string | null;
   vehiculoHabitual: string | null; nivel: string;
+  idExterno: string | null; // id de esa persona dentro de la app, si ya está enlazada (no se envían documentos ni números personales)
 };
 
 // Trabajadores activos con acceso a una app, para que esa app los consulte.
 export async function workersForApp(app: EventApp): Promise<WorkerForApp[]> {
   await ensureSchema();
   const rows = (await sql()`
-    SELECT w.id, w.nombre, w.apellidos, w.puesto, w.telefono, w.email, w.vehiculo_habitual, a.nivel
+    SELECT w.id, w.nombre, w.apellidos, w.puesto, w.telefono, w.email, w.vehiculo_habitual, a.nivel, v.externo_id
     FROM trabajador_apps a JOIN workers w ON w.id = a.worker_id
+    LEFT JOIN vinculos_externos v ON v.entidad = 'trabajador' AND v.app = a.app AND v.local_id = w.id
     WHERE a.app = ${app} AND w.activo ORDER BY w.nombre, w.apellidos`) as {
     id: number; nombre: string; apellidos: string | null; puesto: string; telefono: string | null; email: string | null;
-    vehiculo_habitual: string | null; nivel: string;
+    vehiculo_habitual: string | null; nivel: string; externo_id: string | null;
   }[];
   return rows.map((r) => ({
     id: r.id, nombre: r.nombre, apellidos: r.apellidos, puesto: r.puesto, telefono: r.telefono, email: r.email,
-    vehiculoHabitual: r.vehiculo_habitual, nivel: r.nivel,
+    vehiculoHabitual: r.vehiculo_habitual, nivel: r.nivel, idExterno: r.externo_id,
   }));
 }

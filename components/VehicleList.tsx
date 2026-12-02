@@ -126,8 +126,9 @@ export default function VehicleList({ items, apps, puedeActivar = false }: { ite
                   <span className={`veh-badge ${v.movimientoClase}`}>{v.movimiento}</span>
                   {!v.activo && <span className="veh-badge veh-gris">Inactivo</span>}
                   {v.estado && v.estado !== "activo" && ESTADOS[v.estado] && <span className={`veh-badge ${ESTADOS[v.estado].c}`}>{ESTADOS[v.estado].t}</span>}
-                  {v.apps.includes("trasporti") && <span className="veh-badge veh-ok">Trasporti</span>}
-                  {v.apps.includes("farmacia") && <span className="veh-badge veh-ok">Farmacia</span>}
+                  {v.apps.includes("trasporti") && v.apps.includes("farmacia") && <span className="veh-badge c-ambas">En las dos apps</span>}
+                  {v.apps.includes("trasporti") && <span className="veh-badge c-tras">Trasporti</span>}
+                  {v.apps.includes("farmacia") && <span className="veh-badge c-farm">Farmacia</span>}
                   {v.docs.map((d) => <span key={d.tipo} className={`veh-badge ${d.clase}`} title={d.titulo} aria-label={d.titulo}>{d.texto}</span>)}
                 </div>
               </div>

@@ -5,7 +5,7 @@ import { appForKey, isHubApp } from "@/lib/hubApps";
 import { workersForApp } from "@/lib/permisosDb";
 
 // Qué personal tiene acceso a una app. La app llama con SU clave (GMNL_API_KEYS_<APP>) y solo puede pedir el suyo.
-// Respuesta: { app, trabajadores: [{ id, nombre, apellidos, puesto, telefono, email, vehiculoHabitual, nivel }], generatedAt }
+// Respuesta: { app, trabajadores: [{ id, nombre, apellidos, puesto, telefono, email, vehiculoHabitual, nivel, idExterno }], generatedAt }
 // `nivel` es ver, editar o admin. Solo trabajadores activos.
 export async function GET(req: Request, ctx: { params: Promise<{ app: string }> }) {
   const { app } = await ctx.params;

@@ -1,6 +1,6 @@
 import { audit } from "./auditDb";
 import { ensureSchema, sql } from "./db";
-import { APPS_OPERATIVAS, APP_OP_NOMBRE, appDeAccion, planificar, resumenPlan, textoApps, type AccionActivacion, type AppOp, type ItemActivacion, type Plan } from "./activacion";
+import { APPS_OPERATIVAS, APP_OP_NOMBRE, appDeAccion, DESTINO_TEXTO, planificar, planificarDestino, resumenPlan, resumenPlanD, textoApps, type Destino, type PlanD, type AccionActivacion, type AppOp, type ItemActivacion, type Plan } from "./activacion";
 
 export type Entidad = "vehiculos" | "trabajadores";
 const esOp = (s: string): s is AppOp => (APPS_OPERATIVAS as readonly string[]).includes(s);
@@ -74,4 +74,46 @@ export async function appsDeTrabajadores(): Promise<Map<number, AppOp[]>> {
   const out = new Map<number, AppOp[]>();
   for (const r of rows) if (esOp(r.app)) out.set(r.worker_id, [...(out.get(r.worker_id) ?? []), r.app]);
   return out;
+}
+
+// ---- Fase 2: destino explícito (solo una app, las dos o ninguna). Sin alertas de conflicto: lo elige el administrador. ----
+export async function previsualizarDestino(entidad: Entidad, ids: number[], destino: Destino): Promise<PlanD> {
+  return planificarDestino(await cargarItems(entidad, ids), destino);
+}
+
+export async function aplicarDestino(entidad: Entidad, ids: number[], destino: Destino, actor: string): Promise<PlanD> {
+  const plan = await previsualizarDestino(entidad, ids, destino);
+  const meta = (destino === "solo_trasporti" ? ["trasporti"] : destino === "solo_farmacia" ? ["farmacia"] : destino === "ambas" ? ["trasporti", "farmacia"] : []) as AppOp[];
+  const ops: ((tx: Tx) => unknown)[] = [];
+  for (const c of plan.cambios) {
+    for (const app of c.quita) {
+      if (entidad === "vehiculos") ops.push((tx) => tx`DELETE FROM vehiculo_apps WHERE vehicle_id = ${c.id} AND app = ${app}`);
+      else ops.push((tx) => tx`DELETE FROM trabajador_apps WHERE worker_id = ${c.id} AND app = ${app}`);
+    }
+    for (const app of meta) {
+      if (c.antes.includes(app)) continue;
+      if (entidad === "vehiculos") ops.push((tx) => tx`INSERT INTO vehiculo_apps (vehicle_id, app, ver, editar) VALUES (${c.id}, ${app}, true, false) ON CONFLICT (vehicle_id, app) DO UPDATE SET ver = true`);
+      else ops.push((tx) => tx`INSERT INTO trabajador_apps (worker_id, app, nivel) VALUES (${c.id}, ${app}, 'ver') ON CONFLICT (worker_id, app) DO NOTHING`);
+    }
+  }
+  if (ops.length) {
+    const db = sql() as unknown as { transaction: (fn: (tx: Tx) => unknown[]) => Promise<unknown> };
+    await db.transaction((tx) => ops.map((op) => op(tx)));
+  }
+  const ent = entidad === "vehiculos" ? "asignacion_vehiculo" : "asignacion_trabajador";
+  for (const c of plan.cambios) {
+    await audit({
+      usuario: actor, entidad: ent, entidadId: c.nombre, accion: "editar",
+      antes: { apps: textoApps(c.antes) }, despues: { apps: textoApps(c.despues) },
+      detalles: { origen: "activacion_masiva", destino: DESTINO_TEXTO[destino], ...(c.mueve ? { movido: "pasó de una app a otra por decisión del admin" } : {}) },
+    });
+  }
+  if (plan.total > 0) {
+    await audit({
+      usuario: actor, entidad: "activacion_masiva", entidadId: entidad, accion: "editar",
+      despues: { destino: DESTINO_TEXTO[destino], cambiados: plan.cambios.length, sin_cambio: plan.sinCambio.length, movidos: plan.mueven },
+      detalles: { resumen: resumenPlanD(plan, destino) },
+    });
+  }
+  return plan;
 }

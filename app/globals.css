@@ -280,3 +280,19 @@ button.ghost svg { opacity: .9; }
 .err-caja { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); border: 1px solid var(--bad); border-radius: 8px; padding: 10px; display: grid; gap: 6px; }
 .aviso-caja { background: color-mix(in srgb, var(--warn) 16%, var(--panel)); border: 1px solid var(--warn); border-radius: 8px; padding: 8px 10px; }
 @media (max-width: 700px) { .visor-mini { width: 120px; height: 160px; } }
+
+/* ================= Fase 2: Trasporti y Farmacia (colores propios; «en las dos apps» es normal) ================= */
+:root { --tras: #1b6b5a; --tras-bg: #dff1ec; --farm: #8a3b6b; --farm-bg: #f6e3ee; --ambas: #14233a; --ambas-bg: #e7ebf2; }
+@media (prefers-color-scheme: dark) { :root:not([data-modo="claro"]) { --tras: #6fd0b9; --tras-bg: #16322d; --farm: #e69acb; --farm-bg: #3a1f31; --ambas: #e6edf6; --ambas-bg: #243246; } }
+:root[data-modo="oscuro"] { --tras: #6fd0b9; --tras-bg: #16322d; --farm: #e69acb; --farm-bg: #3a1f31; --ambas: #e6edf6; --ambas-bg: #243246; }
+.veh-badge.c-tras { background: var(--tras-bg); color: var(--tras); }
+.veh-badge.c-farm { background: var(--farm-bg); color: var(--farm); }
+.veh-badge.c-ambas { background: var(--ambas-bg); color: var(--ambas); }
+button.btn-tras { background: var(--tras-bg); color: var(--tras); border-color: transparent; }
+button.btn-farm { background: var(--farm-bg); color: var(--farm); border-color: transparent; }
+button.btn-ambas { background: var(--ambas-bg); color: var(--ambas); border-color: transparent; }
+button.sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+.vinculo-fila { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; }
+.vinculo-lado { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+.vinculo-lado b { display: block; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+@media (max-width: 600px) { .vinculo-fila { grid-template-columns: 1fr; } .vinculo-flecha { display: none; } }

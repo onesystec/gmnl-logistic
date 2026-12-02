@@ -65,8 +65,9 @@ export default function WorkerList({ items, puedeActivar = false }: { items: Wor
                 <div className="veh-card-chips">
                   <span className={`veh-badge ${ACCESO[w.acceso].clase}`}>{ACCESO[w.acceso].texto}</span>
                   {!w.activo && <span className="veh-badge veh-gris">Inactivo</span>}
-                  {w.apps.includes("trasporti") && <span className="veh-badge veh-ok">Trasporti</span>}
-                  {w.apps.includes("farmacia") && <span className="veh-badge veh-ok">Farmacia</span>}
+                  {w.apps.includes("trasporti") && w.apps.includes("farmacia") && <span className="veh-badge c-ambas">En las dos apps</span>}
+                  {w.apps.includes("trasporti") && <span className="veh-badge c-tras">Trasporti</span>}
+                  {w.apps.includes("farmacia") && <span className="veh-badge c-farm">Farmacia</span>}
                   {w.docs.map((d) => <span key={d.tipo} className={`veh-badge ${d.clase}`} title={d.titulo} aria-label={d.titulo}>{d.texto}</span>)}
                 </div>
               </div>
