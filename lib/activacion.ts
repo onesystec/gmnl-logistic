@@ -63,7 +63,7 @@ export const appsDeDestino = (d: Destino): AppOp[] => (d === "solo_trasporti" ? 
 export type CambioD = { id: number; nombre: string; antes: AppOp[]; despues: AppOp[]; quita: AppOp[]; mueve: boolean };
 export type PlanD = { total: number; cambios: CambioD[]; sinCambio: Omitido[]; mueven: number };
 
-// Qué pasaría al dejar cada elemento exactamente en las apps del destino. «mueve» = estaba en una app y pasa a otra (se quita de la que tenía).
+// Qué pasaría al dejar cada elemento exactamente en las apps del destino. «mueve» = estaba en una app y pasa por completo a la otra (se quita de la que tenía).
 export function planificarDestino(items: ItemActivacion[], destino: Destino): PlanD {
   const meta = new Set(appsDeDestino(destino));
   const plan: PlanD = { total: items.length, cambios: [], sinCambio: [], mueven: 0 };
@@ -72,7 +72,7 @@ export function planificarDestino(items: ItemActivacion[], destino: Destino): Pl
     const igual = antes.size === meta.size && [...meta].every((a) => antes.has(a));
     if (igual) { plan.sinCambio.push({ id: it.id, nombre: it.nombre, motivo: destino === "quitar" ? "No estaba en ninguna app" : `Ya estaba en ${textoApps([...meta])}` }); continue; }
     const quita = it.apps.filter((a) => !meta.has(a));
-    const mueve = destino !== "quitar" && quita.length > 0;
+    const mueve = destino !== "quitar" && it.apps.length > 0 && !it.apps.some((a) => meta.has(a)); // pasa por completo de una app a otra
     if (mueve) plan.mueven++;
     plan.cambios.push({ id: it.id, nombre: it.nombre, antes: it.apps, despues: [...meta], quita, mueve });
   }
