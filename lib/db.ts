@@ -204,6 +204,34 @@ async function crearTodo(db: Sql): Promise<void> {
       apps JSONB NOT NULL DEFAULT '{}'::jsonb
     )`;
   await db`
+    CREATE TABLE IF NOT EXISTS vinculos_externos (
+      entidad TEXT NOT NULL CHECK (entidad IN ('trabajador', 'vehiculo')),
+      app TEXT NOT NULL,
+      externo_id TEXT NOT NULL,
+      local_id INTEGER NOT NULL,
+      motivo TEXT,
+      creado_por TEXT,
+      creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (entidad, app, externo_id)
+    )`;
+  await db`CREATE UNIQUE INDEX IF NOT EXISTS vinculos_local ON vinculos_externos (entidad, app, local_id)`;
+  await db`
+    CREATE TABLE IF NOT EXISTS por_revisar (
+      id SERIAL PRIMARY KEY,
+      entidad TEXT NOT NULL CHECK (entidad IN ('trabajador', 'vehiculo')),
+      app TEXT NOT NULL,
+      externo_id TEXT NOT NULL,
+      datos JSONB NOT NULL,
+      candidatos JSONB NOT NULL DEFAULT '[]'::jsonb,
+      motivo TEXT,
+      estado TEXT NOT NULL DEFAULT 'pendiente',
+      resolucion TEXT,
+      creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+      resuelto_por TEXT,
+      resuelto_en TIMESTAMPTZ,
+      UNIQUE (entidad, app, externo_id)
+    )`;
+  await db`
     CREATE TABLE IF NOT EXISTS vehicle_docs (
       vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
       tipo TEXT NOT NULL,

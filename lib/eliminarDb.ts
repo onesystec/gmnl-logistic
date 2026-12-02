@@ -60,6 +60,7 @@ export async function eliminarVehiculo(id: number, escrito: string, actor: strin
   if (!coincideConfirmacion(escrito, [v.targa, v.codigo])) return no(400, "Lo escrito no coincide con la placa: no se borró nada.");
   const bloqueo = bloqueoPorApps((await cargarItems("vehiculos", [id]))[0]?.apps ?? [], "vehículo");
   if (bloqueo) return no(409, bloqueo);
+  await sql()`DELETE FROM vinculos_externos WHERE entidad = 'vehiculo' AND local_id = ${id}`;
   await deleteVehicle(id); // borra también su foto, sus documentos y el historial (todo está en la base de datos)
   await audit({
     usuario: actor, entidad: "vehiculo", entidadId: v.targa, accion: "borrar",
@@ -92,6 +93,7 @@ export async function eliminarTrabajador(id: number, escrito: string, actor: str
   if (user && user.email.toLowerCase() === actor.toLowerCase()) return no(400, "No puedes borrar tu propio acceso.");
   const bloqueo = bloqueoPorApps((await cargarItems("trabajadores", [id]))[0]?.apps ?? [], "trabajador");
   if (bloqueo) return no(409, bloqueo);
+  await sql()`DELETE FROM vinculos_externos WHERE entidad = 'trabajador' AND local_id = ${id}`;
   if (user) await deleteUser(user.email);
   await deleteWorker(id);
   await audit({ usuario: actor, entidad: "trabajador", entidadId: nombreCompleto(w), accion: "borrar", antes: { nombre: nombreCompleto(w), puesto: w.puesto, email: w.email, tenia_acceso: user ? "sí" : "no" }, detalles: { origen: "eliminar definitivamente" } });

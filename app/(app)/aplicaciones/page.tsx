@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { APPS } from "@/lib/apps";
@@ -30,6 +31,7 @@ export default async function Aplicaciones({ searchParams }: { searchParams: Pro
         <div>
           <h1>Aplicaciones GMNL</h1>
           <p className="muted" style={{ margin: 0 }}>Cada botón abre la aplicación en una pestaña nueva.{verEstado ? " Debajo de cada una se ve cómo está su conexión con el hub." : ""}</p>
+          {session.role === "admin" && <p style={{ margin: "8px 0 0" }}><Link className="btn" href="/aplicaciones/enlazar">Enlazar personas y vehículos con las apps</Link></p>}
         </div>
         {prueba && (
           <p className={prueba[1] === "ok" ? "ok" : "err"} role="status">

@@ -52,3 +52,36 @@ export const textoApps = lista;
 
 // Identificadores únicos: matrícula y documento/correo comparados sin mayúsculas, espacios ni signos.
 export const claveUnica = (s: string | null | undefined) => String(s ?? "").toUpperCase().replace(/[^A-Z0-9@.]/g, "");
+
+// ---- Fase 2: destinos explícitos. «En las dos apps» es una opción normal (sin alerta ni excepción). ----
+export const DESTINOS = ["solo_trasporti", "solo_farmacia", "ambas", "quitar"] as const;
+export type Destino = (typeof DESTINOS)[number];
+export const isDestino = (s: string): s is Destino => (DESTINOS as readonly string[]).includes(s);
+export const DESTINO_TEXTO: Record<Destino, string> = { solo_trasporti: "Solo Trasporti", solo_farmacia: "Solo Farmacia", ambas: "En las dos apps", quitar: "Quitar de las apps" };
+export const appsDeDestino = (d: Destino): AppOp[] => (d === "solo_trasporti" ? ["trasporti"] : d === "solo_farmacia" ? ["farmacia"] : d === "ambas" ? ["trasporti", "farmacia"] : []);
+
+export type CambioD = { id: number; nombre: string; antes: AppOp[]; despues: AppOp[]; quita: AppOp[]; mueve: boolean };
+export type PlanD = { total: number; cambios: CambioD[]; sinCambio: Omitido[]; mueven: number };
+
+// Qué pasaría al dejar cada elemento exactamente en las apps del destino. «mueve» = estaba en una app y pasa a otra (se quita de la que tenía).
+export function planificarDestino(items: ItemActivacion[], destino: Destino): PlanD {
+  const meta = new Set(appsDeDestino(destino));
+  const plan: PlanD = { total: items.length, cambios: [], sinCambio: [], mueven: 0 };
+  for (const it of items) {
+    const antes = new Set(it.apps);
+    const igual = antes.size === meta.size && [...meta].every((a) => antes.has(a));
+    if (igual) { plan.sinCambio.push({ id: it.id, nombre: it.nombre, motivo: destino === "quitar" ? "No estaba en ninguna app" : `Ya estaba en ${textoApps([...meta])}` }); continue; }
+    const quita = it.apps.filter((a) => !meta.has(a));
+    const mueve = destino !== "quitar" && quita.length > 0;
+    if (mueve) plan.mueven++;
+    plan.cambios.push({ id: it.id, nombre: it.nombre, antes: it.apps, despues: [...meta], quita, mueve });
+  }
+  return plan;
+}
+
+export function resumenPlanD(plan: PlanD, destino: Destino): string {
+  const partes = [`De ${plan.total}: ${plan.cambios.length} quedan ${destino === "quitar" ? "sin apps" : `en ${textoApps(appsDeDestino(destino))}`}`];
+  if (plan.mueven) partes.push(`${plan.mueven} pasan de una app a otra (se quitan de la que tenían)`);
+  if (plan.sinCambio.length) partes.push(`${plan.sinCambio.length} ya estaban así`);
+  return partes.join(", ") + ".";
+}
