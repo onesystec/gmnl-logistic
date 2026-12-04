@@ -20,7 +20,7 @@ export default async function Plantillas({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <main style={{ padding: 16, display: "grid", gap: 16, maxWidth: 760 }}>
+      <main style={{ padding: 10, display: "grid", gap: 10 }}>
         <Link href="/trabajadores">← Volver a trabajadores</Link>
         <div>
           <h1>Plantillas de permisos</h1>

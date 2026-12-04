@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
-import BarraActivacion from "./BarraActivacion";
-import BotonBorrar from "./BotonBorrar";
-import { Icono, Vacio } from "./Iconos";
+import { useMemo } from "react";
+import ListaVistas, { type Columna, type Filtro, type ItemBase, type Orden } from "./ListaVistas";
+import { Icono } from "./Iconos";
+import { claseVence, grupoDe, GRUPOS, textoVence } from "@/lib/vistas";
 
 export type VehicleCard = {
   id: number;
@@ -15,6 +14,8 @@ export type VehicleCard = {
   movimiento: string; // texto: En marcha, Parado, Sin señal, Sin GPS
   movimientoClase: string; // veh-ok, veh-aviso, veh-gris
   docs: { tipo: string; clase: string; texto: string; titulo: string }[]; // un chip por documento
+  vences: { seguro: string | null; revision: string | null; bollo: string | null }; // fechas de vencimiento (AAAA-MM-DD)
+  proximo: number | null; // días hasta el vencimiento más próximo (negativo = vencido)
   avisoTexto: string | null;
   avisoClase: string | null;
   apps: string[]; // ids de las apps en las que se ve
@@ -33,109 +34,94 @@ const ESTADOS: Record<string, { t: string; c: string }> = {
 };
 
 export type AppOpcion = { id: string; nombre: string };
+type Item = VehicleCard & ItemBase;
 
-// Lista con buscador por matrícula, marca, modelo o chofer.
+const placa = (v: VehicleCard) => (v.pendiente ? "Placa pendiente" : v.targa);
+
+// Chips de estado y apps (comunes a tarjetas, cuadrícula y lista).
+const Chips = ({ v, docs = true }: { v: VehicleCard; docs?: boolean }) => (
+  <>
+    <span className={`veh-badge ${v.movimientoClase}`}>{v.movimiento}</span>
+    {!v.activo && <span className="veh-badge veh-gris">Inactivo</span>}
+    {v.estado && v.estado !== "activo" && ESTADOS[v.estado] && <span className={`veh-badge ${ESTADOS[v.estado].c}`}>{ESTADOS[v.estado].t}</span>}
+    {v.apps.includes("trasporti") && v.apps.includes("farmacia") && <span className="veh-badge c-ambas">En las dos apps</span>}
+    {v.apps.includes("trasporti") && <span className="veh-badge c-tras">Trasporti</span>}
+    {v.apps.includes("farmacia") && <span className="veh-badge c-farm">Farmacia</span>}
+    {docs && v.docs.map((d) => <span key={d.tipo} className={`veh-badge ${d.clase}`} title={d.titulo} aria-label={d.titulo}>{d.texto}</span>)}
+  </>
+);
+
+const Vence = ({ iso }: { iso: string | null }) => <span className={`veh-badge ${claseVence(iso)}`}>{textoVence(iso)}</span>;
+
+// Flota: tarjetas, cuadrícula, lista densa y «por vencimiento», con búsqueda, filtros y orden.
 export default function VehicleList({ items, apps, puedeActivar = false }: { items: VehicleCard[]; apps: AppOpcion[]; puedeActivar?: boolean }) {
-  const [sel, setSel] = useState<number[]>([]);
-  const [menu, setMenu] = useState<number | null>(null);
-  const [q, setQ] = useState("");
-  const [app, setApp] = useState("");
-  const [gps, setGps] = useState("");
-  const [estado, setEstado] = useState("");
-  const [empresa, setEmpresa] = useState("");
-  const empresas = [...new Set(items.map((v) => v.empresa).filter((x): x is string => !!x))].sort();
-  const needle = q.trim().toLowerCase().replace(/\s+/g, "");
-  const shown = items
-    .filter((v) => !needle || `${v.targa}${v.titulo}${v.detalle}${v.codigo ?? ""}`.toLowerCase().replace(/\s+/g, "").includes(needle))
-    .filter((v) => !app || v.apps.includes(app))
-    .filter((v) => !estado || v.estado === estado)
-    .filter((v) => !empresa || v.empresa === empresa)
-    .filter((v) => !gps || (gps === "con" ? v.tieneGps : !v.tieneGps));
+  const datos: Item[] = useMemo(() => items.map((v) => ({ ...v, href: `/flota/${v.id}`, texto: `${v.targa}${v.titulo}${v.detalle}${v.codigo ?? ""}${v.chofer ?? ""}${v.empresa ?? ""}` })), [items]);
+  const empresas = useMemo(() => [...new Set(items.map((v) => v.empresa).filter((x): x is string => !!x))].sort(), [items]);
+
+  const filtros: Filtro<Item>[] = useMemo(() => [
+    { id: "app", etiqueta: "Todas las apps", opciones: apps.map((a) => ({ valor: a.id, texto: `Visible en ${a.nombre}` })), coincide: (v, x) => v.apps.includes(x) },
+    { id: "estado", etiqueta: "Todos los estados", opciones: Object.entries(ESTADOS).map(([k, e]) => ({ valor: k, texto: e.t })), coincide: (v, x) => v.estado === x },
+    ...(empresas.length ? [{ id: "empresa", etiqueta: "Todas las empresas", opciones: empresas.map((e) => ({ valor: e, texto: e })), coincide: (v: Item, x: string) => v.empresa === x }] : []),
+    { id: "gps", etiqueta: "Con y sin GPS", opciones: [{ valor: "con", texto: "Con GPS" }, { valor: "sin", texto: "Sin GPS" }], coincide: (v, x) => (x === "con" ? v.tieneGps : !v.tieneGps) },
+    { id: "venc", etiqueta: "Cualquier vencimiento", opciones: GRUPOS.map((g) => ({ valor: g.id, texto: g.titulo })), coincide: (v, x) => grupoDe(v.proximo) === x },
+  ], [apps, empresas]);
+
+  const ordenes: Orden<Item>[] = [
+    { id: "placa", texto: "placa", clave: (v) => v.targa }, { id: "venc", texto: "vencimiento más próximo", clave: (v) => v.proximo },
+    { id: "empresa", texto: "empresa", clave: (v) => v.empresa }, { id: "estado", texto: "estado", clave: (v) => (v.estado ? ESTADOS[v.estado]?.t ?? v.estado : null) },
+    { id: "chofer", texto: "chofer", clave: (v) => v.chofer },
+  ];
+
+  const columnas: Columna<Item>[] = [
+    { id: "placa", titulo: "Placa", celda: (v) => <span className="veh-placa">{placa(v)}</span> },
+    { id: "codigo", titulo: "Código", celda: (v) => v.codigo ?? "—" },
+    { id: "modelo", titulo: "Vehículo", celda: (v) => v.titulo },
+    { id: "empresa", titulo: "Empresa", celda: (v) => v.empresa ?? "—" },
+    { id: "estado", titulo: "Estado", celda: (v) => (v.estado && ESTADOS[v.estado] ? <span className={`veh-badge ${ESTADOS[v.estado].c}`}>{ESTADOS[v.estado].t}</span> : "—") },
+    { id: "chofer", titulo: "Chofer", celda: (v) => v.chofer ?? "Libre hoy" },
+    { id: "gps", titulo: "GPS", celda: (v) => <span className={`veh-badge ${v.movimientoClase}`}>{v.movimiento}</span> },
+    { id: "apps", titulo: "Apps", celda: (v) => (v.apps.includes("trasporti") && v.apps.includes("farmacia") ? "Las dos" : v.apps.includes("trasporti") ? "Trasporti" : v.apps.includes("farmacia") ? "Farmacia" : "—") },
+    { id: "seguro", titulo: "Seguro", celda: (v) => <Vence iso={v.vences.seguro} /> },
+    { id: "revision", titulo: "Revisión", celda: (v) => <Vence iso={v.vences.revision} /> },
+    { id: "bollo", titulo: "Bollo", celda: (v) => <Vence iso={v.vences.bollo} /> },
+  ];
 
   return (
-    <>
-      <div className="veh-herramientas">
-        <input
-          type="search"
-          placeholder="Buscar por matrícula, modelo o chofer"
-          aria-label="Buscar vehículo"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        <select value={app} onChange={(e) => setApp(e.target.value)} aria-label="Filtrar por aplicación">
-          <option value="">Todas las apps</option>
-          {apps.map((a) => <option key={a.id} value={a.id}>Visible en {a.nombre}</option>)}
-        </select>
-        <select value={estado} onChange={(e) => setEstado(e.target.value)} aria-label="Filtrar por estado">
-          <option value="">Todos los estados</option>
-          {Object.entries(ESTADOS).map(([k, e]) => <option key={k} value={k}>{e.t}</option>)}
-        </select>
-        {empresas.length > 0 && (
-          <select value={empresa} onChange={(e) => setEmpresa(e.target.value)} aria-label="Filtrar por empresa">
-            <option value="">Todas las empresas</option>
-            {empresas.map((e) => <option key={e} value={e}>{e}</option>)}
-          </select>
-        )}
-        <select value={gps} onChange={(e) => setGps(e.target.value)} aria-label="Filtrar por GPS">
-          <option value="">Con y sin GPS</option>
-          <option value="con">Con GPS</option>
-          <option value="sin">Sin GPS</option>
-        </select>
-      </div>
-      {puedeActivar && (
-        <div style={{ display: "grid", gap: 8, marginBottom: 12 }}>
-          <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <input type="checkbox" checked={shown.length > 0 && shown.every((v) => sel.includes(v.id))} onChange={(e) => setSel(e.target.checked ? [...new Set([...sel, ...shown.map((v) => v.id)])] : sel.filter((id) => !shown.some((v) => v.id === id)))} />
-            Seleccionar todos los que se ven ({shown.length})
-          </label>
-          <BarraActivacion entidad="vehiculos" ids={sel} onLimpiar={() => setSel([])} />
+    <ListaVistas<Item>
+      items={datos} entidad="vehiculos" clave="flota" puedeActivar={puedeActivar}
+      placeholder="Buscar por matrícula, modelo o chofer" vacioIcono="vehiculo" vacioTexto="Todavía no hay vehículos. Añade el primero." vacioFiltrado="Ningún vehículo coincide con la búsqueda."
+      etiquetaSel={(v) => v.targa} filtros={filtros} ordenes={ordenes} columnas={columnas}
+      menu={(v) => [
+        { accion: "vehiculo_archivar", etiqueta: "Archivar (dar de baja)", mensaje: `¿Archivar ${v.targa}? Quedará de baja y se desactivará en Trasporti y Farmacia.` },
+        { accion: "vehiculo_eliminar", etiqueta: "Eliminar definitivamente…", peligro: true, escribir: v.targa, mensaje: `Esto no se puede deshacer.\nSe borrará ${v.targa} con su foto, sus documentos y su historial.` },
+      ]}
+      tarjeta={(v) => (
+        <div className="veh-card-fila">
+          <div className="veh-card-izq">
+            <div className="veh-mini">{v.tieneFoto ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={`/api/vehiculos/${v.id}/foto`} alt="" loading="lazy" /> : <Icono name="vehiculo" size={28} strokeWidth={1.4} />}</div>
+            <div className="veh-card-texto">
+              <span className="veh-placa">{placa(v)}</span>
+              <strong>{v.titulo}</strong>
+              <span className="muted" style={{ fontSize: 12 }}>{[v.codigo, v.empresa, v.detalle !== "Sin datos" ? v.detalle : null].filter(Boolean).join(" · ")}</span>
+              <span className="muted" style={{ fontSize: 12 }}>{v.chofer ? <><Icono name="persona" size={12} /> {v.chofer}</> : "Libre hoy"}</span>
+            </div>
+          </div>
+          <div className="veh-card-chips"><Chips v={v} /></div>
         </div>
       )}
-      {shown.length === 0 ? (
-        <Vacio icono="vehiculo">{items.length === 0 ? "Todavía no hay vehículos. Añade el primero." : "Ningún vehículo coincide con la búsqueda."}</Vacio>
-      ) : (
-        <div className="veh-grid">
-          {shown.map((v) => (
-            <Link key={v.id} href={`/flota/${v.id}`} className={v.activo ? "veh-card" : "veh-card inactivo"} style={{ position: "relative" }}>
-              {puedeActivar && (
-                <input type="checkbox" aria-label={`Seleccionar ${v.targa}`} checked={sel.includes(v.id)} style={{ position: "absolute", top: 6, right: 6, zIndex: 2, width: 18, height: 18 }}
-                  onClick={(e) => e.stopPropagation()} onChange={(e) => setSel(e.target.checked ? [...sel, v.id] : sel.filter((x) => x !== v.id))} />
-              )}
-              {puedeActivar && (
-                <span className="veh-menu" onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
-                  <button type="button" className="ghost veh-menu-btn" aria-label={`Más acciones de ${v.targa}`} aria-expanded={menu === v.id} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMenu(menu === v.id ? null : v.id); }}>⋯</button>
-                  {menu === v.id && (
-                    <span className="veh-menu-lista" role="menu">
-                      <BotonBorrar accion="vehiculo_archivar" id={v.id} etiqueta="Archivar (dar de baja)" discreto mensaje={`¿Archivar ${v.targa}? Quedará de baja y se desactivará en Trasporti y Farmacia.`} />
-                      <BotonBorrar accion="vehiculo_eliminar" id={v.id} peligro discreto etiqueta="Eliminar definitivamente…" escribir={v.targa} mensaje={`Esto no se puede deshacer.\nSe borrará ${v.targa} con su foto, sus documentos y su historial.`} />
-                    </span>
-                  )}
-                </span>
-              )}
-              <div className="veh-card-fila">
-                <div className="veh-card-izq">
-                  <div className="veh-mini">{v.tieneFoto ? <img src={`/api/vehiculos/${v.id}/foto`} alt="" loading="lazy" /> : <Icono name="vehiculo" size={28} strokeWidth={1.4} />}</div>
-                  <div className="veh-card-texto">
-                    <span className="veh-placa">{v.pendiente ? "Placa pendiente" : v.targa}</span>
-                    <strong>{v.titulo}</strong>
-                    <span className="muted" style={{ fontSize: 12 }}>{[v.codigo, v.empresa, v.detalle !== "Sin datos" ? v.detalle : null].filter(Boolean).join(" · ")}</span>
-                    <span className="muted" style={{ fontSize: 12 }}>{v.chofer ? <><Icono name="persona" size={12} /> {v.chofer}</> : "Libre hoy"}</span>
-                  </div>
-                </div>
-                <div className="veh-card-chips">
-                  <span className={`veh-badge ${v.movimientoClase}`}>{v.movimiento}</span>
-                  {!v.activo && <span className="veh-badge veh-gris">Inactivo</span>}
-                  {v.estado && v.estado !== "activo" && ESTADOS[v.estado] && <span className={`veh-badge ${ESTADOS[v.estado].c}`}>{ESTADOS[v.estado].t}</span>}
-                  {v.apps.includes("trasporti") && v.apps.includes("farmacia") && <span className="veh-badge c-ambas">En las dos apps</span>}
-                  {v.apps.includes("trasporti") && <span className="veh-badge c-tras">Trasporti</span>}
-                  {v.apps.includes("farmacia") && <span className="veh-badge c-farm">Farmacia</span>}
-                  {v.docs.map((d) => <span key={d.tipo} className={`veh-badge ${d.clase}`} title={d.titulo} aria-label={d.titulo}>{d.texto}</span>)}
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
+      cuadro={(v) => (
+        <>
+          <div className="cuadro-foto">
+            {v.tieneFoto ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={`/api/vehiculos/${v.id}/foto`} alt="" loading="lazy" /> : <Icono name="vehiculo" size={56} strokeWidth={1.1} />}
+            <span className="veh-placa cuadro-placa">{placa(v)}</span>
+          </div>
+          <div className="cuadro-pie">
+            <strong>{v.titulo}</strong>
+            <span className="muted" style={{ fontSize: 12 }}>{[v.codigo, v.empresa].filter(Boolean).join(" · ") || v.detalle}</span>
+            <div className="veh-card-chips" style={{ padding: 0 }}><Chips v={v} /></div>
+          </div>
+        </>
       )}
-    </>
+    />
   );
 }

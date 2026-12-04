@@ -12,7 +12,7 @@ export default async function Importar() {
   if (session.role !== "admin") redirect("/flota");
   return (
     <>
-      <main style={{ padding: 16, display: "grid", gap: 16, maxWidth: 1100 }}>
+      <main style={{ padding: 10, display: "grid", gap: 10 }}>
         <Link href="/flota">← Vuelve a Flota</Link>
         <div>
           <h1>Importar vehículos con Excel</h1>

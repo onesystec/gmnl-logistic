@@ -127,7 +127,6 @@ export default function Nav({ email, role }: Props) {
             )}
             <span className="muted yo-texto">{yo?.nombre ?? email} · {role}</span>
           </Link>
-          <Configuracion modoBase={yo?.modo} temaBase={yo?.tema} />
         </div>
       </header>
 
@@ -163,9 +162,12 @@ export default function Nav({ email, role }: Props) {
             ))}
           </ul>
         </nav>
-        <form method="post" action="/api/auth/logout" className="sb-salir">
-          <button type="submit" className="ghost icono-btn" aria-label="Salir" title="Salir"><Icono name="salir" size={20} /></button>
-        </form>
+        <div className="sb-pie">
+          <Configuracion modoBase={yo?.modo} temaBase={yo?.tema} lateral />
+          <form method="post" action="/api/auth/logout" className="sb-salir">
+            <button type="submit" className="ghost icono-btn" aria-label="Salir" title="Salir"><Icono name="salir" size={20} /></button>
+          </form>
+        </div>
       </aside>
     </>
   );

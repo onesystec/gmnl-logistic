@@ -27,7 +27,7 @@ export default async function Aplicaciones({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <main style={{ padding: 16, display: "grid", gap: 16, maxWidth: 960 }}>
+      <main style={{ padding: 10, display: "grid", gap: 10 }}>
         <div>
           <h1>Aplicaciones GMNL</h1>
           <p className="muted" style={{ margin: 0 }}>Cada botón abre la aplicación en una pestaña nueva.{verEstado ? " Debajo de cada una se ve cómo está su conexión con el hub." : ""}</p>

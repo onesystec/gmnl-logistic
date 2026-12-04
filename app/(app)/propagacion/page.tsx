@@ -46,7 +46,7 @@ export default async function Propagacion({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <main style={{ padding: 16, display: "grid", gap: 16, maxWidth: 1000 }}>
+      <main style={{ padding: 10, display: "grid", gap: 10 }}>
         <div>
           <h1>Propagación entre apps</h1>
           <p className="muted" style={{ margin: 0 }}>
