@@ -55,7 +55,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ tipo: string; 
         const filas = r.filas.map((f) => {
           const v = f.estado === "existe" && f.datos ? porPlaca.get(canon(f.datos.targa)) : undefined;
           if (!v || !f.datos) return f;
-          const cambios = diffVehiculo(f.datos, { marca: v.marca, modelo: v.modelo, anio: v.anio, tipo: v.tipo, choferHabitual: v.choferHabitual, codigo: v.codigo, empresa: v.empresa, estado: v.estado, fechaCompra: v.fechaCompra, companiaSeguro: v.companiaSeguro, activo: v.activo, docs: v.docs.map((x) => ({ tipo: x.tipo, vence: x.vence })) }, pisarVacios);
+          const cambios = diffVehiculo(f.datos, { marca: v.marca, modelo: v.modelo, anio: v.anio, tipo: v.tipo, choferHabitual: v.choferHabitual, codigo: v.codigo, empresa: v.empresa, estado: v.estado, fechaCompra: v.fechaCompra, companiaSeguro: v.companiaSeguro, estadoCobertura: v.estadoCobertura, activo: v.activo, docs: v.docs.map((x) => ({ tipo: x.tipo, vence: x.vence })) }, pisarVacios);
           return { ...f, cambios, resumenCambios: textoCambios(cambios) };
         });
         return json({ tipo, ...resumen(r.filas), totalFilas: r.totalFilas, filas, columnas: r.columnas, ...meta, campos: CAMPOS_VEHICULOS });

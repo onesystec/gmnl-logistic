@@ -17,7 +17,7 @@ export type VehicleData = {
 export type Vehicle = VehicleData & {
   id: number; targa: string; docs: VehicleDoc[]; gpsProvider: string | null;
   codigo: string | null; empresa: string | null; estado: string | null; estadoNota: string | null; placaPendiente: boolean;
-  fechaCompra: string | null; tieneFoto: boolean; titular: string | null; companiaSeguro: string | null;
+  fechaCompra: string | null; tieneFoto: boolean; titular: string | null; companiaSeguro: string | null; estadoCobertura: string | null;
 };
 
 type Row = {
@@ -25,7 +25,7 @@ type Row = {
   anio: number | null; combustible: string | null; vin: string | null; chofer_habitual: string | null;
   km_registrados: number | null; proximo_service_km: number | null; notas: string | null; gps_provider: string | null;
   codigo: string | null; empresa: string | null; estado: string | null; estado_nota: string | null; placa_pendiente: boolean;
-  fecha_compra: string | null; tiene_foto: boolean; titular: string | null; compania_seguro: string | null;
+  fecha_compra: string | null; tiene_foto: boolean; titular: string | null; compania_seguro: string | null; estado_cobertura: string | null;
 };
 type DocRow = { vehicle_id: number; tipo: string; vence: string | null; numero: string | null; inicio: string | null; nombre_original: string | null; tiene_archivo: boolean; es_pdf: boolean; tiene_miniatura: boolean };
 
@@ -34,7 +34,7 @@ const toVehicle = (r: Row, docs: VehicleDoc[]): Vehicle => ({
   combustible: r.combustible, vin: r.vin, choferHabitual: r.chofer_habitual, kmRegistrados: r.km_registrados,
   proximoServiceKm: r.proximo_service_km, notas: r.notas, docs, gpsProvider: r.gps_provider,
   codigo: r.codigo ?? null, empresa: r.empresa ?? null, estado: r.estado ?? null, estadoNota: r.estado_nota ?? null, placaPendiente: r.placa_pendiente ?? false,
-  fechaCompra: r.fecha_compra ?? null, tieneFoto: r.tiene_foto ?? false, titular: r.titular ?? null, companiaSeguro: r.compania_seguro ?? null,
+  fechaCompra: r.fecha_compra ?? null, tieneFoto: r.tiene_foto ?? false, titular: r.titular ?? null, companiaSeguro: r.compania_seguro ?? null, estadoCobertura: r.estado_cobertura ?? null,
 });
 
 const toDocs = (rows: DocRow[]): VehicleDoc[] =>
@@ -44,7 +44,7 @@ export async function listVehicles(): Promise<Vehicle[]> {
   await ensureSchema();
   const db = sql();
   const [rows, docs] = (await Promise.all([
-    db`SELECT id, targa, marca, modelo, activo, tipo, anio, combustible, vin, chofer_habitual, km_registrados, proximo_service_km, notas, gps_provider, codigo, empresa, estado, estado_nota, placa_pendiente, fecha_compra::text AS fecha_compra, (foto IS NOT NULL) AS tiene_foto, titular, compania_seguro FROM vehicles ORDER BY activo DESC, targa`,
+    db`SELECT id, targa, marca, modelo, activo, tipo, anio, combustible, vin, chofer_habitual, km_registrados, proximo_service_km, notas, gps_provider, codigo, empresa, estado, estado_nota, placa_pendiente, fecha_compra::text AS fecha_compra, (foto IS NOT NULL) AS tiene_foto, titular, compania_seguro, estado_cobertura FROM vehicles ORDER BY activo DESC, targa`,
     db`SELECT vehicle_id, tipo, vence::text AS vence, numero, inicio::text AS inicio, nombre_original, (archivo IS NOT NULL) AS tiene_archivo, coalesce(archivo LIKE 'data:application/pdf%', false) AS es_pdf, (miniatura IS NOT NULL) AS tiene_miniatura FROM vehicle_docs`,
   ])) as [Row[], DocRow[]];
   return rows.map((r) => toVehicle(r, toDocs(docs.filter((d) => d.vehicle_id === r.id))));
@@ -54,7 +54,7 @@ export async function getVehicle(id: number): Promise<Vehicle | null> {
   await ensureSchema();
   const db = sql();
   const [rows, docs] = (await Promise.all([
-    db`SELECT id, targa, marca, modelo, activo, tipo, anio, combustible, vin, chofer_habitual, km_registrados, proximo_service_km, notas, gps_provider, codigo, empresa, estado, estado_nota, placa_pendiente, fecha_compra::text AS fecha_compra, (foto IS NOT NULL) AS tiene_foto, titular, compania_seguro FROM vehicles WHERE id = ${id}`,
+    db`SELECT id, targa, marca, modelo, activo, tipo, anio, combustible, vin, chofer_habitual, km_registrados, proximo_service_km, notas, gps_provider, codigo, empresa, estado, estado_nota, placa_pendiente, fecha_compra::text AS fecha_compra, (foto IS NOT NULL) AS tiene_foto, titular, compania_seguro, estado_cobertura FROM vehicles WHERE id = ${id}`,
     db`SELECT vehicle_id, tipo, vence::text AS vence, numero, inicio::text AS inicio, nombre_original, (archivo IS NOT NULL) AS tiene_archivo, coalesce(archivo LIKE 'data:application/pdf%', false) AS es_pdf, (miniatura IS NOT NULL) AS tiene_miniatura FROM vehicle_docs WHERE vehicle_id = ${id}`,
   ])) as [Row[], DocRow[]];
   if (!rows[0]) return null;

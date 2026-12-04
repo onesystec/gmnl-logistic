@@ -36,10 +36,11 @@ const COLS_VEHICULOS: Spec = {
   semestre1: ["primo semestre", "primer semestre", "1 semestre", "1er semestre"],
   semestre2: ["secondo semestre", "segundo semestre", "2 semestre", "2do semestre"],
   revision: ["revisione", "revision", "vencimiento revision", "vencimiento de revision", "scadenza revisione", "scadenza revision", "prossima revisione", "revisione scadenza", "vence revision"],
-  seguroVence: ["scadenza rca", "scadenza assicurazione", "scadenza polizza", "scadenza copertura", "scadenza rc auto", "scadenza r c a", "vencimiento seguro", "vencimiento rca", "vencimiento de seguro", "fine assicurazione", "fin seguro", "vence seguro", "rca scadenza"],
+  seguroVence: ["scadenza rca", "scadenza assicurazione", "scadenza polizza", "scadenza copertura", "scadenza rc auto", "scadenza r c a", "data scadenza rca", "data scadenza assicurazione", "scad rca", "scad assicurazione", "scadenza copertura rca", "fine copertura", "fine copertura rca", "vigenza rca", "rca fino al", "vencimiento seguro", "vencimiento rca", "vencimiento de seguro", "fine assicurazione", "fin seguro", "vence seguro", "rca scadenza"],
   assicurazione: ["assicurazione", "rca", "seguro"],
   bolloVence: ["scadenza bollo", "scadenza bollo auto", "scadenza tassa", "vencimiento bollo", "bollo scadenza", "fine bollo", "vence bollo"],
-  compania: ["compagnia", "compagnia assicurativa", "compania", "compania de seguros", "aseguradora", "assicuratore", "compagnia di assicurazione"],
+  coberturaEstado: ["stato copertura rca", "stato rca", "stato copertura", "copertura", "copertura rca", "stato assicurazione", "stato polizza", "estado cobertura", "estado rca", "estado seguro", "estado de cobertura"],
+  compania: ["compagnia rca", "compagnia assicurazione", "societa assicurativa", "compania rca", "aseguradora rca", "assicurazione compagnia", "compagnia", "compagnia assicurativa", "compania", "compania de seguros", "aseguradora", "assicuratore", "compagnia di assicurazione"],
   chofer: ["chofer habitual", "chofer", "conductor", "responsabile", "autista", "conducente", "driver"],
   gps: ["gps", "proveedor gps", "proveedor de gps", "proveedor"],
   apps: ["apps", "aplicaciones", "visible en", "apps ver", "apps donde se activa"],
@@ -51,7 +52,7 @@ export const CAMPOS_VEHICULOS: { id: string; nombre: string }[] = [
   { id: "estado", nombre: "Estado (texto libre)" }, { id: "activo", nombre: "Activo (sí/no)" }, { id: "fechaCompra", nombre: "Fecha de compra" },
   { id: "inicioSeguro", nombre: "Inicio del seguro" }, { id: "semestre1", nombre: "Seguro: 1.er semestre" }, { id: "semestre2", nombre: "Seguro: 2.º semestre" },
   { id: "revision", nombre: "Revisión (vencimiento)" }, { id: "seguroVence", nombre: "Seguro / RCA (vencimiento)" }, { id: "assicurazione", nombre: "Assicurazione (fecha = vencimiento del seguro; texto = compañía)" },
-  { id: "bolloVence", nombre: "Bollo (vencimiento)" }, { id: "compania", nombre: "Compañía de seguros" }, { id: "chofer", nombre: "Chofer habitual" }, { id: "gps", nombre: "GPS" },
+  { id: "bolloVence", nombre: "Bollo (vencimiento)" }, { id: "compania", nombre: "Compañía de seguros" }, { id: "coberturaEstado", nombre: "Estado de la cobertura RCA" }, { id: "chofer", nombre: "Chofer habitual" }, { id: "gps", nombre: "GPS" },
   { id: "apps", nombre: "Apps (ver)" }, { id: "appsEditar", nombre: "Apps (editar)" },
 ];
 const COLS_TRABAJADORES: Spec = {
@@ -203,7 +204,7 @@ export type VehiculoImport = {
   activo: boolean | null; ver: EventApp[]; editar: EventApp[]; // activo null = celda vacía: al crear es sí, al actualizar no se toca
   codigo: string | null; empresa: string | null; estado: EstadoVehiculo | null; estadoNota: string | null; fechaCompra: string | null;
   seguroVence: string | null; seguroNota: string | null; revisionVence: string | null; pendiente: boolean;
-  bolloVence: string | null; compania: string | null;
+  bolloVence: string | null; compania: string | null; coberturaEstado: string | null;
   vacios: string[]; // campos cuya columna existe en el Excel pero la celda viene vacía (solo se borran si el admin lo marca)
 };
 export type FilaVehiculo = { fila: number; estado: EstadoFila; motivo: string | null; aviso: string | null; targa: string; datos: VehiculoImport | null };
@@ -292,7 +293,7 @@ export function parseVehiculos(matriz: Matriz, existentes: Set<string>, anioMax 
     const vacioTxt = (campo: string) => campo in m.cols && (celda(f, m.cols[campo]) === "" || /^[-–—?]+$/.test(celda(f, m.cols[campo])));
     const vacios = [
       ...(["marca", "modelo", "tipo", "anio", "empresa", "codigo"] as const).filter((c) => vacioTxt(c)),
-      ...(vacioTxt("chofer") ? ["choferHabitual"] : []), ...(vacioTxt("compania") ? ["compania"] : []),
+      ...(vacioTxt("chofer") ? ["choferHabitual"] : []), ...(vacioTxt("compania") ? ["compania"] : []), ...(vacioTxt("coberturaEstado") ? ["coberturaEstado"] : []),
       ...(sinValor("seguroVence") ? ["seguroVence"] : []), ...(sinValor("revision") ? ["revisionVence"] : []), ...(sinValor("bolloVence") ? ["bolloVence"] : []), ...(sinValor("fechaCompra") ? ["fechaCompra"] : []),
     ];
     if (pendiente) avisos.push(`Placa pendiente: se guarda con el código ${codigo}; edítala cuando la tengas.`);
@@ -302,7 +303,7 @@ export function parseVehiculos(matriz: Matriz, existentes: Set<string>, anioMax 
       datos: {
         targa, marca, modelo, anio, tipo, choferHabitual: chofer, gps, activo, ver: uniq([...ver, ...editar]), editar,
         codigo, empresa: normalizarEmpresa(celda(f, m.cols.empresa)), estado, estadoNota: nota, fechaCompra: fechas.fechaCompra ?? null,
-        seguroVence, bolloVence: fechas.bollo ?? null, compania, vacios, seguroNota: fechas.inicio ? `Inicio ${fechas.inicio}${semestres.length ? ` · semestres ${semestres.join(" / ")}` : ""}` : null,
+        seguroVence, bolloVence: fechas.bollo ?? null, compania, coberturaEstado: celda(f, m.cols.coberturaEstado).slice(0, 80) || null, vacios, seguroNota: fechas.inicio ? `Inicio ${fechas.inicio}${semestres.length ? ` · semestres ${semestres.join(" / ")}` : ""}` : null,
         revisionVence: fechas.revision ?? null, pendiente,
       },
     };

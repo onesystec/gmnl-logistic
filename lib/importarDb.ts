@@ -39,14 +39,14 @@ export async function confirmarVehiculos(filas: FilaVehiculo[], modo: Modo, acto
     let clave = d.targa;
     if (ya) {
       clave = ya.targa;
-      const cambios = diffVehiculo(d, { marca: ya.v.marca, modelo: ya.v.modelo, anio: ya.v.anio, tipo: ya.v.tipo, choferHabitual: ya.v.choferHabitual, codigo: ya.v.codigo, empresa: ya.v.empresa, estado: ya.v.estado, fechaCompra: ya.v.fechaCompra, companiaSeguro: ya.v.companiaSeguro, activo: ya.v.activo, docs: ya.v.docs.map((x) => ({ tipo: x.tipo, vence: x.vence })) }, pisarVacios);
+      const cambios = diffVehiculo(d, { marca: ya.v.marca, modelo: ya.v.modelo, anio: ya.v.anio, tipo: ya.v.tipo, choferHabitual: ya.v.choferHabitual, codigo: ya.v.codigo, empresa: ya.v.empresa, estado: ya.v.estado, fechaCompra: ya.v.fechaCompra, companiaSeguro: ya.v.companiaSeguro, estadoCobertura: ya.v.estadoCobertura, activo: ya.v.activo, docs: ya.v.docs.map((x) => ({ tipo: x.tipo, vence: x.vence })) }, pisarVacios);
       if (cambios.length) auditar.push({ targa: ya.targa, antes: Object.fromEntries(cambios.map((c) => [c.etiqueta, c.antes])), despues: Object.fromEntries(cambios.map((c) => [c.etiqueta, c.despues])) });
       ops.push((tx) => tx`
         UPDATE vehicles SET marca = COALESCE(${d.marca}, marca), modelo = COALESCE(${d.modelo}, modelo), anio = COALESCE(${d.anio}::integer, anio),
           tipo = COALESCE(${d.tipo}, tipo), chofer_habitual = COALESCE(${d.choferHabitual}, chofer_habitual), activo = COALESCE(${d.activo}::boolean, activo),
           codigo = COALESCE(${d.codigo}, codigo), empresa = COALESCE(${d.empresa}, empresa), estado = COALESCE(${d.estado}, estado),
           estado_nota = COALESCE(${d.estadoNota}, estado_nota), fecha_compra = COALESCE(${d.fechaCompra}::date, fecha_compra),
-          compania_seguro = COALESCE(${d.compania}, compania_seguro)
+          compania_seguro = COALESCE(${d.compania}, compania_seguro), estado_cobertura = COALESCE(${d.coberturaEstado}, estado_cobertura)
         WHERE id = ${ya.id}`);
       if (pisarVacios) {
         // El admin pidió que las celdas vacías (de columnas que sí vienen en el Excel) borren el dato.
@@ -59,6 +59,7 @@ export async function confirmarVehiculos(filas: FilaVehiculo[], modo: Modo, acto
           codigo: (id) => (tx) => tx`UPDATE vehicles SET codigo = NULL WHERE id = ${id}`,
           choferHabitual: (id) => (tx) => tx`UPDATE vehicles SET chofer_habitual = NULL WHERE id = ${id}`,
           compania: (id) => (tx) => tx`UPDATE vehicles SET compania_seguro = NULL WHERE id = ${id}`,
+          coberturaEstado: (id) => (tx) => tx`UPDATE vehicles SET estado_cobertura = NULL WHERE id = ${id}`,
           fechaCompra: (id) => (tx) => tx`UPDATE vehicles SET fecha_compra = NULL WHERE id = ${id}`,
         };
         for (const v of d.vacios) if (vaciar[v]) ops.push(vaciar[v](ya.id));
@@ -70,9 +71,9 @@ export async function confirmarVehiculos(filas: FilaVehiculo[], modo: Modo, acto
       actualizados++;
     } else {
       ops.push((tx) => tx`
-        INSERT INTO vehicles (targa, marca, modelo, activo, tipo, anio, chofer_habitual, gps_provider, codigo, empresa, estado, estado_nota, fecha_compra, placa_pendiente, compania_seguro)
+        INSERT INTO vehicles (targa, marca, modelo, activo, tipo, anio, chofer_habitual, gps_provider, codigo, empresa, estado, estado_nota, fecha_compra, placa_pendiente, compania_seguro, estado_cobertura)
         VALUES (${d.targa}, ${d.marca}, ${d.modelo}, ${d.activo ?? true}, ${d.tipo}, ${d.anio}, ${d.choferHabitual}, ${d.gps ?? null},
-          ${d.codigo}, ${d.empresa}, ${d.estado}, ${d.estadoNota}, ${d.fechaCompra}::date, ${d.pendiente}, ${d.compania})
+          ${d.codigo}, ${d.empresa}, ${d.estado}, ${d.estadoNota}, ${d.fechaCompra}::date, ${d.pendiente}, ${d.compania}, ${d.coberturaEstado})
         ON CONFLICT (targa) DO NOTHING`);
       creados++;
     }

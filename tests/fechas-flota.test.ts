@@ -94,3 +94,29 @@ test("actualizar: «antes → después» solo de lo que cambia; lo vacío no pis
   assert.equal(con.find((c) => c.campo === "bolloVence"), undefined); // no había bollo: nada que borrar
   assert.equal(textoCambios(diffVehiculo({ ...d, seguroVence: "2025-12-01" }, actual, false)), "Sin cambios");
 });
+
+// Cabeceras tal como las escribe Emerson (mayúsculas, espacios, puntos y acentos variados): todas deben reconocerse.
+const caso = (titulo: string) => {
+  const r = parseVehiculos([["TARGA", titulo], ["AB123CD", "x"]], new Set());
+  assert.ok(r.ok);
+  return r.ok ? r.columnas.find((c) => c.titulo === titulo)?.campo ?? null : null;
+};
+
+test("cabeceras del seguro: SCADENZA RCA, Compagnia RCA, Stato copertura RCA y todas sus variantes", () => {
+  for (const t of ["SCADENZA RCA", "scadenza rca", "Scadenza  R.C.A.", "SCADENZA   RCA ", "Scadenza Assicurazione", "DATA SCADENZA RCA", "Scad. RCA", "Fine copertura", "Vencimiento seguro", "VENCIMIENTO RCA"]) assert.equal(caso(t), "seguroVence", t);
+  for (const t of ["Compagnia RCA", "COMPAGNIA RCA", "compagnia  rca", "Compagnia assicurazione", "Compagnia Assicurativa", "Compagnia", "Aseguradora"]) assert.equal(caso(t), "compania", t);
+  for (const t of ["Stato copertura RCA", "STATO COPERTURA RCA", "Stato RCA", "Copertura", "Estado cobertura", "Estado RCA"]) assert.equal(caso(t), "coberturaEstado", t);
+  assert.equal(caso("SCADENZA REVISIONE"), "revision");
+  assert.equal(caso("Scadenza Bollo"), "bolloVence");
+});
+
+test("las tres columnas del seguro se importan: vencimiento, compañía y estado de la cobertura", () => {
+  const r = parseVehiculos([["TARGA", "SCADENZA RCA", "Compagnia RCA", "Stato copertura RCA"], ["AB123CD", "01/12/2026", "Generali", "ATTIVA"], ["EF456GH", "", "-", ""]], new Set(["AB123CD"]));
+  assert.ok(r.ok);
+  if (!r.ok) return;
+  assert.deepEqual(r.columnas.map((c) => c.campo), ["targa", "seguroVence", "compania", "coberturaEstado"]);
+  assert.deepEqual([r.filas[0].datos!.seguroVence, r.filas[0].datos!.compania, r.filas[0].datos!.coberturaEstado], ["2026-12-01", "Generali", "ATTIVA"]);
+  assert.equal(r.filas.every((f) => f.estado !== "error"), true); // vacío o «-» no es error
+  const base: VehiculoActual = { marca: null, modelo: null, anio: null, tipo: null, choferHabitual: null, codigo: null, empresa: null, estado: null, fechaCompra: null, companiaSeguro: "Axa", estadoCobertura: "SCADUTA", activo: true, docs: [] };
+  assert.match(textoCambios(diffVehiculo(r.filas[0].datos!, base, false)), /Estado de la cobertura RCA: SCADUTA → ATTIVA/);
+});

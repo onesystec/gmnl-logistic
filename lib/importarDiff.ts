@@ -3,7 +3,7 @@ import type { VehiculoImport } from "./importar";
 // Qué cambiaría una fila del Excel en un vehículo que ya existe: «antes → después». Parte pura.
 export type VehiculoActual = {
   marca: string | null; modelo: string | null; anio: number | null; tipo: string | null; choferHabitual: string | null; codigo: string | null; empresa: string | null;
-  estado: string | null; fechaCompra: string | null; companiaSeguro: string | null; activo: boolean;
+  estado: string | null; fechaCompra: string | null; companiaSeguro: string | null; estadoCobertura?: string | null; activo: boolean;
   docs: { tipo: string; vence: string | null }[];
 };
 export type Cambio = { campo: string; etiqueta: string; antes: string | null; despues: string | null };
@@ -21,6 +21,7 @@ export function diffVehiculo(d: VehiculoImport, a: VehiculoActual, pisarVacios: 
     { campo: "codigo", etiqueta: "Código", antes: a.codigo, nuevo: d.codigo }, { campo: "empresa", etiqueta: "Empresa", antes: a.empresa, nuevo: d.empresa },
     { campo: "estado", etiqueta: "Estado", antes: a.estado, nuevo: d.estado }, { campo: "fechaCompra", etiqueta: "Fecha de compra", antes: a.fechaCompra, nuevo: d.fechaCompra, fecha: true },
     { campo: "compania", etiqueta: "Compañía de seguros", antes: a.companiaSeguro, nuevo: d.compania },
+    { campo: "coberturaEstado", etiqueta: "Estado de la cobertura RCA", antes: a.estadoCobertura ?? null, nuevo: d.coberturaEstado },
     { campo: "seguroVence", etiqueta: "Seguro / RCA vence", antes: doc("seguro"), nuevo: d.seguroVence, fecha: true },
     { campo: "revisionVence", etiqueta: "Revisión vence", antes: doc("revision"), nuevo: d.revisionVence, fecha: true },
     { campo: "bolloVence", etiqueta: "Bollo vence", antes: doc("bollo"), nuevo: d.bolloVence, fecha: true },

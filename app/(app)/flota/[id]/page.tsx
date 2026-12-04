@@ -290,6 +290,8 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             <dt>Empresa</dt><dd>{v.empresa ?? "—"}</dd>
             <dt>Estado</dt><dd>{v.estado ? ESTADO_TEXTO[v.estado] : "—"}{v.estadoNota ? ` — ${v.estadoNota}` : ""}</dd>
             <dt>Fecha de compra</dt><dd>{fecha(v.fechaCompra)}</dd>
+            <dt>Compañía de seguros</dt><dd>{v.companiaSeguro ?? "—"}</dd>
+            <dt>Estado de la cobertura RCA</dt><dd>{v.estadoCobertura ?? "—"}</dd>
             <dt>Chofer habitual</dt><dd>{v.choferHabitual ?? "—"}</dd>
             <dt>Bastidor (VIN)</dt><dd>{v.vin ?? "—"}</dd>
             <dt>Km registrados</dt><dd>{miles(v.kmRegistrados)}</dd>
