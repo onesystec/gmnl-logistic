@@ -2,6 +2,7 @@ import type { EventApp } from "./events";
 import { HUB_APPS } from "./hubApps";
 import { isNivel, type Nivel } from "./permisos";
 import { canon } from "./verification";
+import { parseFechaFlexible } from "./fechas";
 import { emailValido, isPuesto, nombreCompleto, type Puesto } from "./workers";
 
 // Lectura y validación de las hojas de Excel de Flota y Trabajadores. Parte pura (sin archivos ni base de datos): se prueba sola.
@@ -34,7 +35,12 @@ const COLS_VEHICULOS: Spec = {
   inicioSeguro: ["inizio assicurazione", "inicio seguro", "inicio de seguro", "inicio assicurazione"],
   semestre1: ["primo semestre", "primer semestre", "1 semestre", "1er semestre"],
   semestre2: ["secondo semestre", "segundo semestre", "2 semestre", "2do semestre"],
-  revision: ["revisione", "revision", "vencimiento revision", "scadenza revisione"],
+  revision: ["revisione", "revision", "vencimiento revision", "vencimiento de revision", "scadenza revisione", "scadenza revision", "prossima revisione", "revisione scadenza", "vence revision"],
+  seguroVence: ["scadenza rca", "scadenza assicurazione", "scadenza polizza", "scadenza copertura", "scadenza rc auto", "scadenza r c a", "data scadenza rca", "data scadenza assicurazione", "scad rca", "scad assicurazione", "scadenza copertura rca", "fine copertura", "fine copertura rca", "vigenza rca", "rca fino al", "vencimiento seguro", "vencimiento rca", "vencimiento de seguro", "fine assicurazione", "fin seguro", "vence seguro", "rca scadenza"],
+  assicurazione: ["assicurazione", "rca", "seguro"],
+  bolloVence: ["scadenza bollo", "scadenza bollo auto", "scadenza tassa", "vencimiento bollo", "bollo scadenza", "fine bollo", "vence bollo"],
+  coberturaEstado: ["stato copertura rca", "stato rca", "stato copertura", "copertura", "copertura rca", "stato assicurazione", "stato polizza", "estado cobertura", "estado rca", "estado seguro", "estado de cobertura"],
+  compania: ["compagnia rca", "compagnia assicurazione", "societa assicurativa", "compania rca", "aseguradora rca", "assicurazione compagnia", "compagnia", "compagnia assicurativa", "compania", "compania de seguros", "aseguradora", "assicuratore", "compagnia di assicurazione"],
   chofer: ["chofer habitual", "chofer", "conductor", "responsabile", "autista", "conducente", "driver"],
   gps: ["gps", "proveedor gps", "proveedor de gps", "proveedor"],
   apps: ["apps", "aplicaciones", "visible en", "apps ver", "apps donde se activa"],
@@ -45,7 +51,8 @@ export const CAMPOS_VEHICULOS: { id: string; nombre: string }[] = [
   { id: "mezzo", nombre: "Marca y modelo juntos" }, { id: "anio", nombre: "Año" }, { id: "tipo", nombre: "Tipo" }, { id: "empresa", nombre: "Empresa / grupo" },
   { id: "estado", nombre: "Estado (texto libre)" }, { id: "activo", nombre: "Activo (sí/no)" }, { id: "fechaCompra", nombre: "Fecha de compra" },
   { id: "inicioSeguro", nombre: "Inicio del seguro" }, { id: "semestre1", nombre: "Seguro: 1.er semestre" }, { id: "semestre2", nombre: "Seguro: 2.º semestre" },
-  { id: "revision", nombre: "Revisión (vencimiento)" }, { id: "chofer", nombre: "Chofer habitual" }, { id: "gps", nombre: "GPS" },
+  { id: "revision", nombre: "Revisión (vencimiento)" }, { id: "seguroVence", nombre: "Seguro / RCA (vencimiento)" }, { id: "assicurazione", nombre: "Assicurazione (fecha = vencimiento del seguro; texto = compañía)" },
+  { id: "bolloVence", nombre: "Bollo (vencimiento)" }, { id: "compania", nombre: "Compañía de seguros" }, { id: "coberturaEstado", nombre: "Estado de la cobertura RCA" }, { id: "chofer", nombre: "Chofer habitual" }, { id: "gps", nombre: "GPS" },
   { id: "apps", nombre: "Apps (ver)" }, { id: "appsEditar", nombre: "Apps (editar)" },
 ];
 const COLS_TRABAJADORES: Spec = {
@@ -188,24 +195,8 @@ export function separarMezzo(texto: string): { marca: string | null; modelo: str
   return { marca: null, modelo: t };
 }
 
-// Fechas de Excel: serial (45292), "2026-03-15" o "15/03/2026". Devuelve "AAAA-MM-DD", null si está vacía, undefined si no se entiende.
-export function parseFechaImport(texto: string): string | null | undefined {
-  const t = texto.trim();
-  if (!t || /^\?+$/.test(t)) return null;
-  const valida = (y: number, m: number, d: number) => {
-    const f = new Date(Date.UTC(y, m - 1, d));
-    return y >= 1990 && y <= 2100 && f.getUTCFullYear() === y && f.getUTCMonth() === m - 1 && f.getUTCDate() === d ? f.toISOString().slice(0, 10) : undefined;
-  };
-  let r = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
-  if (r) return valida(+r[1], +r[2], +r[3]);
-  r = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2}|\d{4})$/.exec(t);
-  if (r) return valida(r[3].length === 2 ? 2000 + +r[3] : +r[3], +r[2], +r[1]);
-  if (/^\d{5}(\.\d+)?$/.test(t)) {
-    const f = new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(t)) * 86_400_000);
-    return valida(f.getUTCFullYear(), f.getUTCMonth() + 1, f.getUTCDate());
-  }
-  return undefined;
-}
+// Fechas de Excel (Date, serie, texto dd/mm/aaaa, con nombres de mes…): ver lib/fechas.ts.
+export const parseFechaImport = parseFechaFlexible;
 
 export type VehiculoImport = {
   targa: string; marca: string | null; modelo: string | null; anio: number | null; tipo: string | null; choferHabitual: string | null;
@@ -213,6 +204,8 @@ export type VehiculoImport = {
   activo: boolean | null; ver: EventApp[]; editar: EventApp[]; // activo null = celda vacía: al crear es sí, al actualizar no se toca
   codigo: string | null; empresa: string | null; estado: EstadoVehiculo | null; estadoNota: string | null; fechaCompra: string | null;
   seguroVence: string | null; seguroNota: string | null; revisionVence: string | null; pendiente: boolean;
+  bolloVence: string | null; compania: string | null; coberturaEstado: string | null;
+  vacios: string[]; // campos cuya columna existe en el Excel pero la celda viene vacía (solo se borran si el admin lo marca)
 };
 export type FilaVehiculo = { fila: number; estado: EstadoFila; motivo: string | null; aviso: string | null; targa: string; datos: VehiculoImport | null };
 export type ResultadoParseo<T> = { ok: true; filas: T[]; totalFilas: number; columnas: ColumnaInfo[] } | { ok: false; error: string; columnas?: ColumnaInfo[] };
@@ -267,9 +260,12 @@ export function parseVehiculos(matriz: Matriz, existentes: Set<string>, anioMax 
     const activo: boolean | null | undefined = activoTxt ? parseSiNo(activoTxt, true) : estado === "baja" ? false : null;
     if (activo === undefined) return err(`Activo «${activoTxt}» no se entiende (usa sí o no).`, targa);
     const fecha = (campo: string): string | null | undefined => parseFechaImport(celda(f, m.cols[campo]));
-    const fechas = { fechaCompra: fecha("fechaCompra"), inicio: fecha("inicioSeguro"), s1: fecha("semestre1"), s2: fecha("semestre2"), revision: fecha("revision") };
-    for (const [campo, v] of Object.entries({ fechaCompra: fechas.fechaCompra, inicioSeguro: fechas.inicio, semestre1: fechas.s1, semestre2: fechas.s2, revision: fechas.revision })) {
-      if (v === undefined) return err(`La fecha «${celda(f, m.cols[campo])}» no se entiende (usa dd/mm/aaaa).`, targa);
+    const asicTxt = celda(f, m.cols.assicurazione);
+    const asicFecha = asicTxt ? parseFechaImport(asicTxt) : null; // «ASSICURAZIONE»: si es una fecha es el vencimiento; si es texto, la compañía
+    const fechas = { fechaCompra: fecha("fechaCompra"), inicio: fecha("inicioSeguro"), s1: fecha("semestre1"), s2: fecha("semestre2"), revision: fecha("revision"), seguro: fecha("seguroVence"), bollo: fecha("bolloVence") };
+    const titulo = (campo: string) => String(matriz[m.cabecera]?.[m.cols[campo]] ?? "").trim() || campo;
+    for (const [campo, v] of Object.entries({ fechaCompra: fechas.fechaCompra, inicioSeguro: fechas.inicio, semestre1: fechas.s1, semestre2: fechas.s2, revision: fechas.revision, seguroVence: fechas.seguro, bolloVence: fechas.bollo })) {
+      if (v === undefined) return err(`La fecha «${celda(f, m.cols[campo])}» de la columna «${titulo(campo)}» no se entiende (usa dd/mm/aaaa).`, targa);
     }
     const leerApps = (campo: string) => {
       const t = celda(f, m.cols[campo]);
@@ -282,7 +278,24 @@ export function parseVehiculos(matriz: Matriz, existentes: Set<string>, anioMax 
     if (typeof ver === "string") return err(ver, targa);
     if (typeof editar === "string") return err(editar, targa);
     const semestres = [fechas.s1, fechas.s2].filter((x): x is string => !!x).sort();
+    const seguroVence = fechas.seguro ?? (typeof asicFecha === "string" ? asicFecha : null) ?? semestres.at(-1) ?? null; // manda el vencimiento con nombre propio; el semestral es el último recurso
+    const compania = (m.cols.compania !== undefined ? celda(f, m.cols.compania) : asicTxt && asicFecha === undefined ? asicTxt : "").slice(0, 80) || null;
     const avisos: string[] = [];
+    // Un vencimiento muy pasado o muy lejano suele ser una columna o una fecha mal puesta.
+    const hoy = new Date();
+    const coherencia = (nombre: string, v: string | null | undefined) => {
+      if (!v) return;
+      const anios = (Date.parse(`${v}T00:00:00Z`) - hoy.getTime()) / (365.25 * 86_400_000);
+      if (anios < -5 || anios > 10) avisos.push(`${nombre} ${v.split("-").reverse().join("/")} parece incoherente (${anios < 0 ? "pasada hace más de 5 años" : "a más de 10 años"}): revisa la columna.`);
+    };
+    coherencia("Seguro/RCA", seguroVence); coherencia("Revisión", fechas.revision); coherencia("Bollo", fechas.bollo);
+    const sinValor = (campo: string) => campo in m.cols && parseFechaImport(celda(f, m.cols[campo])) === null && celda(f, m.cols[campo]) !== undefined;
+    const vacioTxt = (campo: string) => campo in m.cols && (celda(f, m.cols[campo]) === "" || /^[-–—?]+$/.test(celda(f, m.cols[campo])));
+    const vacios = [
+      ...(["marca", "modelo", "tipo", "anio", "empresa", "codigo"] as const).filter((c) => vacioTxt(c)),
+      ...(vacioTxt("chofer") ? ["choferHabitual"] : []), ...(vacioTxt("compania") ? ["compania"] : []), ...(vacioTxt("coberturaEstado") ? ["coberturaEstado"] : []),
+      ...(sinValor("seguroVence") ? ["seguroVence"] : []), ...(sinValor("revision") ? ["revisionVence"] : []), ...(sinValor("bolloVence") ? ["bolloVence"] : []), ...(sinValor("fechaCompra") ? ["fechaCompra"] : []),
+    ];
     if (pendiente) avisos.push(`Placa pendiente: se guarda con el código ${codigo}; edítala cuando la tengas.`);
     const nota = estadoTxt && !/^\?+$/.test(estadoTxt) && estado !== "activo" ? estadoTxt.slice(0, 300) : null;
     return {
@@ -290,7 +303,7 @@ export function parseVehiculos(matriz: Matriz, existentes: Set<string>, anioMax 
       datos: {
         targa, marca, modelo, anio, tipo, choferHabitual: chofer, gps, activo, ver: uniq([...ver, ...editar]), editar,
         codigo, empresa: normalizarEmpresa(celda(f, m.cols.empresa)), estado, estadoNota: nota, fechaCompra: fechas.fechaCompra ?? null,
-        seguroVence: semestres.at(-1) ?? null, seguroNota: fechas.inicio ? `Inicio ${fechas.inicio}${semestres.length ? ` · semestres ${semestres.join(" / ")}` : ""}` : null,
+        seguroVence, bolloVence: fechas.bollo ?? null, compania, coberturaEstado: celda(f, m.cols.coberturaEstado).slice(0, 80) || null, vacios, seguroNota: fechas.inicio ? `Inicio ${fechas.inicio}${semestres.length ? ` · semestres ${semestres.join(" / ")}` : ""}` : null,
         revisionVence: fechas.revision ?? null, pendiente,
       },
     };

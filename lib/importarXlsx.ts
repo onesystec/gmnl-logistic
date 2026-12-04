@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { fechaDeDate } from "./fechas";
 import { MAX_BYTES, MAX_FILAS, parseCsv, type Matriz } from "./importar";
 
 const MAX_DESCOMPRIMIDO = 40 * 1024 * 1024; // un .xlsx es un zip: se rechaza si dice que ocupa muchísimo al abrirse
@@ -16,10 +17,21 @@ export function tamanoDescomprimido(b: Buffer): number {
 export type Hoja = { nombre: string; filas: number };
 export type Lectura = { ok: true; matriz: Matriz; hojas: Hoja[]; hoja: string } | { ok: false; error: string };
 
-const dos = (n: number) => String(n).padStart(2, "0");
+// Texto de una celda. Las fechas reales de Excel llegan como AAAA-MM-DD (en UTC, sin correr un día), también cuando son el resultado de una fórmula.
 const textoCelda = (c: ExcelJS.Cell): string => {
-  const v = c.value;
-  if (v instanceof Date) return `${v.getUTCFullYear()}-${dos(v.getUTCMonth() + 1)}-${dos(v.getUTCDate())}`; // las fechas llegan como AAAA-MM-DD
+  let v: unknown = c.value;
+  if (v && typeof v === "object" && !(v instanceof Date)) {
+    const o = v as { result?: unknown; richText?: { text: string }[]; text?: unknown; hyperlink?: unknown };
+    if ("result" in o && o.result !== undefined && o.result !== null) v = o.result; // fórmula: vale su resultado
+    else if (Array.isArray(o.richText)) v = o.richText.map((r) => r.text).join("");
+    else if (typeof o.text === "string") v = o.text;
+  }
+  if (v instanceof Date) return fechaDeDate(v) ?? "";
+  // Un número con formato de fecha (p. ej. resultado de una fórmula) es una fecha: serie de Excel -> AAAA-MM-DD.
+  if (typeof v === "number" && v > 20000 && v < 80000 && typeof c.numFmt === "string" && /[dy]/i.test(c.numFmt) && !/[#0]/.test(c.numFmt)) return fechaDeDate(new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86_400_000)) ?? String(v);
+  if (typeof v === "number" && Number.isFinite(v)) return Number.isInteger(v) ? String(v) : String(Math.round(v * 1e6) / 1e6);
+  if (typeof v === "string") return v.trim();
+  if (v === null || v === undefined) return "";
   return String(c.text ?? "").trim();
 };
 

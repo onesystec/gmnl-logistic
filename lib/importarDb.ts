@@ -2,6 +2,8 @@ import { audit } from "./auditDb";
 import { ensureSchema, sql } from "./db";
 import type { FilaTrabajador, FilaVehiculo } from "./importar";
 import { canon } from "./verification";
+import { diffVehiculo } from "./importarDiff";
+import { listVehicles } from "./vehiclesDb";
 import { PLANTILLA_POR_PUESTO } from "./permisos";
 import { getPlantilla } from "./permisosDb";
 import { hashPassword } from "./users";
@@ -21,11 +23,11 @@ async function enTransaccion(ops: Op[]): Promise<void> {
 }
 
 // =============== Vehículos ===============
-export async function confirmarVehiculos(filas: FilaVehiculo[], modo: Modo, actor: string, archivo: string) {
+export async function confirmarVehiculos(filas: FilaVehiculo[], modo: Modo, actor: string, archivo: string, pisarVacios = false) {
   await ensureSchema();
-  const db = sql();
-  const rows = (await db`SELECT id, targa FROM vehicles`) as { id: number; targa: string }[];
-  const existentes = new Map(rows.map((r) => [canon(r.targa), r]));
+  const actuales = await listVehicles();
+  const existentes = new Map(actuales.map((v) => [canon(v.targa), { id: v.id, targa: v.targa, v }]));
+  const auditar: { targa: string; antes: Record<string, string | null>; despues: Record<string, string | null> }[] = [];
   const ops: Op[] = [];
   let creados = 0, actualizados = 0, omitidos = 0;
 
@@ -37,23 +39,45 @@ export async function confirmarVehiculos(filas: FilaVehiculo[], modo: Modo, acto
     let clave = d.targa;
     if (ya) {
       clave = ya.targa;
+      const cambios = diffVehiculo(d, { marca: ya.v.marca, modelo: ya.v.modelo, anio: ya.v.anio, tipo: ya.v.tipo, choferHabitual: ya.v.choferHabitual, codigo: ya.v.codigo, empresa: ya.v.empresa, estado: ya.v.estado, fechaCompra: ya.v.fechaCompra, companiaSeguro: ya.v.companiaSeguro, estadoCobertura: ya.v.estadoCobertura, activo: ya.v.activo, docs: ya.v.docs.map((x) => ({ tipo: x.tipo, vence: x.vence })) }, pisarVacios);
+      if (cambios.length) auditar.push({ targa: ya.targa, antes: Object.fromEntries(cambios.map((c) => [c.etiqueta, c.antes])), despues: Object.fromEntries(cambios.map((c) => [c.etiqueta, c.despues])) });
       ops.push((tx) => tx`
         UPDATE vehicles SET marca = COALESCE(${d.marca}, marca), modelo = COALESCE(${d.modelo}, modelo), anio = COALESCE(${d.anio}::integer, anio),
           tipo = COALESCE(${d.tipo}, tipo), chofer_habitual = COALESCE(${d.choferHabitual}, chofer_habitual), activo = COALESCE(${d.activo}::boolean, activo),
           codigo = COALESCE(${d.codigo}, codigo), empresa = COALESCE(${d.empresa}, empresa), estado = COALESCE(${d.estado}, estado),
-          estado_nota = COALESCE(${d.estadoNota}, estado_nota), fecha_compra = COALESCE(${d.fechaCompra}::date, fecha_compra)
+          estado_nota = COALESCE(${d.estadoNota}, estado_nota), fecha_compra = COALESCE(${d.fechaCompra}::date, fecha_compra),
+          compania_seguro = COALESCE(${d.compania}, compania_seguro), estado_cobertura = COALESCE(${d.coberturaEstado}, estado_cobertura)
         WHERE id = ${ya.id}`);
+      if (pisarVacios) {
+        // El admin pidió que las celdas vacías (de columnas que sí vienen en el Excel) borren el dato.
+        const vaciar: Record<string, (id: number) => Op> = {
+          marca: (id) => (tx) => tx`UPDATE vehicles SET marca = NULL WHERE id = ${id}`,
+          modelo: (id) => (tx) => tx`UPDATE vehicles SET modelo = NULL WHERE id = ${id}`,
+          tipo: (id) => (tx) => tx`UPDATE vehicles SET tipo = NULL WHERE id = ${id}`,
+          anio: (id) => (tx) => tx`UPDATE vehicles SET anio = NULL WHERE id = ${id}`,
+          empresa: (id) => (tx) => tx`UPDATE vehicles SET empresa = NULL WHERE id = ${id}`,
+          codigo: (id) => (tx) => tx`UPDATE vehicles SET codigo = NULL WHERE id = ${id}`,
+          choferHabitual: (id) => (tx) => tx`UPDATE vehicles SET chofer_habitual = NULL WHERE id = ${id}`,
+          compania: (id) => (tx) => tx`UPDATE vehicles SET compania_seguro = NULL WHERE id = ${id}`,
+          coberturaEstado: (id) => (tx) => tx`UPDATE vehicles SET estado_cobertura = NULL WHERE id = ${id}`,
+          fechaCompra: (id) => (tx) => tx`UPDATE vehicles SET fecha_compra = NULL WHERE id = ${id}`,
+        };
+        for (const v of d.vacios) if (vaciar[v]) ops.push(vaciar[v](ya.id));
+        for (const [campo, tipoDoc] of [["seguroVence", "seguro"], ["revisionVence", "revision"], ["bolloVence", "bollo"]] as const) {
+          if (d.vacios.includes(campo)) ops.push((tx) => tx`UPDATE vehicle_docs SET vence = NULL WHERE vehicle_id = ${ya.id} AND tipo = ${tipoDoc}`);
+        }
+      }
       if (d.gps !== undefined) ops.push((tx) => tx`UPDATE vehicles SET gps_provider = ${d.gps} WHERE id = ${ya.id}`);
       actualizados++;
     } else {
       ops.push((tx) => tx`
-        INSERT INTO vehicles (targa, marca, modelo, activo, tipo, anio, chofer_habitual, gps_provider, codigo, empresa, estado, estado_nota, fecha_compra, placa_pendiente)
+        INSERT INTO vehicles (targa, marca, modelo, activo, tipo, anio, chofer_habitual, gps_provider, codigo, empresa, estado, estado_nota, fecha_compra, placa_pendiente, compania_seguro, estado_cobertura)
         VALUES (${d.targa}, ${d.marca}, ${d.modelo}, ${d.activo ?? true}, ${d.tipo}, ${d.anio}, ${d.choferHabitual}, ${d.gps ?? null},
-          ${d.codigo}, ${d.empresa}, ${d.estado}, ${d.estadoNota}, ${d.fechaCompra}::date, ${d.pendiente})
+          ${d.codigo}, ${d.empresa}, ${d.estado}, ${d.estadoNota}, ${d.fechaCompra}::date, ${d.pendiente}, ${d.compania}, ${d.coberturaEstado})
         ON CONFLICT (targa) DO NOTHING`);
       creados++;
     }
-    for (const [tipo, vence, numero] of [["seguro", d.seguroVence, d.seguroNota], ["revision", d.revisionVence, null]] as const) {
+    for (const [tipo, vence, numero] of [["seguro", d.seguroVence, d.seguroNota], ["revision", d.revisionVence, null], ["bollo", d.bolloVence, null]] as const) {
       if (!vence && !numero) continue;
       ops.push((tx) => tx`
         INSERT INTO vehicle_docs (vehicle_id, tipo, vence, numero) SELECT id, ${tipo}, ${vence}::date, ${numero} FROM vehicles WHERE targa = ${clave}
@@ -67,6 +91,9 @@ export async function confirmarVehiculos(filas: FilaVehiculo[], modo: Modo, acto
     }
   }
   await enTransaccion(ops);
+  for (const a of auditar) {
+    await audit({ usuario: actor, entidad: "vehiculo", entidadId: a.targa, accion: "editar", antes: a.antes, despues: a.despues, detalles: { origen: "importación de Excel", archivo: archivo.slice(0, 80) } });
+  }
   await audit({
     usuario: actor, entidad: "importacion_flota", entidadId: archivo.slice(0, 80), accion: "crear",
     despues: { creados, actualizados, omitidos, errores: filas.filter((f) => f.estado === "error").length },
