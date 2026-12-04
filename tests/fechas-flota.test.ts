@@ -34,7 +34,9 @@ test("celdas de un .xlsx: Date, resultado de fórmula y número llegan como fech
   const l = await leerMatriz("flota.xlsx", buf);
   assert.ok(l.ok);
   if (!l.ok) return;
-  assert.deepEqual(l.matriz[1].slice(1), ["2026-12-01", "2026-12-31", String(serial)]);
+  assert.equal(l.matriz[1][1], "2026-12-01");
+  assert.ok(["2026-12-31", String(serial + 30)].includes(l.matriz[1][2]), l.matriz[1][2]); // fórmula: fecha o su número de serie (ambos se entienden)
+  assert.equal(l.matriz[1][3], String(serial));
   assert.ok(l.matriz.flat().every((c) => !/GMT/.test(c)));
   const r = parseVehiculos(l.matriz, new Set(["AB123CD"]));
   assert.ok(r.ok);

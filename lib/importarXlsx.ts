@@ -27,6 +27,8 @@ const textoCelda = (c: ExcelJS.Cell): string => {
     else if (typeof o.text === "string") v = o.text;
   }
   if (v instanceof Date) return fechaDeDate(v) ?? "";
+  // Un número con formato de fecha (p. ej. resultado de una fórmula) es una fecha: serie de Excel -> AAAA-MM-DD.
+  if (typeof v === "number" && v > 20000 && v < 80000 && typeof c.numFmt === "string" && /[dy]/i.test(c.numFmt) && !/[#0]/.test(c.numFmt)) return fechaDeDate(new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 86_400_000)) ?? String(v);
   if (typeof v === "number" && Number.isFinite(v)) return Number.isInteger(v) ? String(v) : String(Math.round(v * 1e6) / 1e6);
   if (typeof v === "string") return v.trim();
   if (v === null || v === undefined) return "";
