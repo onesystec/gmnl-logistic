@@ -29,7 +29,7 @@ export default async function Panel() {
 
   return (
     <>
-      <main style={{ padding: 16, display: "grid", gap: 16, maxWidth: 960 }}>
+      <main style={{ padding: 10, display: "grid", gap: 10 }}>
         <h1>Panel general</h1>
         {errors.length > 0 && (
           <p className="err">

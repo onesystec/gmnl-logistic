@@ -18,7 +18,7 @@ export default async function Enlazar() {
   const nombreApp = (a: string) => (a === "trasporti" ? "Trasporti" : a === "farmacia" ? "Farmacia" : a);
 
   return (
-    <main style={{ padding: 16, display: "grid", gap: 16, maxWidth: 1000 }}>
+    <main style={{ padding: 10, display: "grid", gap: 10 }}>
       <div>
         <Link href="/aplicaciones">← Aplicaciones</Link>
         <h1>Enlazar personas y vehículos</h1>

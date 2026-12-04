@@ -97,7 +97,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
   return (
     <>
       <FlotaTabs active="lista" />
-      <main style={{ padding: 16 }}>
+      <main style={{ padding: 10 }}>
         <div className="veh-perfil">
           <Link href="/flota">← Volver a la lista</Link>
           {msg && <p className={msg.ok ? "ok" : "err"} role="status">{msg.texto}</p>}

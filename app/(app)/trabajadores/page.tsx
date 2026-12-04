@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { proximoVencimiento } from "@/lib/vistas";
 import { chipsPersona, type PersonaDocTipo } from "@/lib/personaDocs";
 import { listAllWorkerDocs } from "@/lib/workerDocsDb";
 import { appsDeTrabajadores } from "@/lib/activacionDb";
@@ -53,6 +54,9 @@ export default async function Trabajadores({ searchParams }: { searchParams: Pro
       apps: appsOp.get(w.id) ?? [],
       tieneFoto: w.tieneFoto,
       docs: chipsPersona(docsAll.get(w.id) ?? []),
+      area: w.area,
+      empresa: w.empresa,
+      proximo: proximoVencimiento(docsAll.get(w.id) ?? []),
     };
   });
   const conFicha = new Set(workers.map((w) => w.email?.toLowerCase()).filter(Boolean));
@@ -61,7 +65,7 @@ export default async function Trabajadores({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <main style={{ padding: 16, display: "grid", gap: 16, maxWidth: 1100 }}>
+      <main style={{ padding: 10, display: "grid", gap: 10 }}>
         <div>
           <h1>Trabajadores</h1>
           <p className="muted" style={{ margin: 0 }}>Perfil de cada trabajador y su acceso a la app, en la misma ficha.</p>

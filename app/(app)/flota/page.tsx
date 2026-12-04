@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import FlotaTabs from "@/components/FlotaTabs";
 import VehicleForm from "@/components/VehicleForm";
+import { proximoVencimiento } from "@/lib/vistas";
 import VehicleList, { type VehicleCard } from "@/components/VehicleList";
 import { getSession } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
@@ -37,6 +38,8 @@ const card = (v: Vehicle, mov: Movimiento, asig: Matriz | undefined): VehicleCar
     movimiento: MOVIMIENTO_TEXTO[mov],
     movimientoClase: CLASE_MOV[mov],
     docs: chipsDocumentos(v.docs),
+    vences: { seguro: v.docs.find((d) => d.tipo === "seguro")?.vence ?? null, revision: v.docs.find((d) => d.tipo === "revision")?.vence ?? null, bollo: v.docs.find((d) => d.tipo === "bollo")?.vence ?? null },
+    proximo: proximoVencimiento(v.docs),
     avisoTexto: avisoTexto(aviso),
     avisoClase: aviso ? (aviso.estado === "vencido" ? "veh-mal" : "veh-aviso") : null,
     apps: asig ? HUB_APPS.filter((a) => asig[a.id].ver).map((a) => a.id) : [],
@@ -67,7 +70,7 @@ export default async function Flota({ searchParams }: { searchParams: Promise<{ 
   return (
     <>
       <FlotaTabs active="lista" />
-      <main style={{ padding: 16, display: "grid", gap: 16, maxWidth: 1100 }}>
+      <main style={{ padding: 10, display: "grid", gap: 10 }}>
         <div>
           <h1>Flota</h1>
           <p className="muted" style={{ margin: 0 }}>Vehículos con sus documentos y su posición GPS en vivo.</p>

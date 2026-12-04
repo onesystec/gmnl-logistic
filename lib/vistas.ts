@@ -1,0 +1,54 @@
+import { docEstado } from "./vehicles";
+
+// Vistas de las listas de Flota y Trabajadores. Parte pura: se prueba sola.
+export const VISTAS = ["tarjetas", "cuadricula", "lista", "vencimiento"] as const;
+export type VistaId = (typeof VISTAS)[number];
+export const isVista = (s: string | null | undefined): s is VistaId => VISTAS.includes(s as VistaId);
+export const VISTA_TEXTO: Record<VistaId, string> = { tarjetas: "Tarjetas", cuadricula: "Cuadrícula", lista: "Lista", vencimiento: "Por vencimiento" };
+
+export type Grupo = "vencido" | "30" | "60" | "vigente" | "sin";
+export const GRUPOS: { id: Grupo; titulo: string }[] = [
+  { id: "vencido", titulo: "Vencido" }, { id: "30", titulo: "Vence en 30 días" }, { id: "60", titulo: "Vence en 60 días" },
+  { id: "vigente", titulo: "Vigente" }, { id: "sin", titulo: "Sin vencimientos" },
+];
+
+// Días hasta el vencimiento más próximo (negativo = ya vencido); null si no hay ninguno con fecha.
+export function proximoVencimiento(docs: { vence: string | null }[], hoy = new Date()): number | null {
+  let min: number | null = null;
+  for (const d of docs) {
+    const e = docEstado(d.vence, hoy);
+    if (e.dias === null) continue;
+    if (min === null || e.dias < min) min = e.dias;
+  }
+  return min;
+}
+
+export function grupoDe(dias: number | null): Grupo {
+  if (dias === null) return "sin";
+  if (dias < 0) return "vencido";
+  if (dias <= 30) return "30";
+  if (dias <= 60) return "60";
+  return "vigente";
+}
+
+// Agrupa por el vencimiento más próximo y ordena cada grupo del más urgente al menos. Los grupos vacíos no salen.
+export function agruparPorVencimiento<T extends { proximo: number | null }>(items: T[]): { id: Grupo; titulo: string; items: T[] }[] {
+  return GRUPOS.map((g) => ({
+    ...g,
+    items: items.filter((i) => grupoDe(i.proximo) === g.id).sort((a, b) => (a.proximo ?? 0) - (b.proximo ?? 0)),
+  })).filter((g) => g.items.length > 0);
+}
+
+// Orden estable: lo que no tiene dato (null) va siempre al final.
+export function comparar(a: string | number | null, b: string | number | null): number {
+  if (a === null && b === null) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), "es", { sensitivity: "base", numeric: true });
+}
+
+export const claseVence = (iso: string | null, hoy = new Date()): "veh-ok" | "veh-aviso" | "veh-mal" | "veh-gris" => {
+  const e = docEstado(iso, hoy);
+  return e.estado === "vencido" ? "veh-mal" : e.estado === "por_vencer" ? "veh-aviso" : e.estado === "al_dia" ? "veh-ok" : "veh-gris";
+};
+export const textoVence = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");

@@ -16,7 +16,7 @@ const ICONO_TEMA: Record<Tema, string> = { auto: "auto", primavera: "primavera",
 const VERSION_PAGINA = process.env.NEXT_PUBLIC_BUILD_ID ?? "local";
 
 // Un solo botón de Configuración (engranaje): modo claro/oscuro, tema por época y búsqueda de actualizaciones.
-export default function Configuracion({ modoBase, temaBase }: { modoBase?: string | null; temaBase?: string | null }) {
+export default function Configuracion({ modoBase, temaBase, lateral = false }: { modoBase?: string | null; temaBase?: string | null; lateral?: boolean }) {
   const [abierto, setAbierto] = useState(false);
   const [modo, setModo] = useState<Modo>("auto");
   const [tema, setTema] = useState<Tema>("auto");
@@ -75,7 +75,7 @@ export default function Configuracion({ modoBase, temaBase }: { modoBase?: strin
         <Icono name="engranaje" size={20} />
       </button>
       {abierto && (
-        <div className="config-panel" role="dialog" aria-label="Configuración">
+        <div className={lateral ? "config-panel en-lateral" : "config-panel"} role="dialog" aria-label="Configuración">
           <strong>Configuración</strong>
           <div className="config-bloque">
             <span className="config-titulo">Modo</span>

@@ -48,7 +48,7 @@ export default async function KmPagina({ searchParams }: { searchParams: Promise
   return (
     <>
       <FlotaTabs active="km" />
-      <main style={{ padding: 16, display: "grid", gap: 16, maxWidth: 1100 }}>
+      <main style={{ padding: 10, display: "grid", gap: 10 }}>
         <div>
           <h1>Kilómetros recorridos</h1>
           <p className="muted" style={{ margin: 0 }}>

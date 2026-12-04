@@ -71,7 +71,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
 
   return (
     <>
-      <main style={{ padding: 16 }}>
+      <main style={{ padding: 10 }}>
         <div className="veh-perfil">
           <Link href="/trabajadores">← Volver a trabajadores</Link>
           {msg && <p className={msg.ok ? "ok" : "err"} role="status">{msg.texto}</p>}

@@ -23,7 +23,7 @@ export default async function Detalle({ params }: { params: Promise<{ id: string
 
   return (
     <>
-      <main style={{ padding: 16, display: "grid", gap: 16, maxWidth: 820 }}>
+      <main style={{ padding: 10, display: "grid", gap: 10 }}>
         <Link href="/actividad">← Volver a la actividad</Link>
         <div>
           <h1 style={{ fontSize: 20 }}>{resumenEvento(e)}</h1>
