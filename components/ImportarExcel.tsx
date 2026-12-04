@@ -4,7 +4,7 @@ import { useState } from "react";
 
 type Tipo = "flota" | "trabajadores";
 type Fila = {
-  fila: number; estado: "nuevo" | "existe" | "error"; motivo: string | null; aviso?: string | null; targa?: string; nombre?: string;
+  fila: number; estado: "nuevo" | "existe" | "error"; motivo: string | null; aviso?: string | null; resumenCambios?: string; targa?: string; nombre?: string;
   datos: Record<string, unknown> | null;
 };
 type Columna = { indice: number; titulo: string; campo: string | null };
@@ -16,6 +16,7 @@ type Resultado = {
 };
 
 const ESTADO = { nuevo: { t: "Nuevo", c: "veh-ok" }, existe: { t: "Ya existe", c: "veh-aviso" }, error: { t: "Error", c: "veh-mal" } } as const;
+const TEXTO_ESTADO = (e: keyof typeof ESTADO, flota: boolean, modo: string) => (e === "existe" && flota && modo === "actualizar" ? "Actualizar" : ESTADO[e].t);
 const MAX_MOSTRAR = 300;
 const ESTADOS: Record<string, string> = { activo: "Activo", en_mecanica: "En mecánica", prestamo: "En préstamo", leasing: "Leasing", baja: "De baja", otro: "Otro" };
 
@@ -31,7 +32,8 @@ export default function ImportarExcel({ tipo }: { tipo: Tipo }) {
   const [archivo, setArchivo] = useState<File | null>(null);
   const [vista, setVista] = useState<Vista | null>(null);
   const [resultado, setResultado] = useState<Resultado | null>(null);
-  const [modo, setModo] = useState<"omitir" | "actualizar">("omitir");
+  const [modo, setModo] = useState<"omitir" | "actualizar">(tipo === "flota" ? "actualizar" : "omitir");
+  const [pisarVacios, setPisarVacios] = useState(false);
   const [crearAccesos, setCrearAccesos] = useState(false);
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +42,7 @@ export default function ImportarExcel({ tipo }: { tipo: Tipo }) {
   const [mapeo, setMapeo] = useState<Record<string, string>>({});
   const esFlota = tipo === "flota";
 
-  async function enviar(accion: "vista-previa" | "confirmar") {
+  async function enviar(accion: "vista-previa" | "confirmar", pisarOverride?: boolean) {
     if (!archivo) return;
     setTrabajando(true);
     setError(null);
@@ -48,6 +50,7 @@ export default function ImportarExcel({ tipo }: { tipo: Tipo }) {
       const fd = new FormData();
       fd.append("archivo", archivo);
       fd.append("modo", modo);
+      fd.append("pisarVacios", (pisarOverride ?? pisarVacios) ? "1" : "0");
       if (hoja) fd.append("hoja", hoja);
       fd.append("mapeo", JSON.stringify(mapeo));
       if (crearAccesos) fd.append("crearAccesos", "1");
@@ -127,7 +130,7 @@ export default function ImportarExcel({ tipo }: { tipo: Tipo }) {
             <h2 style={{ margin: 0, fontSize: 16 }}>2. Revisa antes de guardar</h2>
             <p style={{ margin: 0 }}>
               {vista.totalFilas} filas leídas: <span className="veh-badge veh-ok">{vista.nuevos} nuevas</span>{" "}
-              <span className="veh-badge veh-aviso">{vista.existentes} ya existen</span>{" "}
+              <span className="veh-badge veh-aviso">{vista.existentes} {esFlota ? "ya existen (se actualizan)" : "ya existen"}</span>{" "}
               <span className="veh-badge veh-mal">{vista.errores} con error</span>
             </p>
             {vista.errores > 0 && <p className="muted" style={{ margin: 0 }}>Las filas con error <strong>no se importan</strong>; corrígelas en el Excel y vuelve a subirlo, o importa solo las correctas.</p>}
@@ -138,8 +141,14 @@ export default function ImportarExcel({ tipo }: { tipo: Tipo }) {
                   <input type="radio" name="modo" checked={modo === "omitir"} onChange={() => setModo("omitir")} /> Omitirlas (no tocar lo que ya hay)
                 </label>
                 <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <input type="radio" name="modo" checked={modo === "actualizar"} onChange={() => setModo("actualizar")} /> Actualizarlas (las celdas vacías no borran datos)
+                  <input type="radio" name="modo" checked={modo === "actualizar"} onChange={() => setModo("actualizar")} /> Actualizarlas (lo que cambie se ve abajo como «antes → después»; las celdas vacías no borran datos)
                 </label>
+                {esFlota && modo === "actualizar" && (
+                  <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <input type="checkbox" checked={pisarVacios} onChange={(e) => { setPisarVacios(e.target.checked); void enviar("vista-previa", e.target.checked); }} />
+                    Borrar también los datos que vengan vacíos en el Excel (solo en las columnas que el archivo trae)
+                  </label>
+                )}
               </fieldset>
             )}
             {!esFlota && (
@@ -172,7 +181,7 @@ export default function ImportarExcel({ tipo }: { tipo: Tipo }) {
                   return (
                     <tr key={f.fila}>
                       <td style={td}>{f.fila}</td>
-                      <td style={td}><span className={`veh-badge ${ESTADO[f.estado].c}`}>{ESTADO[f.estado].t}</span></td>
+                      <td style={td}><span className={`veh-badge ${ESTADO[f.estado].c}`}>{TEXTO_ESTADO(f.estado, esFlota, modo)}</span></td>
                       {esFlota ? (
                         <>
                           <td style={td}>{String(d.codigo ?? "—")}</td>
@@ -192,7 +201,7 @@ export default function ImportarExcel({ tipo }: { tipo: Tipo }) {
                         </>
                       )}
                       <td style={td}>{listaApps(f.datos) || "—"}</td>
-                      <td style={{ ...td, color: f.estado === "error" ? "var(--bad)" : f.aviso ? "var(--warn, #b45309)" : undefined }}>{f.motivo ?? f.aviso ?? ""}</td>
+                      <td style={{ ...td, color: f.estado === "error" ? "var(--bad)" : f.aviso ? "var(--warn, #b45309)" : undefined }}>{f.motivo ?? [f.estado === "existe" ? f.resumenCambios : null, f.aviso].filter(Boolean).join(" · ")}</td>
                     </tr>
                   );
                 })}
