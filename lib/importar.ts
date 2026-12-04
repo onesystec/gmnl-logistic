@@ -279,7 +279,8 @@ export function parseVehiculos(matriz: Matriz, existentes: Set<string>, anioMax 
     if (typeof editar === "string") return err(editar, targa);
     const semestres = [fechas.s1, fechas.s2].filter((x): x is string => !!x).sort();
     const seguroVence = fechas.seguro ?? (typeof asicFecha === "string" ? asicFecha : null) ?? semestres.at(-1) ?? null; // manda el vencimiento con nombre propio; el semestral es el último recurso
-    const compania = (m.cols.compania !== undefined ? celda(f, m.cols.compania) : asicTxt && asicFecha === undefined ? asicTxt : "").slice(0, 80) || null;
+    const limpio = (t: string) => (/^[-–—?\s]*$/.test(t) ? null : t.slice(0, 80)); // vacío o «-» no es un dato
+    const compania = limpio(m.cols.compania !== undefined ? celda(f, m.cols.compania) : asicTxt && asicFecha === undefined ? asicTxt : "");
     const avisos: string[] = [];
     // Un vencimiento muy pasado o muy lejano suele ser una columna o una fecha mal puesta.
     const hoy = new Date();
@@ -303,7 +304,7 @@ export function parseVehiculos(matriz: Matriz, existentes: Set<string>, anioMax 
       datos: {
         targa, marca, modelo, anio, tipo, choferHabitual: chofer, gps, activo, ver: uniq([...ver, ...editar]), editar,
         codigo, empresa: normalizarEmpresa(celda(f, m.cols.empresa)), estado, estadoNota: nota, fechaCompra: fechas.fechaCompra ?? null,
-        seguroVence, bolloVence: fechas.bollo ?? null, compania, coberturaEstado: celda(f, m.cols.coberturaEstado).slice(0, 80) || null, vacios, seguroNota: fechas.inicio ? `Inicio ${fechas.inicio}${semestres.length ? ` · semestres ${semestres.join(" / ")}` : ""}` : null,
+        seguroVence, bolloVence: fechas.bollo ?? null, compania, coberturaEstado: limpio(celda(f, m.cols.coberturaEstado)), vacios, seguroNota: fechas.inicio ? `Inicio ${fechas.inicio}${semestres.length ? ` · semestres ${semestres.join(" / ")}` : ""}` : null,
         revisionVence: fechas.revision ?? null, pendiente,
       },
     };
