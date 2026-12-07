@@ -161,7 +161,7 @@ export default function Nav({ email, role }: Props) {
                   className="sb-enlace"
                   title={i.label}
                   aria-label={i.label}
-                  aria-current={activo(i.href) ? "page" : undefined}
+                  aria-current={(i.match ? i.match.some(activo) : activo(i.href)) ? "page" : undefined}
                 >
                   <span className="sb-icono">{ICONOS[i.icono as keyof typeof ICONOS]}</span>
                   <span className="sb-texto">{i.label}</span>

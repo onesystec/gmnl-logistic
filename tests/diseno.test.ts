@@ -30,7 +30,7 @@ test("menú: Trabajadores justo debajo de Flota (admin) y sin Salir entre los el
   const admin = itemsMenu("admin").map((i) => i.label);
   assert.equal(admin[admin.indexOf("Flota") + 1], "Trabajadores");
   assert.ok(!itemsMenu("oficina").some((i) => i.label === "Trabajadores"));
-  assert.ok(!itemsMenu("lectura").some((i) => i.label === "Actividad"));
+  assert.ok(!itemsMenu("lectura").some((i) => i.label === "Integraciones"));
   assert.ok(!admin.includes("Salir"));
 });
 
@@ -53,4 +53,22 @@ test("actualizaciones: solo hay nueva si la versión desplegada es distinta y no
   assert.equal(hayNuevaVersion("abc123", "def456"), true);
   assert.equal(hayNuevaVersion("local", "def456"), false);
   assert.equal(hayNuevaVersion("abc123", undefined), false);
+});
+
+import { pestanasIntegraciones } from "../lib/menu";
+
+test("menú: sin Mi cuenta, Envíos ni Almacén; OneTrack tras One Driver Express", () => {
+  const admin = itemsMenu("admin").map((i) => i.label);
+  for (const fuera of ["Mi cuenta", "Envíos", "Almacén", "Verificación", "Propagación", "Actividad"]) assert.ok(!admin.includes(fuera), fuera);
+  assert.equal(admin[admin.indexOf("One Driver Express") + 1], "OneTrack");
+});
+
+test("Integraciones junta Verificación, Propagación y Actividad según el rol", () => {
+  assert.deepEqual(pestanasIntegraciones("admin").map((p) => p.label), ["Verificación", "Propagación", "Actividad"]);
+  assert.deepEqual(pestanasIntegraciones("oficina").map((p) => p.label), ["Actividad"]);
+  assert.deepEqual(pestanasIntegraciones("lectura"), []);
+  const it = itemsMenu("admin").find((i) => i.label === "Integraciones")!;
+  assert.equal(it.href, "/verificacion");
+  assert.deepEqual(it.match, ["/verificacion", "/propagacion", "/actividad"]);
+  assert.equal(itemsMenu("oficina").find((i) => i.label === "Integraciones")!.href, "/actividad");
 });

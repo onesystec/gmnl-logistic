@@ -1,6 +1,6 @@
 // Registro de módulos del hub. Cada módulo se alimenta de la app real correspondiente, solo en lectura.
 // Si esa conexión no está configurada, la página dice claramente qué falta: nunca se inventan datos.
-export type ModuleId = "flota" | "envios" | "almacen" | "facturacion" | "farmacia" | "express";
+export type ModuleId = "flota" | "envios" | "almacen" | "facturacion" | "farmacia" | "express" | "onetrack";
 
 export type ModuleDef = {
   id: ModuleId;
@@ -69,6 +69,16 @@ export const MODULES: ModuleDef[] = [
     descripcion: "La app ONE DRIVER Express (servicios DHL, Piazza y demás) con sus mismos módulos, sin Recursos Humanos. Solo lectura y solo administradores.",
     fuente: "ONE DRIVER Express",
     variables: EXPRESS_VARS,
+    soloAdmin: true,
+  },
+  {
+    id: "onetrack",
+    nombre: "OneTrack",
+    href: "/modulos/onetrack",
+    descripcion: "La app OneTrack (GPS de la flota) con sus mismos módulos. Solo lectura y solo administradores.",
+    fuente: "OneTrack",
+    variables: [],
+    pendiente: "Integración en preparación: es la siguiente app que se conecta a GMNL.",
     soloAdmin: true,
   },
 ];
