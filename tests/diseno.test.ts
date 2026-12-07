@@ -34,14 +34,16 @@ test("menú: Trabajadores justo debajo de Flota (admin) y sin Salir entre los el
   assert.ok(!admin.includes("Salir"));
 });
 
-test("menú: Farmacia va justo debajo de Finanzas y solo para administradores", () => {
+test("menú: Gamonal Finanzas, One Driver Salute y One Driver Express seguidos y solo para administradores", () => {
   const admin = itemsMenu("admin").map((i) => i.label);
-  assert.equal(admin[admin.indexOf("Finanzas") + 1], "Farmacia");
+  const i = admin.indexOf("Gamonal Finanzas");
+  assert.deepEqual(admin.slice(i, i + 3), ["Gamonal Finanzas", "One Driver Salute", "One Driver Express"]);
+  assert.ok(!itemsMenu("oficina").some((x) => x.href === "/modulos/express"));
   assert.ok(!itemsMenu("oficina").some((i) => i.href === "/modulos/farmacia"));
 });
 
 test("menú: Finanzas solo aparece a los administradores", () => {
-  assert.ok(itemsMenu("admin").some((i) => i.label === "Finanzas"));
+  assert.ok(itemsMenu("admin").some((i) => i.label === "Gamonal Finanzas"));
   assert.ok(!itemsMenu("oficina").some((i) => i.href === "/modulos/facturacion"));
   assert.ok(!itemsMenu("lectura").some((i) => i.href === "/modulos/facturacion"));
 });

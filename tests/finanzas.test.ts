@@ -38,3 +38,13 @@ test("Farmacia: el pase lleva una firma por cada clave y la vista abre /gmnl", (
   assert.ok(u && u.startsWith("https://farmacia.vercel.app/gmnl#t="));
   assert.equal(vistaFarmaciaUrl({ FARMACIA_WEB_URL: "https://farmacia.vercel.app" }, "y@x.it", "Y"), null);
 });
+
+import { clavesExpress, vistaExpressUrl } from "../lib/finanzas";
+
+test("Express: firma con su clave propia y las que GMNL comparte con Trasporti", () => {
+  const a = "a".repeat(30), b = "b".repeat(30), c = "c".repeat(30);
+  assert.deepEqual(clavesExpress({ EXPRESS_VISTA_KEY: a, HUB_WEBHOOK_KEY_TRASPORTI: b, HUB_EVENTS_KEY_TRASPORTI: "corta", GMNL_API_KEYS_TRASPORTI: `${c}, ${a}` }), [a, b, c]);
+  const u = vistaExpressUrl({ EXPRESS_WEB_URL: "https://express.vercel.app", HUB_WEBHOOK_KEY_TRASPORTI: b }, "y@x.it", "Y");
+  assert.ok(u && u.startsWith("https://express.vercel.app/gmnl#t="));
+  assert.equal(vistaExpressUrl({ EXPRESS_WEB_URL: "https://express.vercel.app" }, "y@x.it", "Y"), null);
+});
