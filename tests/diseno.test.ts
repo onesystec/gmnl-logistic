@@ -34,6 +34,12 @@ test("menú: Trabajadores justo debajo de Flota (admin) y sin Salir entre los el
   assert.ok(!admin.includes("Salir"));
 });
 
+test("menú: Farmacia va justo debajo de Finanzas y solo para administradores", () => {
+  const admin = itemsMenu("admin").map((i) => i.label);
+  assert.equal(admin[admin.indexOf("Finanzas") + 1], "Farmacia");
+  assert.ok(!itemsMenu("oficina").some((i) => i.href === "/modulos/farmacia"));
+});
+
 test("menú: Finanzas solo aparece a los administradores", () => {
   assert.ok(itemsMenu("admin").some((i) => i.label === "Finanzas"));
   assert.ok(!itemsMenu("oficina").some((i) => i.href === "/modulos/facturacion"));

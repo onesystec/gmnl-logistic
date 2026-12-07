@@ -69,7 +69,29 @@ export default function Configuracion({ modoBase, temaBase, lateral = false }: {
     window.location.replace(u.toString());
   }
 
+  // Botón rápido día/noche (junto al engranaje en el menú lateral). Se calcula en el navegador para no desentonar con el servidor.
+  const [oscuro, setOscuro] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const act = () => setOscuro(modo === "oscuro" || (modo === "auto" && mq.matches));
+    act();
+    mq.addEventListener("change", act);
+    return () => mq.removeEventListener("change", act);
+  }, [modo]);
+
   return (
+    <>
+    {lateral && (
+      <button
+        type="button"
+        className="ghost icono-btn modo-rapido"
+        aria-label={oscuro ? "Cambiar a modo día" : "Cambiar a modo noche"}
+        title={oscuro ? "Modo día" : "Modo noche"}
+        onClick={() => cambiarModo(oscuro ? "claro" : "oscuro")}
+      >
+        <Icono name={oscuro ? "sol" : "luna"} size={20} />
+      </button>
+    )}
     <div className="config" ref={caja}>
       <button type="button" className="ghost icono-btn" aria-label="Configuración" title="Configuración" aria-expanded={abierto} aria-haspopup="dialog" onClick={() => setAbierto((a) => !a)}>
         <Icono name="engranaje" size={20} />
@@ -112,5 +134,6 @@ export default function Configuracion({ modoBase, temaBase, lateral = false }: {
         </div>
       )}
     </div>
+    </>
   );
 }

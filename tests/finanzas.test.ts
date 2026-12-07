@@ -20,3 +20,21 @@ test("la vista abre /gmnl con el pase después de #, y sin URL o clave no hay vi
   assert.equal(vistaFinanzasUrl({ FINANZAS_API_URL: "https://x.it", FINANZAS_API_KEY: "corta" }, "a@b.it", "A"), null);
   assert.equal(vistaFinanzasUrl({ FINANZAS_API_KEY: KEY }, "a@b.it", "A"), null);
 });
+
+import { clavesFarmacia, paseConFirmas, vistaFarmaciaUrl } from "../lib/finanzas";
+
+test("Farmacia: usa la clave propia y las del hub, sin repetir ni claves cortas", () => {
+  const a = "a".repeat(30), b = "b".repeat(30);
+  assert.deepEqual(clavesFarmacia({ FARMACIA_VISTA_KEY: a, GMNL_API_KEYS_FARMACIA: ` ${b} , corta, ${a}` }), [a, b]);
+  assert.deepEqual(clavesFarmacia({}), []);
+});
+
+test("Farmacia: el pase lleva una firma por cada clave y la vista abre /gmnl", () => {
+  const a = "a".repeat(30), b = "b".repeat(30);
+  const partes = paseConFirmas("y@x.it", "Y", [a, b], Date.UTC(2026, 11, 7)).split(".");
+  assert.equal(partes.length, 3);
+  assert.equal(partes[2], createHmac("sha256", `gmnl-vista:${b}`).update(partes[0]).digest("base64url"));
+  const u = vistaFarmaciaUrl({ FARMACIA_WEB_URL: "https://farmacia.vercel.app/", GMNL_API_KEYS_FARMACIA: a }, "y@x.it", "Y");
+  assert.ok(u && u.startsWith("https://farmacia.vercel.app/gmnl#t="));
+  assert.equal(vistaFarmaciaUrl({ FARMACIA_WEB_URL: "https://farmacia.vercel.app" }, "y@x.it", "Y"), null);
+});

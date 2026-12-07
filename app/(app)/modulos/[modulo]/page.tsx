@@ -2,8 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import ModuleStatusCard from "@/components/ModuleStatusCard";
 import { getSession } from "@/lib/auth";
 import EnviosData from "@/components/EnviosData";
-import VistaFinanzas from "@/components/VistaFinanzas";
-import { vistaFinanzasUrl } from "@/lib/finanzas";
+import VistaApp from "@/components/VistaApp";
+import { vistaFarmaciaUrl, vistaFinanzasUrl } from "@/lib/finanzas";
 import { findModule, moduleStatus, puedeVerModulo } from "@/lib/modules";
 import { loadTrasporti, type TrasportiData } from "@/lib/trasporti";
 
@@ -31,13 +31,21 @@ export default async function Modulo({ params }: { params: Promise<{ modulo: str
   }
 
   // Finanzas (solo administradores): la misma app de Gamonal Finanzas, en solo lectura y solo la SRL.
-  if (m.id === "facturacion") {
-    const url = status.estado === "conectado" ? vistaFinanzasUrl(process.env, session.email, session.email) : null;
-    if (url) return <main style={{ padding: 0 }}><VistaFinanzas url={url} /></main>;
+  // Farmacia (solo administradores): la misma app One Driver Salute, en solo lectura y sin su menú lateral.
+  if (m.id === "facturacion" || m.id === "farmacia") {
+    const fin = m.id === "facturacion";
+    const url = status.estado !== "conectado" ? null
+      : fin ? vistaFinanzasUrl(process.env, session.email, session.email) : vistaFarmaciaUrl(process.env, session.email, session.email);
+    const titulo = fin ? "Finanzas · Gamonal Trasporti SRL (solo lectura)" : "Farmacia · One Driver Salute (solo lectura)";
+    if (url) return <main style={{ padding: 0 }}><VistaApp url={url} titulo={titulo} /></main>;
     return (
       <main style={{ padding: 10, display: "grid", gap: 10 }}>
         <ModuleStatusCard module={m} status={status} />
-        {status.estado === "conectado" && <p className="err" role="alert">La clave FINANZAS_API_KEY no es válida (mínimo 24 caracteres).</p>}
+        {status.estado === "conectado" && (
+          <p className="err" role="alert">
+            {fin ? "La clave FINANZAS_API_KEY no es válida (mínimo 24 caracteres)." : "Las claves de GMNL_API_KEYS_FARMACIA no son válidas (mínimo 24 caracteres)."}
+          </p>
+        )}
       </main>
     );
   }
