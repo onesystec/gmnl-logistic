@@ -23,3 +23,25 @@ export function vistaFinanzasUrl(env: Record<string, string | undefined> = proce
   if (!base || !key || key.length < 24) return null;
   return `${base}/gmnl#t=${paseFinanzas(email, nombre, key, now)}`;
 }
+
+// ---------- One Driver Salute (Farmacia) dentro de GMNL ----------
+// Misma idea: la app de Farmacia, en solo lectura y sin su menú lateral. El pase lleva una firma por cada clave que
+// GMNL tiene para Farmacia (FARMACIA_VISTA_KEY y las de GMNL_API_KEYS_FARMACIA): Farmacia acepta el pase si alguna
+// coincide con las suyas (GMNL_VISTA_KEY, HUB_SYNC_KEY o HUB_API_KEY). Así no hace falta ninguna clave nueva.
+export function clavesFarmacia(env: Record<string, string | undefined> = process.env): string[] {
+  const todas = [env.FARMACIA_VISTA_KEY ?? "", ...(env.GMNL_API_KEYS_FARMACIA ?? "").split(",")].map((k) => k.trim());
+  return [...new Set(todas.filter((k) => k.length >= 24))];
+}
+
+export function paseConFirmas(email: string, nombre: string, keys: string[], now = Date.now()): string {
+  const body = Buffer.from(JSON.stringify({ e: email, n: nombre, exp: Math.floor(now / 1000) + PASE_HORAS * 3600 })).toString("base64url");
+  const macs = keys.map((k) => createHmac("sha256", `gmnl-vista:${k.trim()}`).update(body).digest("base64url"));
+  return [body, ...macs].join(".");
+}
+
+export function vistaFarmaciaUrl(env: Record<string, string | undefined> = process.env, email: string, nombre: string, now = Date.now()): string | null {
+  const base = baseUrl(env.FARMACIA_WEB_URL);
+  const keys = clavesFarmacia(env);
+  if (!base || keys.length === 0) return null;
+  return `${base}/gmnl#t=${paseConFirmas(email, nombre, keys, now)}`;
+}

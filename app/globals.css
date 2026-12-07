@@ -365,3 +365,4 @@ h1 { font-size: 20px; }
 :root[data-sb="plegado"] .sb-yo { justify-content: center; padding-inline: 0; }
 .sidebar .sb-pie { margin-top: 0; }
 @media (max-width: 900px) { :root[data-sb="plegado"] .sb-yo { justify-content: flex-start; padding-inline: 8px; } }
+:root[data-sb="plegado"] .sb-pie .modo-rapido { order: -1; }
