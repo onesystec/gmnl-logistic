@@ -413,14 +413,14 @@ a.card:hover, .card:has(> a:only-child):hover { box-shadow: 0 6px 18px rgb(0 0 0
 }
 
 /* ================= Modo día: menú lateral en el azul de la selección ================= */
-:root:not([data-modo="oscuro"]) .sidebar { background: linear-gradient(180deg, #1f5a9c 0%, #174a85 100%); border-right-color: #143f72; color: #fff; }
+:root:not([data-modo="oscuro"]) .sidebar { background: #0b2a4a; border-right-color: #071d35; color: #fff; }
 :root:not([data-modo="oscuro"]) .sidebar .sb-texto, :root:not([data-modo="oscuro"]) .sidebar strong { color: #fff; }
 :root:not([data-modo="oscuro"]) .sb-cabeza, :root:not([data-modo="oscuro"]) .sb-yo { border-color: rgb(255 255 255 / .18); }
 :root:not([data-modo="oscuro"]) .sb-enlace, :root:not([data-modo="oscuro"]) .sb-yo, :root:not([data-modo="oscuro"]) .sidebar .ghost { color: rgb(255 255 255 / .92); }
 :root:not([data-modo="oscuro"]) .sidebar .muted { color: rgb(255 255 255 / .7); }
 :root:not([data-modo="oscuro"]) .sb-enlace:hover, :root:not([data-modo="oscuro"]) .sb-yo:hover { background: rgb(255 255 255 / .14); }
-:root:not([data-modo="oscuro"]) .sb-enlace[aria-current="page"] { background: #fff; color: #174a85; border-left-color: #fff; box-shadow: 0 4px 14px rgb(0 0 0 / .18); }
-:root:not([data-modo="oscuro"]) .sb-enlace[aria-current="page"] .sb-texto { color: #174a85; }
+:root:not([data-modo="oscuro"]) .sb-enlace[aria-current="page"] { background: #fff; color: #0b2a4a; border-left-color: #fff; box-shadow: 0 4px 14px rgb(0 0 0 / .18); }
+:root:not([data-modo="oscuro"]) .sb-enlace[aria-current="page"] .sb-texto { color: #0b2a4a; }
 :root:not([data-modo="oscuro"]) .sb-yo-ini { background: rgb(255 255 255 / .18); color: #fff; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-modo="claro"]) .sidebar { background: var(--panel); border-right-color: var(--line); color: var(--ink); }
