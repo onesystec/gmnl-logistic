@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import Campana from "./Campana";
+import BarraSup from "./BarraSup";
 import { ICONOS } from "./NavIcons";
 import Configuracion from "./Configuracion";
 import { Icono } from "./Iconos";
@@ -119,9 +119,10 @@ export default function Nav({ email, role }: Props) {
             <img src="/logo.png" width={32} height={32} alt="" />
             <strong>GMNL Logística</strong>
           </Link>
-          {role !== "lectura" && <Campana />}
         </div>
       </header>
+
+      <BarraSup conCampana={role !== "lectura"} modoBase={yo?.modo} />
 
       {yo?.datosPrueba && conGps && (
         <div className="aviso-prueba" role="status">
@@ -180,7 +181,6 @@ export default function Nav({ email, role }: Props) {
           <span className="sb-texto sb-yo-texto"><span>{yo?.nombre ?? email}</span><small className="muted">{role}</small></span>
         </Link>
         <div className="sb-pie">
-          {role !== "lectura" && <Campana />}
           <Configuracion modoBase={yo?.modo} temaBase={yo?.tema} lateral />
           <form method="post" action="/api/auth/logout" className="sb-salir">
             <button type="submit" className="ghost icono-btn" aria-label="Salir" title="Salir"><Icono name="salir" size={20} /></button>
