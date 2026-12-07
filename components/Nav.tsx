@@ -122,7 +122,6 @@ export default function Nav({ email, role }: Props) {
         </div>
       </header>
 
-      <BarraSup conCampana={role !== "lectura"} modoBase={yo?.modo} />
 
       {yo?.datosPrueba && conGps && (
         <div className="aviso-prueba" role="status">
@@ -171,6 +170,7 @@ export default function Nav({ email, role }: Props) {
             ))}
           </ul>
         </nav>
+        <BarraSup conCampana={role !== "lectura"} modoBase={yo?.modo} />
         <Link href="/cuenta" className="sb-yo" title={`${yo?.nombre ?? email} · ${role}`}>
           {yo?.avatar ? (
             // eslint-disable-next-line @next/next/no-img-element
