@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import ModuleStatusCard from "@/components/ModuleStatusCard";
 import { getSession } from "@/lib/auth";
 import EnviosData from "@/components/EnviosData";
+import VistaFinanzas from "@/components/VistaFinanzas";
 import { vistaFinanzasUrl } from "@/lib/finanzas";
 import { findModule, moduleStatus, puedeVerModulo } from "@/lib/modules";
 import { loadTrasporti, type TrasportiData } from "@/lib/trasporti";
@@ -32,20 +33,11 @@ export default async function Modulo({ params }: { params: Promise<{ modulo: str
   // Finanzas (solo administradores): la misma app de Gamonal Finanzas, en solo lectura y solo la SRL.
   if (m.id === "facturacion") {
     const url = status.estado === "conectado" ? vistaFinanzasUrl(process.env, session.email, session.email) : null;
+    if (url) return <main style={{ padding: 0 }}><VistaFinanzas url={url} /></main>;
     return (
       <main style={{ padding: 10, display: "grid", gap: 10 }}>
         <ModuleStatusCard module={m} status={status} />
-        {status.estado === "conectado" && !url && (
-          <p className="err" role="alert">La clave FINANZAS_API_KEY no es válida (mínimo 24 caracteres).</p>
-        )}
-        {url && (
-          <iframe
-            src={url}
-            title="Gamonal Finanzas · Gamonal Trasporti SRL (solo lectura)"
-            style={{ width: "100%", height: "calc(100vh - 150px)", minHeight: 560, border: "1px solid var(--line)", borderRadius: 8, background: "var(--panel)" }}
-            referrerPolicy="no-referrer"
-          />
-        )}
+        {status.estado === "conectado" && <p className="err" role="alert">La clave FINANZAS_API_KEY no es válida (mínimo 24 caracteres).</p>}
       </main>
     );
   }
