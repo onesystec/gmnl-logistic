@@ -10,9 +10,11 @@ export type ModuleDef = {
   fuente: string; // app de la que salen los datos
   variables: string[]; // variables de entorno necesarias para conectarla
   pendiente?: string; // motivo por el que todavía no se puede conectar
+  soloAdmin?: boolean; // solo lo ven los administradores
 };
 
 export const TRASPORTI_VARS = ["TRASPORTI_API_URL", "TRASPORTI_INTEGRATION_KEY"];
+export const FINANZAS_VARS = ["FINANZAS_API_URL", "FINANZAS_API_KEY"];
 
 export const MODULES: ModuleDef[] = [
   {
@@ -42,14 +44,17 @@ export const MODULES: ModuleDef[] = [
   },
   {
     id: "facturacion",
-    nombre: "Facturación",
+    nombre: "Finanzas",
     href: "/modulos/facturacion",
-    descripcion: "Facturas emitidas y por cobrar.",
+    descripcion: "Gamonal Trasporti SRL: resumen, gastos del mes, clientes, proveedores y socios. Solo lectura y solo administradores.",
     fuente: "Gamonal Finanzas",
-    variables: [],
-    pendiente: "Gamonal Finanzas todavía no tiene una API de solo lectura documentada para facturas.",
+    variables: FINANZAS_VARS,
+    soloAdmin: true,
   },
 ];
+
+// Puede este rol ver el módulo.
+export const puedeVerModulo = (m: ModuleDef, role: string) => !m.soloAdmin || role === "admin";
 
 export const findModule = (id: string): ModuleDef | undefined => MODULES.find((m) => m.id === id);
 
