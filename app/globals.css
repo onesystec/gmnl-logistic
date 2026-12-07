@@ -345,3 +345,23 @@ h1 { font-size: 20px; }
 .chips-celda { display: inline-flex; gap: 3px; flex-wrap: nowrap; }
 .grupo-vencido h2 { color: var(--bad); }
 .grupo-30 h2 { color: var(--warn); }
+
+/* ================= Más espacio: sin barra superior en escritorio ================= */
+/* El menú lateral lleva la marca, la flecha para plegarlo, el usuario y los avisos. La barra de arriba queda solo en móvil. */
+@media (min-width: 901px) { .top { display: none; } }
+.sb-cabeza { display: flex; align-items: center; gap: 4px; padding-right: 6px; border-bottom: 1px solid var(--line); }
+.sb-cabeza .sb-marca { flex: 1; min-width: 0; border-bottom: 0; }
+.sb-plegar { width: 32px; height: 32px; min-width: 32px; min-height: 32px; border-color: transparent; }
+.sb-plegar svg { transition: transform .18s ease; }
+:root[data-sb="plegado"] .sb-cabeza { flex-direction: column; padding: 6px 0; gap: 2px; }
+:root[data-sb="plegado"] .sb-plegar svg { transform: rotate(180deg); }
+.sb-yo { display: flex; align-items: center; gap: 10px; margin: auto 8px 0; padding: 8px; border-radius: 8px; color: var(--ink); text-decoration: none; border-top: 1px solid var(--line); }
+.sb-yo:hover { background: color-mix(in srgb, var(--primary) 10%, transparent); }
+.sb-yo img, .sb-yo-ini { width: 30px; height: 30px; flex: none; border-radius: 50%; object-fit: cover; }
+.sb-yo-ini { display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--primary) 18%, var(--panel)); color: var(--ink); }
+.sb-yo-texto { display: grid; min-width: 0; line-height: 1.25; }
+.sb-yo-texto > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.sb-yo-texto small { font-size: 11px; }
+:root[data-sb="plegado"] .sb-yo { justify-content: center; padding-inline: 0; }
+.sidebar .sb-pie { margin-top: 0; }
+@media (max-width: 900px) { :root[data-sb="plegado"] .sb-yo { justify-content: flex-start; padding-inline: 8px; } }

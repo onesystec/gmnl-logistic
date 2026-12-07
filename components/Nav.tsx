@@ -96,6 +96,8 @@ export default function Nav({ email, role }: Props) {
   const items = itemsMenu(role);
   const activo = (href: string) => path === href || path.startsWith(`${href}/`);
   const expandido = movil ? abierto : !plegado;
+  // El aviso de GPS de prueba solo donde se ve el GPS, para no quitar espacio a las demás pantallas.
+  const conGps = path === "/" || activo("/panel") || activo("/flota");
 
   return (
     <>
@@ -119,18 +121,9 @@ export default function Nav({ email, role }: Props) {
           </Link>
           {role !== "lectura" && <Campana />}
         </div>
-        <div className="top-acciones">
-          <Link href="/cuenta" className="menu-yo">
-            {yo?.avatar && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={yo.avatar} width={28} height={28} alt="" style={{ borderRadius: "50%", objectFit: "cover" }} />
-            )}
-            <span className="muted yo-texto">{yo?.nombre ?? email} · {role}</span>
-          </Link>
-        </div>
       </header>
 
-      {yo?.datosPrueba && (
+      {yo?.datosPrueba && conGps && (
         <div className="aviso-prueba" role="status">
           <strong>Datos de prueba.</strong> El GPS está en modo de prueba (<code>GPS_PROVIDERS</code> incluye <code>mock</code>): los camiones que ves no son reales.
         </div>
@@ -139,11 +132,26 @@ export default function Nav({ email, role }: Props) {
       {movil && abierto && <div className="sb-fondo" onClick={() => cerrar(false)} aria-hidden="true" />}
 
       <aside ref={lateral} id="menu-lateral" className={abierto ? "sidebar abierto" : "sidebar"} aria-label="Menú principal">
-        <Link href="/panel" className="brand sb-marca" title="GMNL Logística">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" width={40} height={40} alt="" />
-          <strong className="sb-texto">GMNL Logística</strong>
-        </Link>
+        <div className="sb-cabeza">
+          <Link href="/panel" className="brand sb-marca" title="GMNL Logística">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" width={36} height={36} alt="" />
+            <strong className="sb-texto">GMNL Logística</strong>
+          </Link>
+          {!movil && (
+            <button
+              type="button"
+              className="ghost icono-btn sb-plegar"
+              aria-expanded={!plegado}
+              aria-controls="menu-lateral"
+              aria-label={plegado ? "Desplegar el menú" : "Plegar el menú"}
+              title={plegado ? "Desplegar el menú" : "Plegar el menú"}
+              onClick={alternar}
+            >
+              <Icono name="plegar" size={18} />
+            </button>
+          )}
+        </div>
         <nav>
           <ul className="sb-lista">
             {items.map((i) => (
@@ -162,7 +170,17 @@ export default function Nav({ email, role }: Props) {
             ))}
           </ul>
         </nav>
+        <Link href="/cuenta" className="sb-yo" title={`${yo?.nombre ?? email} · ${role}`}>
+          {yo?.avatar ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={yo.avatar} width={30} height={30} alt="" />
+          ) : (
+            <span className="sb-yo-ini" aria-hidden="true"><Icono name="persona" size={18} /></span>
+          )}
+          <span className="sb-texto sb-yo-texto"><span>{yo?.nombre ?? email}</span><small className="muted">{role}</small></span>
+        </Link>
         <div className="sb-pie">
+          {role !== "lectura" && <Campana />}
           <Configuracion modoBase={yo?.modo} temaBase={yo?.tema} lateral />
           <form method="post" action="/api/auth/logout" className="sb-salir">
             <button type="submit" className="ghost icono-btn" aria-label="Salir" title="Salir"><Icono name="salir" size={20} /></button>
