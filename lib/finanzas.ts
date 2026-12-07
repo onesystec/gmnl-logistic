@@ -55,6 +55,15 @@ export function vistaExpressUrl(env: Record<string, string | undefined> = proces
   return `${base}/gmnl#t=${paseConFirmas(email, nombre, keys, now)}`;
 }
 
+// ---------- OneTrack dentro de GMNL ----------
+// OneTrack no comparte claves con el hub: usa la suya, ONETRACK_VISTA_KEY (= GMNL_VISTA_KEY en el backend de OneTrack, en Railway).
+export function vistaOnetrackUrl(env: Record<string, string | undefined> = process.env, email: string, nombre: string, now = Date.now()): string | null {
+  const base = baseUrl(env.ONETRACK_WEB_URL);
+  const keys = [...new Set((env.ONETRACK_VISTA_KEY ?? "").split(",").map((k) => k.trim()).filter((k) => k.length >= 24))];
+  if (!base || keys.length === 0) return null;
+  return `${base}/gmnl#t=${paseConFirmas(email, nombre, keys, now)}`;
+}
+
 export function vistaFarmaciaUrl(env: Record<string, string | undefined> = process.env, email: string, nombre: string, now = Date.now()): string | null {
   const base = baseUrl(env.FARMACIA_WEB_URL);
   const keys = clavesFarmacia(env);
