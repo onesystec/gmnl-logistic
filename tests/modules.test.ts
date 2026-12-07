@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findModule, moduleStatus, MODULES } from "../lib/modules";
+import { findModule, moduleStatus, MODULES, puedeVerModulo } from "../lib/modules";
 
 const envios = findModule("envios")!;
 
@@ -20,9 +20,23 @@ test("una variable vacía cuenta como no puesta", () => {
   assert.equal(s.estado, "sin_conexion");
 });
 
-test("Almacén y Facturación figuran como pendientes, no como conectados", () => {
+test("Almacén figura como pendiente, no como conectado", () => {
   assert.equal(moduleStatus(findModule("almacen")!, {}).estado, "pendiente");
-  assert.equal(moduleStatus(findModule("facturacion")!, {}).estado, "pendiente");
+});
+
+test("Finanzas pide su URL y su clave, y con ellas queda conectado", () => {
+  const fin = findModule("facturacion")!;
+  const s = moduleStatus(fin, {});
+  assert.deepEqual(s.estado === "sin_conexion" && s.faltan, ["FINANZAS_API_URL", "FINANZAS_API_KEY"]);
+  assert.equal(moduleStatus(fin, { FINANZAS_API_URL: "https://x", FINANZAS_API_KEY: "k" }).estado, "conectado");
+});
+
+test("Finanzas solo lo ven los administradores", () => {
+  const fin = findModule("facturacion")!;
+  assert.equal(puedeVerModulo(fin, "admin"), true);
+  assert.equal(puedeVerModulo(fin, "oficina"), false);
+  assert.equal(puedeVerModulo(fin, "lectura"), false);
+  assert.equal(puedeVerModulo(findModule("envios")!, "lectura"), true);
 });
 
 test("los módulos no se repiten", () => {

@@ -34,3 +34,10 @@ Con `DATABASE_URL` (Postgres, por ejemplo Neon desde Vercel Storage) los usuario
 que se crea sola la primera vez. Si la tabla está vacía se copian los de `USERS_JSON`. Desde la web:
 `/usuarios` (solo administradores: crear, cambiar rol, borrar) y `/cuenta` (cambiar la propia contraseña).
 Sin `DATABASE_URL` todo sigue funcionando con `USERS_JSON`, pero esas dos pantallas no pueden editar.
+
+## Finanzas (solo administradores)
+El módulo **Finanzas** (`/modulos/facturacion`) lee de Gamonal Finanzas los módulos de GAMONAL TRASPORTI SRL: saldo,
+gastos del mes por categoría, clientes por cobrar, proveedores por pagar y socios. Solo lectura; sin Planilla ni RRHH
+(los sueldos salen sin nombre). Solo lo ven los usuarios con rol `admin`.
+Variables en Vercel: `FINANZAS_API_URL` (https://gamonal-finanzas.vercel.app) y `FINANZAS_API_KEY`
+(la misma que `GMNL_LECTURA_KEY` en el proyecto gamonal-finanzas).

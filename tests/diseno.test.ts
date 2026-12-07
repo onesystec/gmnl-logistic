@@ -34,6 +34,12 @@ test("menú: Trabajadores justo debajo de Flota (admin) y sin Salir entre los el
   assert.ok(!admin.includes("Salir"));
 });
 
+test("menú: Finanzas solo aparece a los administradores", () => {
+  assert.ok(itemsMenu("admin").some((i) => i.label === "Finanzas"));
+  assert.ok(!itemsMenu("oficina").some((i) => i.href === "/modulos/facturacion"));
+  assert.ok(!itemsMenu("lectura").some((i) => i.href === "/modulos/facturacion"));
+});
+
 test("actualizaciones: solo hay nueva si la versión desplegada es distinta y no es local", () => {
   assert.equal(hayNuevaVersion("abc123", "abc123"), false);
   assert.equal(hayNuevaVersion("abc123", "def456"), true);
