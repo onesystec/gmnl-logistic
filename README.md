@@ -36,8 +36,8 @@ que se crea sola la primera vez. Si la tabla está vacía se copian los de `USER
 Sin `DATABASE_URL` todo sigue funcionando con `USERS_JSON`, pero esas dos pantallas no pueden editar.
 
 ## Finanzas (solo administradores)
-El módulo **Finanzas** (`/modulos/facturacion`) lee de Gamonal Finanzas los módulos de GAMONAL TRASPORTI SRL: saldo,
-gastos del mes por categoría, clientes por cobrar, proveedores por pagar y socios. Solo lectura; sin Planilla ni RRHH
-(los sueldos salen sin nombre). Solo lo ven los usuarios con rol `admin`.
+El apartado **Finanzas** (`/modulos/facturacion`) muestra dentro de GMNL la propia app Gamonal Finanzas, con sus mismos
+submódulos y dashboards, pero solo los de GAMONAL TRASPORTI SRL y en **solo lectura** (sin Planilla, RRHH ni Gamonal Individual).
+GMNL firma un pase de 8 horas con `FINANZAS_API_KEY` y abre `<FINANZAS_API_URL>/gmnl#t=<pase>`. Solo lo ven los usuarios `admin`.
 Variables en Vercel: `FINANZAS_API_URL` (https://gamonal-finanzas.vercel.app) y `FINANZAS_API_KEY`
 (la misma que `GMNL_LECTURA_KEY` en el proyecto gamonal-finanzas).
