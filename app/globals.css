@@ -410,3 +410,18 @@ a.card:hover, .card:has(> a:only-child):hover { box-shadow: 0 6px 18px rgb(0 0 0
   .entrada, .barra-sup .campana-n { animation: none; }
   .sb-enlace, .sb-enlace .sb-icono, .im-perilla, .interruptor-modo, button, .btn, .pestanas-sup a { transition: none; }
 }
+
+/* ================= Modo día: menú lateral con el azul suave del logo ================= */
+:root:not([data-modo="oscuro"]) .sidebar { background: linear-gradient(180deg, #e3eefb 0%, #d4e4f7 100%); border-right-color: #bfd3ec; }
+@media (prefers-color-scheme: dark) { :root:not([data-modo="claro"]) .sidebar { background: var(--panel); border-right-color: var(--line); } }
+:root:not([data-modo="oscuro"]) .sb-cabeza { border-bottom-color: #bfd3ec; }
+:root:not([data-modo="oscuro"]) .sb-enlace { color: #12345a; }
+:root:not([data-modo="oscuro"]) .sb-enlace:hover { background: rgb(255 255 255 / .6); }
+:root:not([data-modo="oscuro"]) .sb-enlace[aria-current="page"] { background: linear-gradient(135deg, #1b4f8f, #0b2a4a); color: #fff; }
+:root:not([data-modo="oscuro"]) .sb-yo { border-top-color: #bfd3ec; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-modo="claro"]) .sb-cabeza, :root:not([data-modo="claro"]) .sb-yo { border-color: var(--line); }
+  :root:not([data-modo="claro"]) .sb-enlace { color: var(--ink); }
+  :root:not([data-modo="claro"]) .sb-enlace:hover { background: color-mix(in srgb, var(--primary) 10%, transparent); }
+  :root:not([data-modo="claro"]) .sb-enlace[aria-current="page"] { background: var(--primary); }
+}

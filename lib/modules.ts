@@ -17,6 +17,7 @@ export const TRASPORTI_VARS = ["TRASPORTI_API_URL", "TRASPORTI_INTEGRATION_KEY"]
 export const FINANZAS_VARS = ["FINANZAS_API_URL", "FINANZAS_API_KEY"];
 export const FARMACIA_VARS = ["FARMACIA_WEB_URL", "GMNL_API_KEYS_FARMACIA"];
 export const EXPRESS_VARS = ["EXPRESS_WEB_URL"];
+export const ONETRACK_VARS = ["ONETRACK_WEB_URL", "ONETRACK_VISTA_KEY"];
 
 export const MODULES: ModuleDef[] = [
   {
@@ -77,8 +78,7 @@ export const MODULES: ModuleDef[] = [
     href: "/modulos/onetrack",
     descripcion: "La app OneTrack (GPS de la flota) con sus mismos módulos. Solo lectura y solo administradores.",
     fuente: "OneTrack",
-    variables: [],
-    pendiente: "Integración en preparación: es la siguiente app que se conecta a GMNL.",
+    variables: ONETRACK_VARS,
     soloAdmin: true,
   },
 ];

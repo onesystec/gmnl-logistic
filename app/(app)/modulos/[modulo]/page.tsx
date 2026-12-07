@@ -3,7 +3,7 @@ import ModuleStatusCard from "@/components/ModuleStatusCard";
 import { getSession } from "@/lib/auth";
 import EnviosData from "@/components/EnviosData";
 import VistaApp from "@/components/VistaApp";
-import { vistaExpressUrl, vistaFarmaciaUrl, vistaFinanzasUrl } from "@/lib/finanzas";
+import { vistaExpressUrl, vistaFarmaciaUrl, vistaFinanzasUrl, vistaOnetrackUrl } from "@/lib/finanzas";
 import { findModule, moduleStatus, puedeVerModulo } from "@/lib/modules";
 import { loadTrasporti, type TrasportiData } from "@/lib/trasporti";
 
@@ -33,9 +33,10 @@ export default async function Modulo({ params }: { params: Promise<{ modulo: str
   // Finanzas (solo administradores): la misma app de Gamonal Finanzas, en solo lectura y solo la SRL.
   // Farmacia (solo administradores): la misma app One Driver Salute, en solo lectura y sin su menú lateral.
   // One Driver Express (solo administradores): la misma app ONE DRIVER Express, en solo lectura y sin Recursos Humanos.
-  if (m.id === "facturacion" || m.id === "farmacia" || m.id === "express") {
+  // OneTrack (solo administradores): la app de GPS, en solo lectura y sin su menú lateral.
+  if (m.id === "facturacion" || m.id === "farmacia" || m.id === "express" || m.id === "onetrack") {
     const fin = m.id === "facturacion";
-    const vistaUrl = fin ? vistaFinanzasUrl : m.id === "farmacia" ? vistaFarmaciaUrl : vistaExpressUrl;
+    const vistaUrl = fin ? vistaFinanzasUrl : m.id === "farmacia" ? vistaFarmaciaUrl : m.id === "express" ? vistaExpressUrl : vistaOnetrackUrl;
     const url = status.estado !== "conectado" ? null : vistaUrl(process.env, session.email, session.email);
     const titulo = fin ? "Gamonal Finanzas · Gamonal Trasporti SRL (solo lectura)" : `${m.nombre} (solo lectura)`;
     if (url) return <main style={{ padding: 0 }}><VistaApp url={url} titulo={titulo} /></main>;
@@ -48,7 +49,9 @@ export default async function Modulo({ params }: { params: Promise<{ modulo: str
               ? "La clave FINANZAS_API_KEY no es válida (mínimo 24 caracteres)."
               : m.id === "farmacia"
                 ? "Las claves de GMNL_API_KEYS_FARMACIA no son válidas (mínimo 24 caracteres)."
-                : "No hay ninguna clave válida para Express (EXPRESS_VISTA_KEY o las de Trasporti, mínimo 24 caracteres)."}
+                : m.id === "express"
+                  ? "No hay ninguna clave válida para Express (EXPRESS_VISTA_KEY o las de Trasporti, mínimo 24 caracteres)."
+                  : "La clave ONETRACK_VISTA_KEY no es válida (mínimo 24 caracteres)."}
           </p>
         )}
       </main>

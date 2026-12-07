@@ -48,3 +48,12 @@ test("Express: firma con su clave propia y las que GMNL comparte con Trasporti",
   assert.ok(u && u.startsWith("https://express.vercel.app/gmnl#t="));
   assert.equal(vistaExpressUrl({ EXPRESS_WEB_URL: "https://express.vercel.app" }, "y@x.it", "Y"), null);
 });
+
+import { vistaOnetrackUrl } from "../lib/finanzas";
+
+test("OneTrack: abre /gmnl con su propia clave; sin clave válida no hay vista", () => {
+  const k = "k".repeat(30);
+  const u = vistaOnetrackUrl({ ONETRACK_WEB_URL: "https://onetrack.vercel.app/", ONETRACK_VISTA_KEY: k }, "y@x.it", "Y");
+  assert.ok(u && u.startsWith("https://onetrack.vercel.app/gmnl#t="));
+  assert.equal(vistaOnetrackUrl({ ONETRACK_WEB_URL: "https://onetrack.vercel.app", ONETRACK_VISTA_KEY: "corta" }, "y@x.it", "Y"), null);
+});
