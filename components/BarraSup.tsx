@@ -5,7 +5,7 @@ import { aplicarModo, CLAVE_MODO, isModo, type Modo } from "@/lib/tema";
 import Campana from "./Campana";
 import { Icono } from "./Iconos";
 
-// Arriba a la derecha, flotando y sin quitar espacio: la campana de avisos y un interruptor día/noche.
+// En el menú lateral, justo encima del usuario: la campana de avisos y un interruptor día/noche.
 // El interruptor guarda el modo igual que Configuración (en este navegador y en la cuenta).
 export default function BarraSup({ conCampana, modoBase }: { conCampana: boolean; modoBase?: string | null }) {
   const [oscuro, setOscuro] = useState(false);
