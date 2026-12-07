@@ -39,6 +39,22 @@ export function paseConFirmas(email: string, nombre: string, keys: string[], now
   return [body, ...macs].join(".");
 }
 
+// ---------- ONE DRIVER Express dentro de GMNL ----------
+// Igual que Farmacia: firma con EXPRESS_VISTA_KEY (si existe) y con las claves que GMNL ya comparte con Trasporti
+// (HUB_WEBHOOK_KEY_TRASPORTI, HUB_EVENTS_KEY_TRASPORTI, GMNL_API_KEYS_TRASPORTI). Express acepta cualquiera de las suyas.
+export function clavesExpress(env: Record<string, string | undefined> = process.env): string[] {
+  const todas = [env.EXPRESS_VISTA_KEY, env.HUB_WEBHOOK_KEY_TRASPORTI, env.HUB_EVENTS_KEY_TRASPORTI, ...(env.GMNL_API_KEYS_TRASPORTI ?? "").split(",")]
+    .map((k) => (k ?? "").trim());
+  return [...new Set(todas.filter((k) => k.length >= 24))];
+}
+
+export function vistaExpressUrl(env: Record<string, string | undefined> = process.env, email: string, nombre: string, now = Date.now()): string | null {
+  const base = baseUrl(env.EXPRESS_WEB_URL);
+  const keys = clavesExpress(env);
+  if (!base || keys.length === 0) return null;
+  return `${base}/gmnl#t=${paseConFirmas(email, nombre, keys, now)}`;
+}
+
 export function vistaFarmaciaUrl(env: Record<string, string | undefined> = process.env, email: string, nombre: string, now = Date.now()): string | null {
   const base = baseUrl(env.FARMACIA_WEB_URL);
   const keys = clavesFarmacia(env);

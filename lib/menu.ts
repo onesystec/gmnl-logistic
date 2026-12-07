@@ -9,7 +9,7 @@ export function itemsMenu(role: string): ItemMenu[] {
     ...(admin ? [{ href: "/trabajadores", label: "Trabajadores", icono: "trabajadores" }] : []),
     { href: "/modulos/envios", label: "Envíos", icono: "envios" },
     { href: "/modulos/almacen", label: "Almacén", icono: "almacen" },
-    ...(admin ? [{ href: "/modulos/facturacion", label: "Finanzas", icono: "facturacion" }, { href: "/modulos/farmacia", label: "Farmacia", icono: "farmacia" }] : []),
+    ...(admin ? [{ href: "/modulos/facturacion", label: "Gamonal Finanzas", icono: "facturacion" }, { href: "/modulos/farmacia", label: "One Driver Salute", icono: "farmacia" }, { href: "/modulos/express", label: "One Driver Express", icono: "express" }] : []),
     { href: "/aplicaciones", label: "Aplicaciones", icono: "aplicaciones" },
     ...(role !== "lectura" ? [{ href: "/actividad", label: "Actividad", icono: "actividad" }] : []),
     ...(admin ? [{ href: "/verificacion", label: "Verificación", icono: "verificacion" }, { href: "/propagacion", label: "Propagación", icono: "propagacion" }] : []),

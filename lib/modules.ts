@@ -1,6 +1,6 @@
 // Registro de módulos del hub. Cada módulo se alimenta de la app real correspondiente, solo en lectura.
 // Si esa conexión no está configurada, la página dice claramente qué falta: nunca se inventan datos.
-export type ModuleId = "flota" | "envios" | "almacen" | "facturacion" | "farmacia";
+export type ModuleId = "flota" | "envios" | "almacen" | "facturacion" | "farmacia" | "express";
 
 export type ModuleDef = {
   id: ModuleId;
@@ -16,6 +16,7 @@ export type ModuleDef = {
 export const TRASPORTI_VARS = ["TRASPORTI_API_URL", "TRASPORTI_INTEGRATION_KEY"];
 export const FINANZAS_VARS = ["FINANZAS_API_URL", "FINANZAS_API_KEY"];
 export const FARMACIA_VARS = ["FARMACIA_WEB_URL", "GMNL_API_KEYS_FARMACIA"];
+export const EXPRESS_VARS = ["EXPRESS_WEB_URL"];
 
 export const MODULES: ModuleDef[] = [
   {
@@ -45,7 +46,7 @@ export const MODULES: ModuleDef[] = [
   },
   {
     id: "facturacion",
-    nombre: "Finanzas",
+    nombre: "Gamonal Finanzas",
     href: "/modulos/facturacion",
     descripcion: "La app Gamonal Finanzas con los módulos de Gamonal Trasporti SRL (dashboard, gastos del mes, clientes, proveedores, socios y contributi). Solo lectura y solo administradores.",
     fuente: "Gamonal Finanzas",
@@ -54,11 +55,20 @@ export const MODULES: ModuleDef[] = [
   },
   {
     id: "farmacia",
-    nombre: "Farmacia",
+    nombre: "One Driver Salute",
     href: "/modulos/farmacia",
     descripcion: "La app One Driver Salute (reparto de farmacia) con sus mismos módulos. Solo lectura y solo administradores.",
     fuente: "One Driver Salute",
     variables: FARMACIA_VARS,
+    soloAdmin: true,
+  },
+  {
+    id: "express",
+    nombre: "One Driver Express",
+    href: "/modulos/express",
+    descripcion: "La app ONE DRIVER Express (servicios DHL, Piazza y demás) con sus mismos módulos, sin Recursos Humanos. Solo lectura y solo administradores.",
+    fuente: "ONE DRIVER Express",
+    variables: EXPRESS_VARS,
     soloAdmin: true,
   },
 ];
