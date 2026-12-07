@@ -2,14 +2,13 @@ import { notFound, redirect } from "next/navigation";
 import ModuleStatusCard from "@/components/ModuleStatusCard";
 import { getSession } from "@/lib/auth";
 import EnviosData from "@/components/EnviosData";
-import FinanzasData from "@/components/FinanzasData";
-import { elegirMes, loadFinanzas, mesesDisponibles, type FinanzasData as DatosFinanzas } from "@/lib/finanzas";
+import { vistaFinanzasUrl } from "@/lib/finanzas";
 import { findModule, moduleStatus, puedeVerModulo } from "@/lib/modules";
 import { loadTrasporti, type TrasportiData } from "@/lib/trasporti";
 
 export const dynamic = "force-dynamic";
 
-export default async function Modulo({ params, searchParams }: { params: Promise<{ modulo: string }>; searchParams: Promise<{ mes?: string }> }) {
+export default async function Modulo({ params }: { params: Promise<{ modulo: string }> }) {
   const session = await getSession();
   if (!session) redirect("/login");
   if (session.mc) redirect("/cuenta?m=primer_ingreso");
@@ -30,18 +29,26 @@ export default async function Modulo({ params, searchParams }: { params: Promise
     }
   }
 
-  // Finanzas (solo administradores) se alimenta de Gamonal Finanzas: módulos de la SRL, sin planilla ni RRHH.
-  let fin: DatosFinanzas | null = null;
-  let finError: string | null = null;
-  if (m.id === "facturacion" && status.estado === "conectado") {
-    try {
-      fin = await loadFinanzas();
-    } catch (e) {
-      finError = e instanceof Error ? e.message : "Error desconocido";
-    }
+  // Finanzas (solo administradores): la misma app de Gamonal Finanzas, en solo lectura y solo la SRL.
+  if (m.id === "facturacion") {
+    const url = status.estado === "conectado" ? vistaFinanzasUrl(process.env, session.email, session.email) : null;
+    return (
+      <main style={{ padding: 10, display: "grid", gap: 10 }}>
+        <ModuleStatusCard module={m} status={status} />
+        {status.estado === "conectado" && !url && (
+          <p className="err" role="alert">La clave FINANZAS_API_KEY no es válida (mínimo 24 caracteres).</p>
+        )}
+        {url && (
+          <iframe
+            src={url}
+            title="Gamonal Finanzas · Gamonal Trasporti SRL (solo lectura)"
+            style={{ width: "100%", height: "calc(100vh - 150px)", minHeight: 560, border: "1px solid var(--line)", borderRadius: 8, background: "var(--panel)" }}
+            referrerPolicy="no-referrer"
+          />
+        )}
+      </main>
+    );
   }
-  const meses = fin ? mesesDisponibles(fin.movimientos) : [];
-  const mes = elegirMes((await searchParams).mes, meses);
 
   return (
     <>
@@ -55,8 +62,6 @@ export default async function Modulo({ params, searchParams }: { params: Promise
           <p className="err" role="alert">No se pudo leer ONE DRIVER Express: {error}. Revisa la URL y la clave en Vercel.</p>
         )}
         {data && <EnviosData data={data} />}
-        {finError && <p className="err" role="alert">No se pudo leer Gamonal Finanzas: {finError}.</p>}
-        {fin && mes && <FinanzasData data={fin} mes={mes} meses={meses} />}
       </main>
     </>
   );

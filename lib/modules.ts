@@ -46,7 +46,7 @@ export const MODULES: ModuleDef[] = [
     id: "facturacion",
     nombre: "Finanzas",
     href: "/modulos/facturacion",
-    descripcion: "Gamonal Trasporti SRL: resumen, gastos del mes, clientes, proveedores y socios. Solo lectura y solo administradores.",
+    descripcion: "La app Gamonal Finanzas con los módulos de Gamonal Trasporti SRL (dashboard, gastos del mes, clientes, proveedores, socios y contributi). Solo lectura y solo administradores.",
     fuente: "Gamonal Finanzas",
     variables: FINANZAS_VARS,
     soloAdmin: true,
