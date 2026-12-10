@@ -1065,3 +1065,5 @@ h1, h2, h3 { letter-spacing: -.02em; }
 .cum-rec-lista li > div { display: grid; min-width: 0; }
 .cum-rec-lista small { color: var(--muted); font-size: 12px; }
 .cum-rec-lista form { margin: 0; }
+.config-panel .tema-op { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; padding: 8px 4px; }
+.config-panel .tema-op-muestra { flex: none; width: 100%; height: 34px; display: grid; }
