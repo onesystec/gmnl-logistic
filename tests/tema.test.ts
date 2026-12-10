@@ -41,7 +41,8 @@ function correr(guardado: Record<string, string>, hoy: Date) {
 test("el script de arranque elige la misma época que temaPorFecha", () => {
   for (const [m, d] of [[1, 3], [2, 10], [4, 1], [7, 15], [10, 5], [12, 25]] as const) {
     const fecha = f(2026, m, d);
-    assert.equal(correr({}, fecha)["data-tema"], temaPorFecha(fecha), `${m}/${d}`);
+    assert.equal(correr({ "gmnl-tema": "auto" }, fecha)["data-tema"], temaPorFecha(fecha), `${m}/${d}`);
+    assert.equal(correr({}, fecha)["data-tema"], "gmnl", `sin nada guardado: azul GMNL (${m}/${d})`);
   }
 });
 
@@ -49,4 +50,15 @@ test("el script respeta el tema y el modo guardados", () => {
   const a = correr({ "gmnl-tema": "verano", "gmnl-modo": "oscuro" }, f(2026, 12, 25));
   assert.equal(a["data-tema"], "verano");
   assert.equal(a["data-modo"], "oscuro");
+});
+
+test("los cuatro temas principales: Claro, Noche, Navidad y Océano", async () => {
+  const { temaPrincipal } = await import("../lib/tema");
+  assert.equal(temaPrincipal("gmnl", "claro"), "claro");
+  assert.equal(temaPrincipal("gmnl", "auto"), "claro");
+  assert.equal(temaPrincipal("gmnl", "oscuro"), "noche");
+  assert.equal(temaPrincipal("navidad", "oscuro"), "navidad");
+  assert.equal(temaPrincipal("verano", "claro"), null);
+  const a = correr({ "gmnl-tema": "oceano" }, f(2026, 12, 25));
+  assert.equal(a["data-tema"], "oceano");
 });

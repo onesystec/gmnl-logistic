@@ -15,14 +15,14 @@ const guardar = (k: string, v: string) => {
 // Selector Claro / Oscuro / Automático y de tema de época. Se guarda en el navegador y, si hay perfil, en la base.
 export default function ThemeControls({ compacto = false, modoBase, temaBase }: { compacto?: boolean; modoBase?: string | null; temaBase?: string | null }) {
   const [modo, setModo] = useState<Modo>("auto");
-  const [tema, setTema] = useState<Tema>("auto");
+  const [tema, setTema] = useState<Tema>("gmnl");
 
   useEffect(() => {
     // Lo guardado en el navegador manda; si no hay nada, se usa lo del perfil (para otro dispositivo).
     const m = leer(CLAVE_MODO);
     const t = leer(CLAVE_TEMA);
     const m2: Modo = isModo(m) ? m : isModo(modoBase) ? modoBase : "auto";
-    const t2: Tema = isTema(t) ? t : isTema(temaBase) ? temaBase : "auto";
+    const t2: Tema = isTema(t) ? t : isTema(temaBase) ? temaBase : "gmnl";
     setModo(m2);
     setTema(t2);
     aplicarModo(m2);
@@ -44,7 +44,7 @@ export default function ThemeControls({ compacto = false, modoBase, temaBase }: 
           {MODOS.map((m) => <option key={m} value={m}>{MODO_TEXTO[m]}</option>)}
         </select>
       </label>
-      <label>{compacto ? "Tema" : "Tema de época"}
+      <label>Tema
         <select value={tema} onChange={(e) => cambiarTema(e.target.value as Tema)} aria-label="Tema de época" title="Tema de época">
           {TEMAS.map((t) => <option key={t} value={t}>{TEMA_TEXTO[t]}</option>)}
         </select>

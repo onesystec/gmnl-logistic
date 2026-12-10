@@ -5,7 +5,7 @@ import { itemsMenu } from "../lib/menu";
 import { hayNuevaVersion } from "../lib/version";
 
 const BLANCO = hexA("#ffffff"), NEGRO = hexA("#000000");
-const TEMAS: Record<string, string> = { primavera: "#b0366f", verano: "#b4690e", otono: "#a8541c", invierno: "#2563a8", navidad: "#a4192b" }; // los mismos --t de globals.css
+const TEMAS: Record<string, string> = { primavera: "#b0366f", verano: "#b4690e", otono: "#a8541c", invierno: "#2563a8", navidad: "#a4192b", oceano: "#0e6377" }; // los mismos --t de globals.css
 
 test("temas: contraste accesible (≥ 4,5) en claro y en oscuro para botones, enlaces y texto", () => {
   for (const [nombre, hex] of Object.entries(TEMAS)) {

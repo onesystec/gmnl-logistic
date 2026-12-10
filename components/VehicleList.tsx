@@ -78,13 +78,12 @@ export default function VehicleList({ items, apps, puedeActivar = false }: { ite
   ];
 
   const columnas: Columna<Item>[] = [
-    { id: "placa", titulo: "Vehículo", celda: (v) => (
+    { id: "placa", titulo: "Vehículo", ancho: "22%", celda: (v) => (
       <span className="lista-persona">
         <FotoMarco src={foto(v)} tipo="vehiculo" clase="fm-veh" titulo={`${placa(v)} · ${v.titulo}`} />
-        <span><span className="veh-placa">{placa(v)}</span><small>{v.titulo}</small></span>
+        <span><strong className="placa-texto">{placa(v)}</strong><small>{v.titulo}</small></span>
       </span>
     ) },
-    { id: "codigo", titulo: "Código", celda: (v) => v.codigo ?? "—" },
     { id: "empresa", titulo: "Empresa", celda: (v) => v.empresa ?? "—" },
     { id: "estado", titulo: "Estado", celda: (v) => (v.estado && ESTADOS[v.estado] ? <span className={`estado-punto ${v.estado === "activo" ? "on" : v.estado === "en_mecanica" ? "mal" : "off"}`}>{ESTADOS[v.estado].t}</span> : "—") },
     { id: "chofer", titulo: "Chofer", celda: (v) => v.chofer ?? "Libre hoy" },
@@ -126,8 +125,8 @@ export default function VehicleList({ items, apps, puedeActivar = false }: { ite
     <div className="rapida">
       <FotoMarco src={foto(v)} tipo="vehiculo" clase="fm-rapida veh" titulo={`${placa(v)} · ${v.titulo}`} />
       <div className="rapida-cab">
-        <h2><span className="veh-placa">{placa(v)}</span> {v.titulo}</h2>
-        <span className="muted">{[v.codigo, v.empresa].filter(Boolean).join(" · ") || v.detalle}</span>
+        <h2>{placa(v)} <span className="rapida-modelo">{v.titulo}</span></h2>
+        <span className="muted">{v.empresa ?? v.detalle}</span>
         <div className="veh-chips"><Chips v={v} docs={false} /></div>
       </div>
       <div className="rapida-botones">
@@ -161,9 +160,9 @@ export default function VehicleList({ items, apps, puedeActivar = false }: { ite
           <div className="veh-card-izq">
             <FotoMarco src={foto(v)} tipo="vehiculo" clase="fm-tarjeta veh" />
             <div className="veh-card-texto">
-              <span className="veh-placa">{placa(v)}</span>
-              <strong>{v.titulo}</strong>
-              <span className="muted" style={{ fontSize: 12 }}>{[v.codigo, v.empresa, v.detalle !== "Sin datos" ? v.detalle : null].filter(Boolean).join(" · ")}</span>
+              <strong className="placa-texto">{placa(v)}</strong>
+              <span>{v.titulo}</span>
+              <span className="muted" style={{ fontSize: 12 }}>{[v.empresa, v.detalle !== "Sin datos" ? v.detalle : null].filter(Boolean).join(" · ")}</span>
               <span className="muted" style={{ fontSize: 12 }}>{v.chofer ? <><Icono name="persona" size={12} /> {v.chofer}</> : "Libre hoy"}</span>
             </div>
           </div>
@@ -174,11 +173,12 @@ export default function VehicleList({ items, apps, puedeActivar = false }: { ite
         <>
           <div className="cuadro-marco">
             <FotoMarco src={foto(v)} tipo="vehiculo" clase="fm-cuadro" />
-            <span className="veh-placa cuadro-placa">{placa(v)}</span>
+            
           </div>
           <div className="cuadro-pie">
-            <strong>{v.titulo}</strong>
-            <span className="muted" style={{ fontSize: 12 }}>{[v.codigo, v.empresa].filter(Boolean).join(" · ") || v.detalle}</span>
+            <strong className="placa-texto">{placa(v)}</strong>
+            <span>{v.titulo}</span>
+            <span className="muted" style={{ fontSize: 12 }}>{v.empresa ?? v.detalle}</span>
             <div className="veh-card-chips" style={{ padding: 0 }}><Chips v={v} /></div>
           </div>
         </>

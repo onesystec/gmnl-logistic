@@ -10,6 +10,7 @@ import { appsDeTrabajadores } from "@/lib/activacionDb";
 import WorkerForm from "@/components/WorkerForm";
 import Modal from "@/components/Modal";
 import CabeceraModulo from "@/components/CabeceraModulo";
+import TrabajadoresTabs from "@/components/TrabajadoresTabs";
 import WorkerList, { type WorkerCard } from "@/components/WorkerList";
 import { getSession } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
@@ -71,6 +72,7 @@ export default async function Trabajadores({ searchParams }: { searchParams: Pro
 
   return (
     <>
+      <TrabajadoresTabs active="personal" />
       <main className="mod-pagina">
         <CabeceraModulo titulo="Trabajadores" icono="grupo" subtitulo="Personal de GMNL, ONE DRIVER Express y One Driver Salute: ficha, documentos y accesos en un solo lugar."
           kpis={hayBd ? [

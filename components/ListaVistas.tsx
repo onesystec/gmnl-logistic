@@ -12,7 +12,7 @@ import { agruparPorVencimiento, comparar, isVista, VISTAS, VISTA_TEXTO, type Vis
 export type ItemBase = { id: number; href: string; texto: string; proximo: number | null; apps: string[] };
 export type Filtro<T> = { id: string; etiqueta: string; opciones: { valor: string; texto: string }[]; coincide: (item: T, valor: string) => boolean };
 export type Orden<T> = { id: string; texto: string; clave: (item: T) => string | number | null };
-export type Columna<T> = { id: string; titulo: string; celda: (item: T) => ReactNode };
+export type Columna<T> = { id: string; titulo: string; celda: (item: T) => ReactNode; ancho?: string }; // ancho: «22%», «120px»… (si no, se reparte igual)
 export type GrupoItems<T> = { id: string; titulo: string; items: T[]; tono?: string };
 export type Agrupacion<T> = { id: string; texto: string; grupos: (items: T[]) => GrupoItems<T>[] };
 type Destino = "solo_trasporti" | "solo_farmacia" | "ambas" | "quitar";
@@ -215,7 +215,12 @@ export default function ListaVistas<T extends ItemBase>(p: Props<T>) {
         enGrupos((g) => <div className="veh-cuadros">{g.items.map((i) => envolver(i, "veh-cuadro", p.cuadro(i)))}</div>)
       ) : vista === "lista" ? (
         <div className="lista-densa-caja">
-          <table className="lista-densa">
+          <table className="lista-densa lista-pareja">
+            <colgroup>
+              {p.puedeActivar && <col style={{ width: 40 }} />}
+              {p.columnas.map((c) => <col key={c.id} style={c.ancho ? { width: c.ancho } : undefined} />)}
+              <col style={{ width: 84 }} />
+            </colgroup>
             <thead>
               <tr>{p.puedeActivar && <th aria-label="Seleccionar" />}{p.columnas.map((c) => <th key={c.id}>{c.titulo}</th>)}<th aria-label="Acciones" /></tr>
             </thead>

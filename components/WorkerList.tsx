@@ -4,6 +4,7 @@ import { useMemo, type ReactNode } from "react";
 import ListaVistas, { type AccionMenu, type Agrupacion, type Columna, type Filtro, type ItemBase, type Orden } from "./ListaVistas";
 import { Icono } from "./Iconos";
 import DocsMini from "./DocsMini";
+import DocsFaltan from "./DocsFaltan";
 import FotoMarco from "./FotoMarco";
 import { agruparPorTexto, appsConArea, enGmnl, GRUPOS_LISTA, grupoLista } from "@/lib/vistas";
 import { PERSONA_DOC_TIPOS } from "@/lib/personaDocs";
@@ -52,13 +53,15 @@ const AppsChips = ({ w, gmnl = true }: { w: WorkerCard; gmnl?: boolean }) => {
 
 const proximoTexto = (d: number | null) => (d === null ? "Sin fechas" : d < 0 ? `Vencido hace ${-d} d` : d === 0 ? "Vence hoy" : `En ${d} d`);
 const proximoClase = (d: number | null) => (d === null ? "veh-gris" : d < 0 ? "veh-mal" : d <= 30 ? "veh-aviso" : "veh-ok");
+// «CARLOS GAMONAL» → «Carlos Gamonal» (solo para mostrar; el dato guardado no cambia).
+const nombreVista = (n: string) => (n === n.toUpperCase() ? n.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase()) : n);
 const foto = (w: WorkerCard) => (w.tieneFoto ? `/api/trabajadores/${w.id}/foto` : null);
 const telLimpio = (t: string) => t.replace(/[^\d+]/g, "");
 const waNumero = (t: string) => { const d = t.replace(/\D/g, ""); return d.length <= 10 ? `39${d}` : d; }; // sin prefijo: Italia
 
 // Trabajadores: lista (por defecto), tarjetas, cuadrícula y «por vencimiento»; agrupados por acceso, área, puesto o empresa.
 export default function WorkerList({ items, puedeActivar = false }: { items: WorkerCard[]; puedeActivar?: boolean; acciones?: ReactNode }) {
-  const datos: Item[] = useMemo(() => items.map((w) => ({ ...w, href: `/trabajadores/${w.id}`, texto: `${w.nombre} ${w.puesto} ${w.contacto} ${w.telefono ?? ""} ${w.area ?? ""} ${w.empresa ?? ""} ${w.cargo ?? ""}` })), [items]);
+  const datos: Item[] = useMemo(() => items.map((w) => ({ ...w, nombre: nombreVista(w.nombre), href: `/trabajadores/${w.id}`, texto: `${w.nombre} ${w.puesto} ${w.contacto} ${w.telefono ?? ""} ${w.area ?? ""} ${w.empresa ?? ""} ${w.cargo ?? ""}` })), [items]);
   const unicos = (f: (w: WorkerCard) => string | null) => [...new Set(items.map(f).filter((x): x is string => !!x))].sort();
 
   const filtros: Filtro<Item>[] = useMemo(() => [
@@ -85,7 +88,7 @@ export default function WorkerList({ items, puedeActivar = false }: { items: Wor
   ];
 
   const columnas: Columna<Item>[] = [
-    { id: "nombre", titulo: "Trabajador", celda: (w) => (
+    { id: "nombre", titulo: "Trabajador", ancho: "24%", celda: (w) => (
       <span className="lista-persona">
         <FotoMarco src={foto(w)} tipo="persona" clase="fm-avatar" titulo={w.nombre} />
         <span><strong>{w.nombre}</strong><small>{w.telefono || w.email || "Sin contacto"}</small></span>
@@ -94,7 +97,7 @@ export default function WorkerList({ items, puedeActivar = false }: { items: Wor
     { id: "puesto", titulo: "Puesto · Área", celda: (w) => <span className="celda-doble"><span>{w.puesto}</span><small>{w.area ?? "Sin área"}</small></span> },
     { id: "empresa", titulo: "Empresa", celda: (w) => w.empresa ?? "—" },
     { id: "apps", titulo: "Acceso y apps", celda: (w) => (appsConArea(w.apps, w.area).length || w.acceso !== "sin_acceso" ? <span className="chips-celda"><AppsChips w={w} /></span> : <span className="muted">—</span>) },
-    { id: "docs", titulo: "Documentos", celda: (w) => <span className="chips-celda"><DocsMini docs={w.docs} /></span> },
+    { id: "docs", titulo: "Documentos pendientes", ancho: "21%", celda: (w) => <DocsFaltan docs={w.docs} /> },
     { id: "venc", titulo: "Próximo vencimiento", celda: (w) => <span className={`veh-badge ${proximoClase(w.proximo)}`}>{proximoTexto(w.proximo)}</span> },
     { id: "estado", titulo: "Estado", celda: (w) => <span className={`estado-punto ${w.activo ? "on" : "off"}`}>{w.activo ? "Activo" : "Inactivo"}</span> },
   ];

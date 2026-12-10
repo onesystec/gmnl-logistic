@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { aplicarModo, aplicarTema, CLAVE_MODO, CLAVE_TEMA, isModo, isTema, MODO_TEXTO, MODOS, TEMA_TEXTO, TEMAS, type Modo, type Tema } from "@/lib/tema";
+import { aplicarModo, aplicarTema, CLAVE_MODO, CLAVE_TEMA, isModo, isTema, MODO_TEXTO, MODOS, TEMA_TEXTO, TEMAS_PRINCIPALES, temaPrincipal, type Modo, type Tema } from "@/lib/tema";
 import { hayNuevaVersion } from "@/lib/version";
 import { Icono } from "./Iconos";
 
@@ -12,21 +12,22 @@ const guardar = (k: string, v: string) => {
   try { localStorage.setItem(k, v); } catch { /* sin almacenamiento: vale solo para esta visita */ }
 };
 const ICONO_MODO: Record<Modo, string> = { auto: "auto", claro: "sol", oscuro: "luna" };
-const ICONO_TEMA: Record<Tema, string> = { auto: "auto", primavera: "primavera", verano: "verano", otono: "otono", invierno: "invierno", navidad: "navidad" };
+const ICONO_TEMA: Record<string, string> = { auto: "auto", primavera: "primavera", verano: "verano", otono: "otono", invierno: "invierno" };
+const EPOCAS: Tema[] = ["auto", "primavera", "verano", "otono", "invierno"];
 const VERSION_PAGINA = process.env.NEXT_PUBLIC_BUILD_ID ?? "local";
 
 // Un solo botón de Configuración (engranaje): modo claro/oscuro, tema por época y búsqueda de actualizaciones.
 export default function Configuracion({ modoBase, temaBase, lateral = false }: { modoBase?: string | null; temaBase?: string | null; lateral?: boolean }) {
   const [abierto, setAbierto] = useState(false);
   const [modo, setModo] = useState<Modo>("auto");
-  const [tema, setTema] = useState<Tema>("auto");
+  const [tema, setTema] = useState<Tema>("gmnl");
   const [act, setAct] = useState<"" | "buscando" | "al_dia" | "nueva" | "error">("");
   const caja = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const m = leer(CLAVE_MODO), t = leer(CLAVE_TEMA);
     const m2: Modo = isModo(m) ? m : isModo(modoBase) ? modoBase : "auto";
-    const t2: Tema = isTema(t) ? t : isTema(temaBase) ? temaBase : "auto";
+    const t2: Tema = isTema(t) ? t : isTema(temaBase) ? temaBase : "gmnl";
     setModo(m2); setTema(t2); aplicarModo(m2); aplicarTema(t2);
   }, [modoBase, temaBase]);
 
@@ -45,6 +46,12 @@ export default function Configuracion({ modoBase, temaBase, lateral = false }: {
   }
   const cambiarModo = (m: Modo) => { setModo(m); aplicarModo(m); persistir(m, tema); };
   const cambiarTema = (t: Tema) => { setTema(t); aplicarTema(t); persistir(modo, t); };
+  const elegirPrincipal = (t: Tema, m: Modo | null) => {
+    const m2 = m ?? modo;
+    setTema(t); setModo(m2); aplicarTema(t); aplicarModo(m2); persistir(m2, t);
+    window.dispatchEvent(new Event("gmnl-modo"));
+  };
+  const actual = temaPrincipal(tema, modo);
 
   async function buscar() {
     setAct("buscando");
@@ -86,7 +93,18 @@ export default function Configuracion({ modoBase, temaBase, lateral = false }: {
         <div className={lateral ? "config-panel en-lateral" : "config-panel"} role="dialog" aria-label="Configuración">
           <strong>Configuración</strong>
           <div className="config-bloque">
-            <span className="config-titulo">Modo</span>
+            <span className="config-titulo">Tema</span>
+            <div className="config-temas-4" role="group" aria-label="Tema">
+              {TEMAS_PRINCIPALES.map((t) => (
+                <button key={t.id} type="button" className={`tema-op tema-op-${t.id}`} aria-pressed={actual === t.id} onClick={() => elegirPrincipal(t.tema, t.modo)}>
+                  <span className="tema-op-muestra" aria-hidden="true"><i /><i /><i /></span>
+                  {t.texto}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="config-bloque">
+            <span className="config-titulo">Claro u oscuro</span>
             <div className="config-segmento" role="group" aria-label="Modo claro u oscuro">
               {MODOS.map((m) => (
                 <button key={m} type="button" className="ghost" aria-pressed={modo === m} onClick={() => cambiarModo(m)}>
@@ -95,16 +113,16 @@ export default function Configuracion({ modoBase, temaBase, lateral = false }: {
               ))}
             </div>
           </div>
-          <div className="config-bloque">
-            <span className="config-titulo">Tema de época</span>
-            <div className="config-temas" role="group" aria-label="Tema de época">
-              {TEMAS.map((t) => (
+          <details className="config-bloque config-epocas">
+            <summary className="config-titulo">Más temas: épocas del año</summary>
+            <div className="config-temas" role="group" aria-label="Épocas del año">
+              {EPOCAS.map((t) => (
                 <button key={t} type="button" className="ghost" aria-pressed={tema === t} onClick={() => cambiarTema(t)} title={TEMA_TEXTO[t]}>
-                  <Icono name={ICONO_TEMA[t]} size={16} /> {t === "auto" ? "Automático" : TEMA_TEXTO[t]}
+                  <Icono name={ICONO_TEMA[t]} size={16} /> {t === "auto" ? "Según la fecha" : TEMA_TEXTO[t]}
                 </button>
               ))}
             </div>
-          </div>
+          </details>
           <div className="config-bloque">
             <span className="config-titulo">Actualizaciones</span>
             <button type="button" className="ghost" onClick={() => void buscar()} disabled={act === "buscando"}>

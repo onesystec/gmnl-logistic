@@ -216,9 +216,10 @@ button.enviando::after { content: " …"; }
 :root[data-tema="otono"] { --t: #a8541c; }
 :root[data-tema="invierno"] { --t: #2563a8; }
 :root[data-tema="navidad"] { --t: #a4192b; }
-:root[data-tema] { --season: var(--t); }
+:root[data-tema="oceano"] { --t: #0e6377; }
+:root[data-tema]:not([data-tema="gmnl"]) { --season: var(--t); }
 @supports (color: light-dark(#000, #fff)) {
-  :root[data-tema] {
+  :root[data-tema]:not([data-tema="gmnl"]) {
     --bg: light-dark(color-mix(in srgb, var(--t) 6%, #f5f7fa), color-mix(in srgb, var(--t) 12%, #0b1117));
     --panel: light-dark(color-mix(in srgb, var(--t) 3%, #ffffff), color-mix(in srgb, var(--t) 16%, #111a23));
     --line: light-dark(color-mix(in srgb, var(--t) 22%, #d6dde5), color-mix(in srgb, var(--t) 34%, #1e2a37));
@@ -941,3 +942,126 @@ button.fm-ampliable:hover { box-shadow: 0 0 0 2px var(--gm-cian); }
 .doc-fila-acc { width: 72px; justify-content: flex-end; flex: none; }
 .docs-cuadros .doc-fila-acc { width: auto; }
 .docs-cuadros .doc-fila-acc:empty { display: none; }
+
+/* ================= Selector de temas (Claro, Noche, Navidad, Océano) ================= */
+.config-temas-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tema-op { display: grid; justify-items: center; gap: 6px; padding: 8px 4px; font-size: 12px; font-weight: 600; border-radius: 10px; background: var(--panel); color: var(--ink); border: 1.5px solid var(--line); }
+.tema-op[aria-pressed="true"] { border-color: var(--gm-3); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gm-3) 30%, transparent); }
+.tema-op-muestra { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; width: 100%; height: 34px; border-radius: 7px; overflow: hidden; border: 1px solid rgb(0 0 0 / .08); }
+.tema-op-muestra i:first-child { grid-row: 1 / 3; }
+.tema-op-claro .tema-op-muestra i:nth-child(1) { background: #0b2a4a; } .tema-op-claro .tema-op-muestra i:nth-child(2) { background: #f3f6f9; } .tema-op-claro .tema-op-muestra i:nth-child(3) { background: #1d5fa3; }
+.tema-op-noche .tema-op-muestra i:nth-child(1) { background: #071425; } .tema-op-noche .tema-op-muestra i:nth-child(2) { background: #112136; } .tema-op-noche .tema-op-muestra i:nth-child(3) { background: #2f74b5; }
+.tema-op-navidad .tema-op-muestra i:nth-child(1) { background: #0b2a4a radial-gradient(circle, #fff 1px, transparent 1.5px) 0 0 / 8px 8px; } .tema-op-navidad .tema-op-muestra i:nth-child(2) { background: #a4192b; } .tema-op-navidad .tema-op-muestra i:nth-child(3) { background: #15803d; }
+.tema-op-oceano .tema-op-muestra i:nth-child(1) { background: #0b3b46; } .tema-op-oceano .tema-op-muestra i:nth-child(2) { background: #e6f4f6; } .tema-op-oceano .tema-op-muestra i:nth-child(3) { background: #0e6377; }
+.config-epocas summary { cursor: pointer; }
+.config-epocas .config-temas { margin-top: 8px; }
+
+/* Océano: cabeceras de módulo en verde azulado */
+:root[data-tema="oceano"] .mod-cab { background: radial-gradient(120% 140% at 100% 0%, rgb(45 212 191 / .3), transparent 55%), linear-gradient(135deg, #082f38 0%, #0b4a58 55%, #0e7490 100%); }
+:root[data-tema="oceano"]:not([data-modo="oscuro"]) .sidebar { background: #082f38; border-right-color: #06242b; }
+
+/* Navidad: nieve suave solo en el menú lateral y en las cabeceras de módulo. Una sola capa que se desplaza con
+   transform (la mueve la tarjeta gráfica, no recalcula la página); sin animación si el sistema pide menos movimiento. */
+:root[data-tema="navidad"] .mod-cab { background: radial-gradient(120% 140% at 100% 0%, rgb(248 113 113 / .25), transparent 55%), linear-gradient(135deg, #0b2a4a 0%, #0f3d6e 55%, #7f1d2d 100%); }
+:root[data-tema="navidad"] .sidebar::before, :root[data-tema="navidad"] .mod-cab::after {
+  content: ""; position: absolute; left: 0; right: 0; top: -360px; bottom: 0; pointer-events: none; z-index: -1; opacity: .75;
+  background-image:
+    radial-gradient(circle at 20% 30%, #fff 1.4px, transparent 2px),
+    radial-gradient(circle at 70% 60%, rgb(255 255 255 / .85) 1px, transparent 1.6px),
+    radial-gradient(circle at 45% 85%, rgb(255 255 255 / .7) 2px, transparent 2.6px);
+  background-size: 120px 120px, 90px 90px, 180px 180px;
+  animation: nieve-cae 24s linear infinite; will-change: transform;
+}
+:root[data-tema="navidad"] .mod-cab::after { opacity: .55; }
+.mod-cab { isolation: isolate; }
+@keyframes nieve-cae { from { transform: translateY(0); } to { transform: translateY(360px); } }
+@media (prefers-reduced-motion: reduce) { :root[data-tema="navidad"] .sidebar::before, :root[data-tema="navidad"] .mod-cab::after { animation: none; } }
+:root[data-tema="navidad"] .mod-cab-icono::after { content: ""; position: absolute; width: 22px; height: 12px; top: -7px; right: -6px; transform: rotate(18deg);
+  background: radial-gradient(circle at 85% 50%, #fff 3px, transparent 3.5px), linear-gradient(90deg, #dc2626, #dc2626) 0 0 / 80% 100% no-repeat; border-radius: 10px 10px 2px 2px; }
+:root[data-tema="navidad"] .mod-cab-icono { position: relative; }
+
+/* ================= Letra ================= */
+body { font-family: var(--fuente, "Inter"), system-ui, -apple-system, "Segoe UI", sans-serif; font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased; letter-spacing: -.005em; }
+input, select, textarea, button { font-family: inherit; }
+h1, h2, h3 { letter-spacing: -.02em; }
+
+/* ================= Listas: columnas parejas y datos más limpios ================= */
+.lista-pareja { table-layout: fixed; min-width: 1040px; }
+.mod-pagina .lista-pareja td { white-space: normal; overflow-wrap: anywhere; vertical-align: middle; line-height: 1.35; }
+.mod-pagina .lista-pareja th { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+.mod-pagina .lista-densa td { padding: 10px 12px; font-size: 13.5px; }
+.mod-pagina .lista-densa th { padding: 10px 12px; }
+.mod-pagina .lista-persona { gap: 12px; min-width: 0; }
+.mod-pagina .lista-persona > span:last-child { min-width: 0; }
+.mod-pagina .lista-persona strong { display: block; font-weight: 650; font-size: 14px; letter-spacing: -.01em; }
+.placa-texto { font-weight: 750; letter-spacing: .02em; font-variant-numeric: tabular-nums; text-transform: uppercase !important; color: var(--ink); }
+.rapida-modelo { font-weight: 500; color: var(--muted); }
+.cuadro-pie .placa-texto { font-size: 15px; }
+.mod-pagina .lv-grupo-tit { text-transform: none; letter-spacing: 0; font-size: 13.5px; font-weight: 650; }
+.mod-pagina .veh-badge { font-weight: 600; }
+
+/* Documentos pendientes: numerados, uno debajo de otro */
+.docs-ok { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--ok); }
+.docs-faltan { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 12.5px; }
+.docs-faltan li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.docs-faltan-n { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; font-weight: 700; color: #fff; background: var(--bad); }
+.docs-faltan li.veh-aviso .docs-faltan-n { background: #d97706; }
+.docs-faltan-nombre { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.docs-faltan-estado { font-size: 11px; font-weight: 600; color: var(--bad); }
+.docs-faltan li.veh-aviso .docs-faltan-estado { color: var(--warn); }
+.docs-faltan-mas { display: block !important; font-size: 11.5px; color: var(--muted); padding-left: 24px; }
+
+/* Fotos de vehículos: marco más grande, la foto entera y centrada */
+.fm-veh { width: 78px; height: 54px; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+.fm-vehiculo .fm-img { object-fit: contain; padding: 2px; }
+.fm-vehiculo .fm-fondo { opacity: .55; }
+.fm-tarjeta.veh { width: 96px; height: 68px; border: 1px solid var(--line); }
+.fm-cuadro.fm-vehiculo { aspect-ratio: 16 / 10; }
+.fm-cuadro.fm-vehiculo .fm-img { padding: 6px; }
+.fm-ficha-veh { border: 1px solid var(--line); }
+
+/* ================= Cumpleaños y reconocimientos ================= */
+.cum-mesbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cum-mesbar h2 { margin: 0 6px; font-size: 22px; text-transform: capitalize; min-width: 170px; text-align: center; }
+.cum-mesbar h2 span { color: var(--muted); font-weight: 500; }
+.cum-mesbar .lv-btn { text-transform: capitalize; }
+.cum-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 980px) { .cum-grid { grid-template-columns: 1fr; } }
+.cum-cal { padding: 10px; display: grid; gap: 6px; border-radius: 16px; }
+.cum-sem { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cum-cab span { text-align: center; font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 2px 0; }
+.cum-dia { min-height: 78px; border-radius: 12px; padding: 6px; background: var(--gm-suave); border: 1px solid transparent; display: grid; align-content: start; gap: 4px; }
+.cum-dia.vacio { background: transparent; }
+.cum-dia.hoy { border-color: var(--gm-3); box-shadow: inset 0 0 0 1px var(--gm-3); }
+.cum-dia.con-cumple { background: linear-gradient(160deg, color-mix(in srgb, #f472b6 16%, var(--panel)), color-mix(in srgb, #38bdf8 14%, var(--panel))); }
+.cum-num { font-size: 12.5px; font-weight: 650; color: var(--muted); }
+.cum-dia.hoy .cum-num { color: var(--gm-3); }
+.cum-caras { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.cum-cara { width: 34px; height: 34px; border-radius: 50%; box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px #f472b6; }
+.cum-estrella { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; color: #92400e; background: #fde68a; }
+@media (max-width: 600px) { .cum-dia { min-height: 54px; padding: 4px; } .cum-cara { width: 24px; height: 24px; } }
+.cum-lista { display: grid; gap: 10px; border-radius: 16px; }
+.cum-lista h3, .cum-recs h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 6px; }
+.cum-personas { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.cum-personas li { display: grid; grid-template-columns: 44px 40px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; }
+.cum-personas li:hover { background: var(--gm-suave); }
+.cum-personas li.hoy { background: linear-gradient(90deg, color-mix(in srgb, #f472b6 18%, var(--panel)), var(--panel)); }
+.cum-personas li.pasado { opacity: .6; }
+.cum-fecha { display: grid; justify-items: center; line-height: 1.05; padding: 4px 0; border-radius: 10px; background: var(--gm-suave); }
+.cum-fecha strong { font-size: 18px; }
+.cum-fecha small { font-size: 10.5px; text-transform: uppercase; color: var(--muted); }
+.cum-nombre { display: grid; min-width: 0; color: inherit; text-decoration: none; }
+.cum-nombre strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cum-nombre small { color: var(--muted); font-size: 11.5px; }
+.cum-edad { font-size: 12px; font-weight: 600; color: #db2777; }
+.cum-sub { margin: 4px 0 0; font-size: 12px; color: var(--muted); font-weight: 600; }
+.cum-proximos { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.cum-proximos li { display: flex; justify-content: space-between; gap: 8px; }
+.cum-proximos small { color: var(--muted); }
+.cum-recs { display: grid; gap: 10px; border-radius: 16px; }
+.cum-recs-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cum-rec-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cum-rec-lista li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 12px; background: color-mix(in srgb, #fcd34d 12%, var(--panel)); }
+.cum-rec-lista li > div { display: grid; min-width: 0; }
+.cum-rec-lista small { color: var(--muted); font-size: 12px; }
+.cum-rec-lista form { margin: 0; }
