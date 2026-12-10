@@ -986,7 +986,7 @@ input, select, textarea, button { font-family: inherit; }
 h1, h2, h3 { letter-spacing: -.02em; }
 
 /* ================= Listas: columnas parejas y datos más limpios ================= */
-.lista-pareja { table-layout: fixed; min-width: 1040px; }
+.lista-pareja { table-layout: fixed; min-width: 1120px; }
 .mod-pagina .lista-pareja td { white-space: normal; overflow-wrap: normal; word-break: normal; hyphens: none; vertical-align: middle; line-height: 1.35; }
 .mod-pagina .lista-pareja th { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
 .mod-pagina .lista-densa td { padding: 10px 12px; font-size: 13.5px; }
@@ -1102,3 +1102,5 @@ h1, h2, h3 { letter-spacing: -.02em; }
 .fm-vehiculo > .fm-img { object-fit: contain; padding: 3px; box-sizing: border-box; }
 .fm-persona > .fm-img { object-fit: cover; object-position: 50% 22%; }
 .fm-cuadro.fm-vehiculo > .fm-img { padding: 8px; }
+.mod-pagina .lista-pareja td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mod-pagina .lista-pareja td .celda-doble > *, .mod-pagina .lista-pareja td .lista-persona strong, .mod-pagina .lista-pareja td .lista-persona small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

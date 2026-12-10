@@ -78,20 +78,20 @@ export default function VehicleList({ items, apps, puedeActivar = false }: { ite
   ];
 
   const columnas: Columna<Item>[] = [
-    { id: "placa", titulo: "Vehículo", ancho: "22%", celda: (v) => (
+    { id: "placa", titulo: "Vehículo", ancho: "20%", celda: (v) => (
       <span className="lista-persona">
         <FotoMarco src={foto(v)} tipo="vehiculo" clase="fm-veh" titulo={`${placa(v)} · ${v.titulo}`} />
         <span><strong className="placa-texto">{placa(v)}</strong><small>{v.titulo}</small></span>
       </span>
     ) },
     { id: "empresa", titulo: "Empresa", celda: (v) => v.empresa ?? "—" },
-    { id: "estado", titulo: "Estado", ancho: "112px", celda: (v) => (v.estado && ESTADOS[v.estado] ? <span className={`estado-punto ${v.estado === "activo" ? "on" : v.estado === "en_mecanica" ? "mal" : "off"}`}>{ESTADOS[v.estado].t}</span> : "—") },
+    { id: "estado", titulo: "Estado", ancho: "96px", celda: (v) => (v.estado && ESTADOS[v.estado] ? <span className={`estado-punto ${v.estado === "activo" ? "on" : v.estado === "en_mecanica" ? "mal" : "off"}`}>{ESTADOS[v.estado].t}</span> : "—") },
     { id: "chofer", titulo: "Chofer", celda: (v) => v.chofer ?? "Libre hoy" },
-    { id: "gps", titulo: "GPS", ancho: "96px", celda: (v) => <span className={`veh-badge ${v.movimientoClase}`}>{v.movimiento}</span> },
-    { id: "apps", titulo: "Apps", ancho: "96px", celda: (v) => (v.apps.length ? <span className="chips-celda">{v.apps.includes("trasporti") && <span className="veh-badge c-tras">Express</span>}{v.apps.includes("farmacia") && <span className="veh-badge c-farm">Salute</span>}</span> : <span className="muted">—</span>) },
-    { id: "seguro", titulo: "Seguro", ancho: "104px", celda: (v) => <Vence iso={v.vences.seguro} /> },
-    { id: "revision", titulo: "Revisión", ancho: "104px", celda: (v) => <Vence iso={v.vences.revision} /> },
-    { id: "bollo", titulo: "Bollo", ancho: "104px", celda: (v) => <Vence iso={v.vences.bollo} /> },
+    { id: "gps", titulo: "GPS", ancho: "84px", celda: (v) => <span className={`veh-badge ${v.movimientoClase}`}>{v.movimiento}</span> },
+    { id: "apps", titulo: "Apps", ancho: "84px", celda: (v) => (v.apps.length ? <span className="chips-celda">{v.apps.includes("trasporti") && <span className="veh-badge c-tras">Express</span>}{v.apps.includes("farmacia") && <span className="veh-badge c-farm">Salute</span>}</span> : <span className="muted">—</span>) },
+    { id: "seguro", titulo: "Seguro", ancho: "92px", celda: (v) => <Vence iso={v.vences.seguro} /> },
+    { id: "revision", titulo: "Revisión", ancho: "92px", celda: (v) => <Vence iso={v.vences.revision} /> },
+    { id: "bollo", titulo: "Bollo", ancho: "92px", celda: (v) => <Vence iso={v.vences.bollo} /> },
   ];
 
   const agrupaciones: Agrupacion<Item>[] = [
