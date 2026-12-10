@@ -65,21 +65,21 @@ export default async function Pagos({ searchParams }: { searchParams: Promise<{ 
           {apps.errorExpress ? <p className="err">No se pudo leer Express: {apps.errorExpress}.</p> : express.length === 0 ? <p className="muted">Sin servicios pagables en {nombreMes(mes)}.</p> : (
             <div className="lista-densa-caja">
               <table className="lista-densa pago-tabla">
-                <thead><tr><th>Chofer</th><th>Entregas / servicios</th><th>Km</th><th>Horas</th><th>Días trabajados</th><th>Faltas sin justificar</th><th className="num">Estipendio aprox.</th></tr></thead>
+                <thead><tr><th>Chofer</th><th>Entregas / servicios</th><th>Km</th>{tE.horas > 0 && <th>Horas</th>}<th>Días trabajados</th><th>Faltas sin justificar</th><th className="num">Estipendio aprox.</th></tr></thead>
                 <tbody>
                   {express.map((p) => (
                     <tr key={p.driverId}>
                       <td>{persona(p.nombre)}</td>
                       <td>{num(p.servicios)}</td>
                       <td>{num(p.km)}</td>
-                      <td>{num(p.horas, 1)}</td>
+                      {tE.horas > 0 && <td>{num(p.horas, 1)}</td>}
                       <td>{p.asistencia?.trabajados ?? "—"}</td>
                       <td>{p.asistencia ? (p.asistencia.noTrabajados ? <span className="veh-badge veh-mal">{p.asistencia.noTrabajados}</span> : "0") : "—"}</td>
                       <td className="num"><strong>{eur(p.total)}</strong></td>
                     </tr>
                   ))}
                 </tbody>
-                <tfoot><tr><td>Total · {express.length} choferes</td><td>{num(tE.servicios)}</td><td>{num(tE.km)}</td><td>{num(tE.horas, 1)}</td><td>{num(tE.dias)}</td><td /><td className="num"><strong>{eur(tE.total)}</strong></td></tr></tfoot>
+                <tfoot><tr><td>Total · {express.length} choferes</td><td>{num(tE.servicios)}</td><td>{num(tE.km)}</td>{tE.horas > 0 && <td>{num(tE.horas, 1)}</td>}<td>{num(tE.dias)}</td><td /><td className="num"><strong>{eur(tE.total)}</strong></td></tr></tfoot>
               </table>
             </div>
           )}
