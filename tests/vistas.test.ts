@@ -30,3 +30,13 @@ test("color del vencimiento y vistas válidas", () => {
   assert.equal(claseVence(null, hoy), "veh-gris");
   assert.ok(isVista("lista") && !isVista("mapa"));
 });
+
+test("grupos de lista: GMNL arriba; luego las dos apps, Express, Salute y sin app", async () => {
+  const { grupoLista, agruparPorTexto } = await import("../lib/vistas");
+  assert.equal(grupoLista(["trasporti"], true), "gmnl");
+  assert.equal(grupoLista(["trasporti", "farmacia"]), "ambas");
+  assert.equal(grupoLista(["farmacia"]), "farmacia");
+  assert.equal(grupoLista([]), "ninguna");
+  const g = agruparPorTexto([{ a: "Oficina" }, { a: null }, { a: "Almacén" }, { a: "Oficina" }], (x) => x.a, "Sin área");
+  assert.deepEqual(g.map((x) => [x.titulo, x.items.length]), [["Almacén", 1], ["Oficina", 2], ["Sin área", 1]]);
+});

@@ -20,6 +20,8 @@ import { PLANTILLA_POR_PUESTO } from "@/lib/permisos";
 import { getWorkerApps, listPlantillas } from "@/lib/permisosDb";
 import { appsDeTrabajadores } from "@/lib/activacionDb";
 import FichaPestanas from "@/components/FichaPestanas";
+import DocsVista from "@/components/DocsVista";
+import FotoMarco from "@/components/FotoMarco";
 import Modal from "@/components/Modal";
 import PerteneceA from "@/components/PerteneceA";
 import FotosExtra from "@/components/FotosExtra";
@@ -137,7 +139,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
           {msg && <p className={msg.ok ? "ok" : "err"} role="status">{msg.texto}</p>}
 
           <header className="card ficha-cabecera">
-            <div className="ficha-avatar">{w.tieneFoto ? <img src={`/api/trabajadores/${w.id}/foto`} alt="" /> : <Icono name="persona" size={44} strokeWidth={1.2} />}</div>
+            <FotoMarco src={w.tieneFoto ? `/api/trabajadores/${w.id}/foto` : null} tipo="persona" clase="fm-ficha" titulo={nombreCompleto(w)} />
             <div className="ficha-cab-datos">
               <div className="ficha-cab-titulo">
                 <h1>{nombreCompleto(w)}</h1>
@@ -177,8 +179,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             ) },
             { id: "documentos", etiqueta: "Documentos", contador: docs.length, aviso: docsConAviso > 0, contenido: (
               <div style={{ display: "grid", gap: 8 }}>
-                <p className="muted" style={{ margin: 0, fontSize: 12 }}>Toca un documento para ver sus fotos, fechas y actualizarlo. Solo la administración ve los archivos y cada apertura queda en Actividad.</p>
-          <div className="doc-grid">
+          <DocsVista resumen={<span className="muted">{docs.length} de {PERSONA_DOC_TIPOS.length} cargados{docsConAviso ? ` · ${docsConAviso} por revisar` : ""} · toca uno para ver sus fotos y actualizarlo</span>}>
           {PERSONA_DOC_TIPOS.map(({ tipo, nombre, sinVencimiento }) => {
             const d = docPorTipo.get(tipo);
             const e = docEstado(d?.vence ?? null);
@@ -187,18 +188,17 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             const nFotos = (d?.tieneArchivo ? 1 : 0) + extras.length;
             const estadoTxt = !d ? "Falta" : sinVencimiento && !d.vence ? "Sin vencimiento" : e.estado === "vencido" ? "Vencido" : e.estado === "por_vencer" ? `Vence en ${e.dias} d` : e.estado === "sin_fecha" ? "Sin fecha" : "Vigente";
             return (
-              <Modal key={tipo} titulo={nombre} subtitulo={nombreCompleto(w)} claseDisparador={`doc-tile ${clase}${d ? "" : " vacio"}`} ancho={820}
+              <div key={tipo} className={`doc-fila ${clase}${d ? "" : " vacio"}`}>
+              <Modal titulo={nombre} subtitulo={nombreCompleto(w)} claseDisparador="doc-fila-main" ancho={820}
                 disparador={
                   <>
-                    <span className="doc-tile-icono"><IconoDoc tipo={tipo} size={20} /></span>
-                    <span className="doc-tile-texto">
-                      <strong>{nombre.split(" (")[0]}</strong>
-                      <small>{d?.vence ? `Vence ${fechaTxt(d.vence)}` : d ? (d.numero ? `N.º ${d.numero}` : "Sin fecha") : "Sin cargar"}</small>
-                    </span>
-                    <span className="doc-tile-pie">
-                      <span className={`veh-badge ${clase}`}>{estadoTxt}</span>
-                      {nFotos > 0 && <span className="doc-tile-fotos"><Icono name="camara" size={13} /> {nFotos}</span>}
-                    </span>
+                    <span className="doc-fila-mini">{d?.tieneArchivo && !d.esPdf ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={d.tieneMiniatura ? `/api/trabajadores/${w.id}/documento/${tipo}?mini=1` : `/api/trabajadores/${w.id}/documento/${tipo}`} alt="" loading="lazy" /> : d?.tieneArchivo ? <span className="doc-pdf">PDF</span> : <IconoDoc tipo={tipo} size={20} />}</span>
+                    <span className="doc-fila-nombre"><strong>{nombre.split(" (")[0]}</strong><small>{d?.numero ? `N.º ${d.numero}` : d ? "Sin número" : "Sin cargar"}</small></span>
+                    <span className="doc-fila-dato"><small>Emisión</small>{fechaTxt(d?.inicio ?? null)}</span>
+                    <span className="doc-fila-dato"><small>Vence</small>{fechaTxt(d?.vence ?? null)}</span>
+                    <span className="doc-fila-fotos" title="Fotos y archivos"><Icono name="camara" size={13} /> {nFotos}</span>
+                    <span className={`veh-badge ${clase}`}>{estadoTxt}</span>
+                    <span className="doc-fila-ir"><Icono name="flecha" size={16} /></span>
                   </>
                 }>
                 <div className="doc-detalle">
@@ -233,9 +233,16 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
                   )}
                 </div>
               </Modal>
+              {d?.tieneArchivo && (
+                <span className="doc-fila-acc">
+                  <a className="lv-icono" href={`/api/trabajadores/${w.id}/documento/${tipo}`} target="_blank" rel="noopener" title="Abrir el archivo" aria-label={`Abrir ${nombre}`}><Icono name="ojo" size={16} /></a>
+                  <a className="lv-icono" href={`/api/trabajadores/${w.id}/documento/${tipo}?dl=1`} download title="Descargar" aria-label={`Descargar ${nombre}`}><Icono name="descargar" size={16} /></a>
+                </span>
+              )}
+              </div>
             );
           })}
-          </div>
+          </DocsVista>
 
               </div>
             ) },

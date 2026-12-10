@@ -51,6 +51,11 @@ export async function POST(req: Request) {
       if (!targa || !d) return go("/flota", "datos");
       if (await placaDuplicada(targa)) return go("/flota", "existe");
       const nuevo = await createVehicle(targa, d);
+      if (form.has("codigo")) {
+        const est = String(form.get("estado") ?? "");
+        await setDatosOperativos(nuevo, { codigo: texto(form.get("codigo"), 20), empresa: texto(form.get("empresa"), 60), estado: ["activo", "en_mecanica", "prestamo", "leasing", "baja", "otro"].includes(est) ? est : null, estadoNota: texto(form.get("estado_nota"), 120) });
+      }
+      if (form.has("titular")) await setTitular(nuevo, texto(form.get("titular"), 80));
       return go(`/flota/${nuevo}`, "creado");
     }
     if (!Number.isInteger(id) || id <= 0) return go("/flota", "datos");

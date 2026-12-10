@@ -1,11 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
-import ListaVistas, { type Columna, type Filtro, type ItemBase, type Orden } from "./ListaVistas";
+import { useMemo, type ReactNode } from "react";
+import ListaVistas, { type AccionMenu, type Agrupacion, type Columna, type Filtro, type ItemBase, type Orden } from "./ListaVistas";
 import { Icono } from "./Iconos";
 import DocsMini from "./DocsMini";
-import { esAdministracion } from "@/lib/vistas";
-import type { ReactNode } from "react";
+import FotoMarco from "./FotoMarco";
+import { agruparPorTexto, GRUPOS_LISTA, grupoLista } from "@/lib/vistas";
 import { PERSONA_DOC_TIPOS } from "@/lib/personaDocs";
 
 export type WorkerCard = {
@@ -13,6 +13,9 @@ export type WorkerCard = {
   nombre: string;
   puesto: string;
   contacto: string;
+  telefono: string | null;
+  email: string | null;
+  cargo: string | null;
   activo: boolean;
   acceso: "activo" | "desactivado" | "sin_acceso";
   apps: string[]; // apps operativas donde está activo (trasporti, farmacia)
@@ -24,35 +27,40 @@ export type WorkerCard = {
 };
 
 const ACCESO = {
-  activo: { texto: "Con acceso", clase: "veh-ok" },
-  desactivado: { texto: "Acceso desactivado", clase: "veh-mal" },
-  sin_acceso: { texto: "Sin acceso", clase: "veh-gris" },
+  activo: { texto: "GMNL", titulo: "Con acceso a GMNL", clase: "c-gmnl" },
+  desactivado: { texto: "GMNL desactivado", titulo: "Acceso a GMNL desactivado", clase: "veh-mal" },
+  sin_acceso: { texto: "Sin GMNL", titulo: "Sin acceso a GMNL", clase: "veh-gris" },
 } as const;
+const TONO: Record<string, string> = { gmnl: "t-gmnl", ambas: "t-ambas", trasporti: "t-tras", farmacia: "t-farm", ninguna: "t-gris" };
 
 type Item = WorkerCard & ItemBase;
 
-const AppsChips = ({ w }: { w: WorkerCard }) => (
+const AppsChips = ({ w, gmnl = true }: { w: WorkerCard; gmnl?: boolean }) => (
   <>
-    {w.apps.includes("trasporti") && w.apps.includes("farmacia") && <span className="veh-badge c-ambas">En las dos apps</span>}
-    {w.apps.includes("trasporti") && <span className="veh-badge c-tras">Trasporti</span>}
-    {w.apps.includes("farmacia") && <span className="veh-badge c-farm">Farmacia</span>}
+    {gmnl && w.acceso !== "sin_acceso" && <span className={`veh-badge ${ACCESO[w.acceso].clase}`} title={ACCESO[w.acceso].titulo}>{ACCESO[w.acceso].texto}</span>}
+    {w.apps.includes("trasporti") && <span className="veh-badge c-tras" title="ONE DRIVER Express">Express</span>}
+    {w.apps.includes("farmacia") && <span className="veh-badge c-farm" title="One Driver Salute">Salute</span>}
   </>
 );
 
-const proximoTexto = (d: number | null) => (d === null ? "—" : d < 0 ? `vencido hace ${-d} d` : d === 0 ? "vence hoy" : `en ${d} d`);
+const proximoTexto = (d: number | null) => (d === null ? "Sin fechas" : d < 0 ? `Vencido hace ${-d} d` : d === 0 ? "Vence hoy" : `En ${d} d`);
 const proximoClase = (d: number | null) => (d === null ? "veh-gris" : d < 0 ? "veh-mal" : d <= 30 ? "veh-aviso" : "veh-ok");
+const foto = (w: WorkerCard) => (w.tieneFoto ? `/api/trabajadores/${w.id}/foto` : null);
+const telLimpio = (t: string) => t.replace(/[^\d+]/g, "");
+const waNumero = (t: string) => { const d = t.replace(/\D/g, ""); return d.length <= 10 ? `39${d}` : d; }; // sin prefijo: Italia
 
-// Trabajadores: tarjetas, cuadrícula, lista densa y «por vencimiento», con búsqueda, filtros y orden.
-export default function WorkerList({ items, puedeActivar = false, acciones }: { items: WorkerCard[]; puedeActivar?: boolean; acciones?: ReactNode }) {
-  const datos: Item[] = useMemo(() => items.map((w) => ({ ...w, esAdmin: esAdministracion(w.puesto, w.area), href: `/trabajadores/${w.id}`, texto: `${w.nombre} ${w.puesto} ${w.contacto} ${w.area ?? ""} ${w.empresa ?? ""}` })), [items]);
+// Trabajadores: lista (por defecto), tarjetas, cuadrícula y «por vencimiento»; agrupados por acceso, área, puesto o empresa.
+export default function WorkerList({ items, puedeActivar = false }: { items: WorkerCard[]; puedeActivar?: boolean; acciones?: ReactNode }) {
+  const datos: Item[] = useMemo(() => items.map((w) => ({ ...w, href: `/trabajadores/${w.id}`, texto: `${w.nombre} ${w.puesto} ${w.contacto} ${w.telefono ?? ""} ${w.area ?? ""} ${w.empresa ?? ""} ${w.cargo ?? ""}` })), [items]);
   const unicos = (f: (w: WorkerCard) => string | null) => [...new Set(items.map(f).filter((x): x is string => !!x))].sort();
 
   const filtros: Filtro<Item>[] = useMemo(() => [
+    { id: "acceso", etiqueta: "Acceso a GMNL", opciones: [{ valor: "activo", texto: "Con acceso" }, { valor: "sin", texto: "Sin acceso" }], coincide: (w, x) => (x === "activo" ? w.acceso === "activo" : w.acceso !== "activo") },
+    { id: "app", etiqueta: "Todas las apps", opciones: [{ valor: "trasporti", texto: "En Express" }, { valor: "farmacia", texto: "En Salute" }, { valor: "ambas", texto: "En las dos" }, { valor: "ninguna", texto: "En ninguna" }],
+      coincide: (w, x) => (x === "ambas" ? w.apps.length === 2 : x === "ninguna" ? w.apps.length === 0 : w.apps.includes(x)) },
     { id: "puesto", etiqueta: "Todos los puestos", opciones: unicos((w) => w.puesto).map((x) => ({ valor: x, texto: x })), coincide: (w, x) => w.puesto === x },
     ...(items.some((w) => w.area) ? [{ id: "area", etiqueta: "Todas las áreas", opciones: unicos((w) => w.area).map((x) => ({ valor: x, texto: x })), coincide: (w: Item, x: string) => w.area === x }] : []),
     { id: "estado", etiqueta: "Activos e inactivos", opciones: [{ valor: "activo", texto: "Activos" }, { valor: "inactivo", texto: "Inactivos" }], coincide: (w, x) => (x === "activo" ? w.activo : !w.activo) },
-    { id: "app", etiqueta: "Todas las apps", opciones: [{ valor: "trasporti", texto: "En Trasporti" }, { valor: "farmacia", texto: "En Farmacia" }, { valor: "ambas", texto: "En las dos" }, { valor: "ninguna", texto: "En ninguna" }],
-      coincide: (w, x) => (x === "ambas" ? w.apps.length === 2 : x === "ninguna" ? w.apps.length === 0 : w.apps.includes(x)) },
     { id: "doc", etiqueta: "Documento que vence", opciones: PERSONA_DOC_TIPOS.map((t) => ({ valor: t.tipo, texto: `${t.nombre.split(" (")[0]}: vence o vencido` })), coincide: (w, x) => w.docs.some((d) => d.tipo === x && d.clase === "veh-aviso") },
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [items]);
@@ -62,42 +70,101 @@ export default function WorkerList({ items, puedeActivar = false, acciones }: { 
     { id: "puesto", texto: "puesto", clave: (w) => w.puesto }, { id: "area", texto: "área", clave: (w) => w.area }, { id: "estado", texto: "estado", clave: (w) => (w.activo ? "Activo" : "Inactivo") },
   ];
 
+  const agrupaciones: Agrupacion<Item>[] = [
+    { id: "acceso", texto: "acceso (GMNL, Express, Salute)", grupos: (xs) => GRUPOS_LISTA.map((g) => ({ id: g.id, titulo: g.titulo, tono: TONO[g.id], items: xs.filter((w) => grupoLista(w.apps, w.acceso === "activo") === g.id) })) },
+    { id: "area", texto: "área", grupos: (xs) => agruparPorTexto(xs, (w) => w.area, "Sin área") },
+    { id: "puesto", texto: "puesto", grupos: (xs) => agruparPorTexto(xs, (w) => w.puesto, "Sin puesto") },
+    { id: "empresa", texto: "empresa", grupos: (xs) => agruparPorTexto(xs, (w) => w.empresa, "Sin empresa") },
+  ];
+
   const columnas: Columna<Item>[] = [
     { id: "nombre", titulo: "Trabajador", celda: (w) => (
       <span className="lista-persona">
-        <span className="lista-avatar">{w.tieneFoto ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={`/api/trabajadores/${w.id}/foto`} alt="" loading="lazy" /> : <Icono name="persona" size={18} strokeWidth={1.4} />}</span>
-        <span><strong>{w.nombre}</strong><small>{w.contacto || "Sin contacto"}</small></span>
+        <FotoMarco src={foto(w)} tipo="persona" clase="fm-avatar" titulo={w.nombre} />
+        <span><strong>{w.nombre}</strong><small>{w.telefono || w.email || "Sin contacto"}</small></span>
       </span>
     ) },
-    { id: "puesto", titulo: "Puesto", celda: (w) => w.puesto },
-    { id: "area", titulo: "Área", celda: (w) => w.area ?? "—" },
+    { id: "puesto", titulo: "Puesto · Área", celda: (w) => <span className="celda-doble"><span>{w.puesto}</span><small>{w.area ?? "Sin área"}</small></span> },
     { id: "empresa", titulo: "Empresa", celda: (w) => w.empresa ?? "—" },
-    { id: "estado", titulo: "Estado", celda: (w) => <span className={`veh-badge ${w.activo ? "veh-ok" : "veh-gris"}`}>{w.activo ? "Activo" : "Inactivo"}</span> },
-    { id: "apps", titulo: "Apps", celda: (w) => (w.apps.length ? <span className="chips-celda"><AppsChips w={w} /></span> : "—") },
+    { id: "apps", titulo: "Acceso y apps", celda: (w) => (w.apps.length || w.acceso !== "sin_acceso" ? <span className="chips-celda"><AppsChips w={w} /></span> : <span className="muted">—</span>) },
     { id: "docs", titulo: "Documentos", celda: (w) => <span className="chips-celda"><DocsMini docs={w.docs} /></span> },
     { id: "venc", titulo: "Próximo vencimiento", celda: (w) => <span className={`veh-badge ${proximoClase(w.proximo)}`}>{proximoTexto(w.proximo)}</span> },
+    { id: "estado", titulo: "Estado", celda: (w) => <span className={`estado-punto ${w.activo ? "on" : "off"}`}>{w.activo ? "Activo" : "Inactivo"}</span> },
   ];
+
+  const menu = (w: Item): AccionMenu[] => [
+    { tipo: "titulo", etiqueta: "Ficha" },
+    { tipo: "enlace", etiqueta: "Ver ficha completa", href: w.href, icono: "persona" },
+    { tipo: "enlace", etiqueta: "Editar datos", href: `${w.href}#editar-perfil`, icono: "editar" },
+    { tipo: "enlace", etiqueta: "Documentos", href: `${w.href}#panel-documentos`, icono: "documento" },
+    { tipo: "enlace", etiqueta: "Historial", href: `${w.href}#panel-historial`, icono: "reloj" },
+    { tipo: "enlace", etiqueta: "Apps y acceso a GMNL", href: `${w.href}#panel-apps`, icono: "escudo" },
+    ...(w.telefono || w.email ? [{ tipo: "titulo" as const, etiqueta: "Contactar" }] : []),
+    ...(w.telefono ? [
+      { tipo: "enlace" as const, etiqueta: `Llamar · ${w.telefono}`, href: `tel:${telLimpio(w.telefono)}`, icono: "telefono" },
+      { tipo: "enlace" as const, etiqueta: "WhatsApp", href: `https://wa.me/${waNumero(w.telefono)}`, icono: "mensaje", nueva: true },
+    ] : []),
+    ...(w.email ? [{ tipo: "enlace" as const, etiqueta: "Enviar correo", href: `mailto:${w.email}`, icono: "correo" }] : []),
+    ...(puedeActivar ? [
+      { tipo: "titulo" as const, etiqueta: "Apps" },
+      { tipo: "app" as const, etiqueta: "Solo ONE DRIVER Express", destino: "solo_trasporti" as const },
+      { tipo: "app" as const, etiqueta: "Solo One Driver Salute", destino: "solo_farmacia" as const },
+      { tipo: "app" as const, etiqueta: "En las dos apps", destino: "ambas" as const },
+      { tipo: "app" as const, etiqueta: "Quitar de las apps", destino: "quitar" as const, icono: "cerrar" },
+      { tipo: "titulo" as const, etiqueta: "Baja" },
+      { accion: "trabajador_archivar", etiqueta: "Archivar (dar de baja)", mensaje: `¿Archivar a ${w.nombre}? Quedará inactivo y se desactivará en Express y Salute.` },
+      { accion: "trabajador_eliminar", etiqueta: "Eliminar definitivamente…", peligro: true, escribir: w.nombre, mensaje: `Esto no se puede deshacer.\nSe borrará a ${w.nombre} con sus documentos.` },
+    ] : []),
+  ];
+
+  const vistaRapida = (w: Item) => (
+    <div className="rapida">
+      <FotoMarco src={foto(w)} tipo="persona" clase="fm-rapida" titulo={w.nombre} />
+      <div className="rapida-cab">
+        <h2>{w.nombre}</h2>
+        <span className="muted">{[w.puesto, w.cargo, w.area].filter(Boolean).join(" · ") || "Sin puesto"}</span>
+        <div className="veh-chips">
+          <span className={`estado-punto ${w.activo ? "on" : "off"}`}>{w.activo ? "Activo" : "Inactivo"}</span>
+          <span className={`veh-badge ${ACCESO[w.acceso].clase}`}>{ACCESO[w.acceso].titulo}</span>
+          <AppsChips w={w} gmnl={false} />
+        </div>
+      </div>
+      <div className="rapida-botones">
+        {w.telefono && <a className="btn ghost" href={`tel:${telLimpio(w.telefono)}`}><Icono name="telefono" size={15} /> Llamar</a>}
+        {w.telefono && <a className="btn ghost" href={`https://wa.me/${waNumero(w.telefono)}`} target="_blank" rel="noopener"><Icono name="mensaje" size={15} /> WhatsApp</a>}
+        {w.email && <a className="btn ghost" href={`mailto:${w.email}`}><Icono name="correo" size={15} /> Correo</a>}
+        <a className="btn ghost" href={`${w.href}#editar-perfil`}><Icono name="editar" size={15} /> Editar</a>
+      </div>
+      <dl className="rapida-datos">
+        <div><dt>Teléfono</dt><dd>{w.telefono ?? "—"}</dd></div>
+        <div><dt>Correo</dt><dd>{w.email ?? "—"}</dd></div>
+        <div><dt>Empresa</dt><dd>{w.empresa ?? "—"}</dd></div>
+        <div><dt>Próximo vencimiento</dt><dd><span className={`veh-badge ${proximoClase(w.proximo)}`}>{proximoTexto(w.proximo)}</span></dd></div>
+      </dl>
+      <h3 className="rapida-tit">Documentos</h3>
+      <ul className="rapida-docs">
+        {w.docs.map((d) => <li key={d.tipo}><span className={`doc-punto ${d.clase}`} /><span>{d.titulo}</span></li>)}
+      </ul>
+      <a className="rapida-enlace" href={`${w.href}#panel-documentos`}>Ver documentos y fotos <Icono name="flecha" size={14} /></a>
+    </div>
+  );
 
   return (
     <ListaVistas<Item>
-      items={datos} entidad="trabajadores" clave="trabajadores" puedeActivar={puedeActivar} acciones={acciones} nombrePlural="trabajadores"
-      placeholder="Buscar por nombre, puesto, correo o teléfono" vacioIcono="persona" vacioTexto="Todavía no hay trabajadores." vacioFiltrado="Nadie coincide con la búsqueda."
-      etiquetaSel={(w) => w.nombre} filtros={filtros} ordenes={ordenes} columnas={columnas}
-      menu={(w) => [
-        { accion: "trabajador_archivar", etiqueta: "Archivar (dar de baja)", mensaje: `¿Archivar a ${w.nombre}? Quedará inactivo y se desactivará en Trasporti y Farmacia.` },
-        { accion: "trabajador_eliminar", etiqueta: "Eliminar definitivamente…", peligro: true, escribir: w.nombre, mensaje: `Esto no se puede deshacer.\nSe borrará a ${w.nombre} con sus documentos.` },
-      ]}
+      items={datos} entidad="trabajadores" clave="trabajadores" puedeActivar={puedeActivar} nombrePlural="trabajadores"
+      placeholder="Buscar por nombre, puesto, área, correo o teléfono" vacioIcono="persona" vacioTexto="Todavía no hay trabajadores." vacioFiltrado="Nadie coincide con la búsqueda."
+      etiquetaSel={(w) => w.nombre} filtros={filtros} ordenes={ordenes} columnas={columnas} agrupaciones={agrupaciones} menu={menu} vistaRapida={vistaRapida}
       tarjeta={(w) => (
         <div className="veh-card-fila">
           <div className="veh-card-izq">
-            <div className="veh-mini">{w.tieneFoto ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={`/api/trabajadores/${w.id}/foto`} alt="" loading="lazy" /> : <Icono name="persona" size={28} strokeWidth={1.4} />}</div>
+            <FotoMarco src={foto(w)} tipo="persona" clase="fm-tarjeta" />
             <div className="veh-card-texto">
               <strong>{w.nombre}</strong>
-              <span className="muted" style={{ fontSize: 12 }}>{[w.puesto, w.area, w.contacto].filter(Boolean).join(" · ")}</span>
+              <span className="muted" style={{ fontSize: 12 }}>{[w.puesto, w.area].filter(Boolean).join(" · ")}</span>
+              <span className="muted" style={{ fontSize: 12 }}>{w.telefono || w.email || "Sin contacto"}</span>
             </div>
           </div>
           <div className="veh-card-chips">
-            <span className={`veh-badge ${ACCESO[w.acceso].clase}`}>{ACCESO[w.acceso].texto}</span>
             {!w.activo && <span className="veh-badge veh-gris">Inactivo</span>}
             <AppsChips w={w} />
             <DocsMini docs={w.docs} />
@@ -106,14 +173,11 @@ export default function WorkerList({ items, puedeActivar = false, acciones }: { 
       )}
       cuadro={(w) => (
         <>
-          <div className="cuadro-foto">
-            {w.tieneFoto ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={`/api/trabajadores/${w.id}/foto`} alt="" loading="lazy" /> : <Icono name="persona" size={56} strokeWidth={1.1} />}
-          </div>
+          <FotoMarco src={foto(w)} tipo="persona" clase="fm-cuadro" />
           <div className="cuadro-pie">
             <strong>{w.nombre}</strong>
             <span className="muted" style={{ fontSize: 12 }}>{[w.puesto, w.area].filter(Boolean).join(" · ")}</span>
             <div className="veh-card-chips" style={{ padding: 0 }}>
-              <span className={`veh-badge ${ACCESO[w.acceso].clase}`}>{ACCESO[w.acceso].texto}</span>
               <AppsChips w={w} />
               <DocsMini docs={w.docs} />
             </div>

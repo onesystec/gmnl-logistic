@@ -23,29 +23,27 @@ export default function VehicleForm({ vehicle, targaInicial }: { vehicle?: Vehic
         </div>
       </fieldset>
 
-      {v && (
         <fieldset className="form-bloque">
           <legend>Empresa y estado</legend>
           <div className="form-rejilla">
-            <label>Código interno<input name="codigo" defaultValue={v.codigo ?? ""} maxLength={20} placeholder="GI014" /></label>
-            <label>Empresa<input name="empresa" list="empresas-gmnl" defaultValue={v.empresa ?? ""} maxLength={60} /></label>
-            <label>Titular (según libretto)<input name="titular" defaultValue={v.titular ?? ""} maxLength={80} /></label>
+            <label>Código interno<input name="codigo" defaultValue={v?.codigo ?? ""} maxLength={20} placeholder="GI014" /></label>
+            <label>Empresa<input name="empresa" list="empresas-gmnl" defaultValue={v?.empresa ?? ""} maxLength={60} /></label>
+            <label>Titular (según libretto)<input name="titular" defaultValue={v?.titular ?? ""} maxLength={80} /></label>
             <label>Estado
-              <select name="estado" defaultValue={v.estado ?? "activo"}>
+              <select name="estado" defaultValue={v?.estado ?? "activo"}>
                 {ESTADOS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
               </select>
             </label>
-            <label className="ancho">Nota del estado<input name="estado_nota" defaultValue={v.estadoNota ?? ""} maxLength={120} placeholder="Ej.: en el taller hasta el viernes" /></label>
-            <label>En la flota
+            <label className="ancho">Nota del estado<input name="estado_nota" defaultValue={v?.estadoNota ?? ""} maxLength={120} placeholder="Ej.: en el taller hasta el viernes" /></label>
+            {v && <label>En la flota
               <select name="activo" defaultValue={v.activo ? "si" : "no"}>
                 <option value="si">Sí (activo)</option>
                 <option value="no">No (de baja)</option>
               </select>
-            </label>
+            </label>}
           </div>
           <datalist id="empresas-gmnl">{EMPRESAS.map((e) => <option key={e} value={e} />)}</datalist>
         </fieldset>
-      )}
 
       <fieldset className="form-bloque">
         <legend>Uso y mantenimiento</legend>

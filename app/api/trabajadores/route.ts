@@ -70,7 +70,9 @@ export async function POST(req: Request) {
       const d = datos();
       if (!d) return back("datos");
       if (await duplicadoTrabajador(d)) return back("existe");
-      return go(`/trabajadores/${await createWorker(d)}`, "creado");
+      const nuevo = await createWorker(d);
+      if (form.has("area")) await setDatosLaborales(nuevo, { area: texto(form.get("area"), 60), cargo: texto(form.get("cargo"), 60), empresa: texto(form.get("empresa"), 60) });
+      return go(`/trabajadores/${nuevo}`, "creado");
     }
     if (accion === "importar") {
       const m = findModule("envios");

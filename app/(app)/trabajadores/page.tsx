@@ -8,6 +8,8 @@ import { chipsPersona, type PersonaDocTipo } from "@/lib/personaDocs";
 import { listAllWorkerDocs } from "@/lib/workerDocsDb";
 import { appsDeTrabajadores } from "@/lib/activacionDb";
 import WorkerForm from "@/components/WorkerForm";
+import Modal from "@/components/Modal";
+import CabeceraModulo from "@/components/CabeceraModulo";
 import WorkerList, { type WorkerCard } from "@/components/WorkerList";
 import { getSession } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
@@ -52,6 +54,7 @@ export default async function Trabajadores({ searchParams }: { searchParams: Pro
       nombre: nombreCompleto(w),
       puesto: puestoNombre(w.puesto),
       contacto: w.email ?? w.telefono ?? "",
+      telefono: w.telefono, email: w.email, cargo: w.cargo,
       activo: w.activo,
       acceso: !u ? "sin_acceso" : u.activo ? "activo" : "desactivado",
       apps: appsOp.get(w.id) ?? [],
@@ -68,57 +71,48 @@ export default async function Trabajadores({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <main style={{ padding: 10, display: "grid", gap: 10 }}>
-        <div className="pag-titulo">
-          <h1>Trabajadores</h1>
-          <span className="muted">Perfil de cada trabajador y su acceso a la app, en la misma ficha.</span>
-        </div>
+      <main className="mod-pagina">
+        <CabeceraModulo titulo="Trabajadores" icono="grupo" subtitulo="Personal de GMNL, ONE DRIVER Express y One Driver Salute: ficha, documentos y accesos en un solo lugar."
+          kpis={hayBd ? [
+            { etiqueta: "Trabajadores", valor: items.length, nota: `${items.filter((w) => w.activo).length} activos`, tono: "azul" },
+            { etiqueta: "Con acceso a GMNL", valor: items.filter((w) => w.acceso === "activo").length, tono: "indigo" },
+            { etiqueta: "ONE DRIVER Express", valor: items.filter((w) => w.apps.includes("trasporti")).length, tono: "cian" },
+            { etiqueta: "One Driver Salute", valor: items.filter((w) => w.apps.includes("farmacia")).length, tono: "violeta" },
+            { etiqueta: "Documentos vencidos", valor: items.filter((w) => w.proximo !== null && w.proximo < 0).length, nota: `${items.filter((w) => w.proximo !== null && w.proximo >= 0 && w.proximo <= 30).length} vencen en 30 días`, tono: "rojo" },
+          ] : []}
+          acciones={hayBd && (
+            <>
+              <Modal titulo="Nuevo trabajador" subtitulo="Ficha y datos de trabajo. Después podrás subir sus documentos y darle acceso." ancho={860} ancla="nuevo" claseDisparador="btn btn-nuevo"
+                disparador={<><Icono name="mas" size={16} /> Nuevo trabajador</>}>
+                <WorkerForm />
+              </Modal>
+              <MenuImportar excel="/trabajadores/importar" trasporti={trasporti ? "conectado" : "sin_conectar"} />
+              <BotonPdf tipo="trabajadores" />
+            </>
+          )} />
         {msg && <p className={msg.ok ? "ok" : "err"} role="status">{msg.texto}</p>}
         {!hayBd ? (
           <p className="muted">Base de datos no conectada: no se pueden guardar trabajadores.</p>
         ) : (
           <>
-            <WorkerList items={items} puedeActivar acciones={
-              <>
-                <MenuImportar excel="/trabajadores/importar" />
-                <BotonPdf tipo="trabajadores" />
-              </>
-            } />
-            <details className="card">
-              <summary>Nuevo trabajador</summary>
-              <div style={{ marginTop: 12 }}><WorkerForm /></div>
-            </details>
-            <section className="card">
-              <h2 style={{ marginTop: 0, fontSize: 16 }}>Importar choferes desde Trasporti</h2>
-              {trasporti ? (
-                <form method="post" action="/api/trabajadores" style={{ display: "grid", gap: 8 }}>
-                  <input type="hidden" name="accion" value="importar" />
-                  <p className="muted" style={{ margin: 0 }}>
-                    Trae nombre, teléfono, estado y vehículo habitual de los choferes. Solo lee de Trasporti: no lo modifica.
-                    Los que ya se importaron se actualizan sin tocar lo que hayas editado aquí.
-                  </p>
-                  <div><button type="submit">Importar choferes</button></div>
-                </form>
-              ) : (
-                <p className="muted" style={{ margin: 0 }}>
-                  Trasporti no está conectado. Pon <code>TRASPORTI_API_URL</code> y <code>TRASPORTI_INTEGRATION_KEY</code> en Vercel para poder importar.
-                </p>
-              )}
-            </section>
+            <WorkerList items={items} puedeActivar />
             {sinFicha.length > 0 && (
-              <section className="card">
-                <h2 style={{ marginTop: 0, fontSize: 16 }}>Accesos sin ficha de trabajador ({sinFicha.length})</h2>
-                <p className="muted" style={{ marginTop: 0 }}>Usuarios que ya pueden entrar pero no tienen perfil. Crea su ficha con el mismo correo para unirlos.</p>
-                <ul style={{ margin: 0, paddingLeft: 18 }}>
-                  {sinFicha.map((u) => <li key={u.email}>{u.email} ({u.role}){u.activo ? "" : " · desactivado"}</li>)}
-                </ul>
-                <details style={{ marginTop: 12 }}>
-                  <summary>Crear ficha para el primero</summary>
-                  <div style={{ marginTop: 12 }}><WorkerForm emailInicial={sinFicha[0].email} /></div>
-                </details>
+              <section className="card sin-ficha">
+                <div>
+                  <strong>Accesos a GMNL sin ficha ({sinFicha.length})</strong>
+                  <p className="muted" style={{ margin: "2px 0 0", fontSize: 12 }}>Pueden entrar pero no tienen perfil. Crea su ficha con el mismo correo para unirlos.</p>
+                </div>
+                <div className="sin-ficha-lista">
+                  {sinFicha.map((u) => (
+                    <Modal key={u.email} titulo="Crear ficha" subtitulo={u.email} ancho={860} claseDisparador="btn ghost sin-ficha-btn"
+                      disparador={<><Icono name="mas" size={14} /> {u.email}{u.activo ? "" : " · desactivado"}</>}>
+                      <WorkerForm emailInicial={u.email} />
+                    </Modal>
+                  ))}
+                </div>
               </section>
             )}
-            <p className="muted" style={{ margin: 0 }}>Los choferes importados también se ven en <Link href="/modulos/envios">Envíos</Link>. · <Link href="/trabajadores/plantillas">Plantillas de permisos</Link></p>
+            <p className="muted mod-pie">Los choferes importados también se ven en <Link href="/modulos/envios">Envíos</Link> · <Link href="/trabajadores/plantillas">Plantillas de permisos</Link></p>
           </>
         )}
       </main>

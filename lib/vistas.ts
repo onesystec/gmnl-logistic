@@ -1,10 +1,10 @@
 import { docEstado } from "./vehicles";
 
 // Vistas de las listas de Flota y Trabajadores. Parte pura: se prueba sola.
-export const VISTAS = ["lista", "tarjetas", "cuadricula", "vencimiento", "apps"] as const;
+export const VISTAS = ["lista", "tarjetas", "cuadricula", "vencimiento"] as const;
 export type VistaId = (typeof VISTAS)[number];
 export const isVista = (s: string | null | undefined): s is VistaId => VISTAS.includes(s as VistaId);
-export const VISTA_TEXTO: Record<VistaId, string> = { tarjetas: "Tarjetas", cuadricula: "Cuadrícula", lista: "Lista", vencimiento: "Por vencimiento", apps: "Por app" };
+export const VISTA_TEXTO: Record<VistaId, string> = { tarjetas: "Tarjetas", cuadricula: "Cuadrícula", lista: "Lista", vencimiento: "Por vencimiento" };
 
 export type Grupo = "vencido" | "30" | "60" | "vigente" | "sin";
 export const GRUPOS: { id: Grupo; titulo: string }[] = [
@@ -65,22 +65,24 @@ export function grupoApp(apps: string[]): (typeof GRUPOS_APP)[number]["id"] {
   return t && f ? "ambas" : t ? "trasporti" : f ? "farmacia" : "ninguna";
 }
 
-// Grupos de las listas (arriba administración, luego las dos apps, Express, Salute y sin app).
+// Grupos de las listas: arriba quien entra a GMNL, luego las dos apps, Express, Salute y sin app.
 export const GRUPOS_LISTA = [
-  { id: "admin", titulo: "Administración y oficina" },
-  { id: "ambas", titulo: "En las dos apps" },
+  { id: "gmnl", titulo: "Con acceso a GMNL" },
+  { id: "ambas", titulo: "ONE DRIVER Express y One Driver Salute" },
   { id: "trasporti", titulo: "ONE DRIVER Express" },
   { id: "farmacia", titulo: "One Driver Salute" },
   { id: "ninguna", titulo: "Sin app asignada" },
 ] as const;
 export type GrupoLista = (typeof GRUPOS_LISTA)[number]["id"];
-export function grupoLista(apps: string[], esAdmin = false): GrupoLista {
-  return esAdmin ? "admin" : grupoApp(apps);
+export function grupoLista(apps: string[], enGmnl = false): GrupoLista {
+  return enGmnl ? "gmnl" : grupoApp(apps);
 }
 
-// ¿Va en el grupo «Administración y oficina»? Por puesto o área; si el área dice Express o Salute, va con su app.
-export function esAdministracion(puesto: string, area: string | null): boolean {
-  const a = (area ?? "").toLowerCase();
-  if (/express|salute|farmacia|trasporti|chofer/.test(a)) return false;
-  return /^(administrador|oficina)$/i.test(puesto) || /admin|oficina/.test(a);
+// Agrupa por un texto libre (área, puesto, empresa…): orden alfabético y «sin dato» al final.
+export function agruparPorTexto<T>(items: T[], clave: (i: T) => string | null | undefined, sinDato: string): { id: string; titulo: string; items: T[] }[] {
+  const mapa = new Map<string, T[]>();
+  for (const i of items) { const k = (clave(i) ?? "").trim(); mapa.set(k, [...(mapa.get(k) ?? []), i]); }
+  return [...mapa.entries()]
+    .sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b, "es", { sensitivity: "base" })))
+    .map(([k, its]) => ({ id: k || "_sin", titulo: k || sinDato, items: its }));
 }

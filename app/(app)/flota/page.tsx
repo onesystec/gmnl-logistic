@@ -14,6 +14,8 @@ import Link from "next/link";
 import { Icono } from "@/components/Iconos";
 import BotonPdf from "@/components/BotonPdf";
 import MenuImportar from "@/components/MenuImportar";
+import Modal from "@/components/Modal";
+import CabeceraModulo from "@/components/CabeceraModulo";
 
 export const dynamic = "force-dynamic";
 
@@ -73,28 +75,32 @@ export default async function Flota({ searchParams }: { searchParams: Promise<{ 
   return (
     <>
       <FlotaTabs active="lista" />
-      <main style={{ padding: 10, display: "grid", gap: 10 }}>
-        <div className="pag-titulo">
-          <h1>Flota</h1>
-          <span className="muted">Vehículos con sus documentos y su posición GPS en vivo.</span>
-        </div>
+      <main className="mod-pagina">
+        <CabeceraModulo titulo="Flota" icono="vehiculo" subtitulo="Vehículos con sus documentos, su chofer y su posición GPS en vivo."
+          kpis={[
+            { etiqueta: "Vehículos", valor: items.length, nota: `${items.filter((v) => v.activo).length} activos`, tono: "azul" },
+            { etiqueta: "En marcha ahora", valor: items.filter((v) => v.movimientoClase === "veh-ok").length, nota: `${items.filter((v) => v.tieneGps).length} con GPS`, tono: "verde" },
+            { etiqueta: "ONE DRIVER Express", valor: items.filter((v) => v.apps.includes("trasporti")).length, tono: "cian" },
+            { etiqueta: "One Driver Salute", valor: items.filter((v) => v.apps.includes("farmacia")).length, tono: "violeta" },
+            { etiqueta: "Documentos vencidos", valor: items.filter((v) => v.proximo !== null && v.proximo < 0).length, nota: `${items.filter((v) => v.estado === "en_mecanica").length} en mecánica`, tono: "rojo" },
+          ]}
+          acciones={
+            <>
+              {hayBd && puedeEditar && (
+                <Modal titulo="Nuevo vehículo" subtitulo="Datos del vehículo. Después podrás subir la foto y los documentos." ancho={860} ancla="nuevo" claseDisparador="btn btn-nuevo"
+                  disparador={<><Icono name="mas" size={16} /> Nuevo vehículo</>}>
+                  <VehicleForm />
+                </Modal>
+              )}
+              {session.role === "admin" && hayBd && <MenuImportar excel="/flota/importar" />}
+              <BotonPdf tipo="flota" />
+            </>
+          } />
         {msg && <p className={msg.ok ? "ok" : "err"} role="status">{msg.texto}</p>}
         {!hayBd && <p className="muted">Base de datos no conectada: no se pueden guardar vehículos.</p>}
         {gps && gps.errors.length > 0 && <p className="err">Sin GPS de: {gps.errors.map((e) => e.provider).join(", ")}</p>}
 
-        <VehicleList items={items} apps={HUB_APPS.map((a) => ({ id: a.id, nombre: a.nombre }))} puedeActivar={session.role === "admin" && hayBd} acciones={
-          <>
-            {session.role === "admin" && hayBd && <MenuImportar excel="/flota/importar" />}
-            <BotonPdf tipo="flota" />
-          </>
-        } />
-
-        {hayBd && puedeEditar && (
-          <details className="card">
-            <summary>Nuevo vehículo</summary>
-            <div style={{ marginTop: 12 }}><VehicleForm /></div>
-          </details>
-        )}
+        <VehicleList items={items} apps={HUB_APPS.map((a) => ({ id: a.id, nombre: a.nombre }))} puedeActivar={session.role === "admin" && hayBd} />
 
         {hayBd && puedeEditar && sinFicha.length > 0 && (
           <section className="card">
@@ -111,7 +117,7 @@ export default async function Flota({ searchParams }: { searchParams: Promise<{ 
             </div>
           </section>
         )}
-        <p className="muted" style={{ margin: 0 }}><Link href="/flota/mapa">Ver el mapa en vivo</Link></p>
+        <p className="muted mod-pie"><Link href="/flota/mapa">Ver el mapa en vivo</Link></p>
       </main>
     </>
   );

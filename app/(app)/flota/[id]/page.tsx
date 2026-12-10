@@ -20,6 +20,8 @@ import { kmDeVehiculo, leerKmBase } from "@/lib/kmDb";
 import { getAssignment } from "@/lib/assignDb";
 import { GPS_PROVEEDORES, HUB_APPS } from "@/lib/hubApps";
 import FichaPestanas from "@/components/FichaPestanas";
+import DocsVista from "@/components/DocsVista";
+import FotoMarco from "@/components/FotoMarco";
 import Modal from "@/components/Modal";
 import PerteneceA from "@/components/PerteneceA";
 import FotosExtra from "@/components/FotosExtra";
@@ -112,7 +114,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
           {msg && <p className={msg.ok ? "ok" : "err"} role="status">{msg.texto}</p>}
 
           <header className="card ficha-cabecera">
-            <div className="ficha-foto-veh">{v.tieneFoto ? <img src={`/api/vehiculos/${v.id}/foto`} alt="" /> : <Icono name="vehiculo" size={52} strokeWidth={1.2} />}</div>
+            <FotoMarco src={v.tieneFoto ? `/api/vehiculos/${v.id}/foto` : null} tipo="vehiculo" clase="fm-ficha-veh" titulo={`${v.targa} · ${titulo}`} />
             <div className="ficha-cab-datos">
               <div className="ficha-cab-titulo">
                 <span className="veh-placa">{v.placaPendiente ? "Placa pendiente" : v.targa}</span>
@@ -215,7 +217,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             ) },
             { id: "documentos", etiqueta: "Documentos", contador: v.docs.length, aviso: docsConAviso > 0, contenido: (
               <div style={{ display: "grid", gap: 8 }}>
-          <div className="doc-grid">
+          <DocsVista resumen={<span className="muted">{v.docs.length} de {DOC_TIPOS.length} cargados{docsConAviso ? ` · ${docsConAviso} por revisar` : ""} · toca uno para ver sus fotos y actualizarlo</span>}>
           {DOC_TIPOS.map(({ tipo, nombre }) => {
             const d = docsPorTipo.get(tipo);
             const e = docEstado(d?.vence ?? null);
@@ -225,18 +227,17 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             const extras = fotosPorTipo.get(tipo) ?? [];
             const nFotos = (d?.tieneArchivo ? 1 : 0) + extras.length;
             return (
-              <Modal key={tipo} titulo={nombre} subtitulo={v.targa} claseDisparador={`doc-tile ${clase}${d ? "" : " vacio"}`} ancho={820}
+              <div key={tipo} className={`doc-fila ${clase}${d ? "" : " vacio"}`}>
+              <Modal titulo={nombre} subtitulo={v.targa} claseDisparador="doc-fila-main" ancho={820}
                 disparador={
                   <>
-                    <span className="doc-tile-icono"><IconoDoc tipo={tipo} size={20} /></span>
-                    <span className="doc-tile-texto">
-                      <strong>{nombre.split(" (")[0]}</strong>
-                      <small>{d?.vence ? `Vence ${fecha(d.vence)}` : d ? (d.numero ? `N.º ${d.numero}` : "Sin fecha") : "Sin cargar"}</small>
-                    </span>
-                    <span className="doc-tile-pie">
-                      <span className={`veh-badge ${clase}`}>{estadoTxt}</span>
-                      {nFotos > 0 && <span className="doc-tile-fotos"><Icono name="camara" size={13} /> {nFotos}</span>}
-                    </span>
+                    <span className="doc-fila-mini">{d?.tieneArchivo && !d.esPdf ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={d.tieneMiniatura ? `/api/vehiculos/${v.id}/documento/${tipo}?mini=1` : `/api/vehiculos/${v.id}/documento/${tipo}`} alt="" loading="lazy" /> : d?.tieneArchivo ? <span className="doc-pdf">PDF</span> : <IconoDoc tipo={tipo} size={20} />}</span>
+                    <span className="doc-fila-nombre"><strong>{nombre.split(" (")[0]}</strong><small>{d?.numero ? `N.º ${d.numero}` : d ? "Sin número" : "Sin cargar"}</small></span>
+                    <span className="doc-fila-dato"><small>Emisión</small>{fecha(d?.inicio ?? null)}</span>
+                    <span className="doc-fila-dato"><small>Vence</small>{fecha(d?.vence ?? null)}</span>
+                    <span className="doc-fila-fotos" title="Fotos y archivos"><Icono name="camara" size={13} /> {nFotos}</span>
+                    <span className={`veh-badge ${clase}`}>{estadoTxt}</span>
+                    <span className="doc-fila-ir"><Icono name="flecha" size={16} /></span>
                   </>
                 }>
                 <div className="doc-detalle">
@@ -272,9 +273,16 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
                   )}
                 </div>
               </Modal>
+              {d?.tieneArchivo && (
+                <span className="doc-fila-acc">
+                  <a className="lv-icono" href={`/api/vehiculos/${v.id}/documento/${tipo}`} target="_blank" rel="noopener" title="Abrir el archivo" aria-label={`Abrir ${nombre}`}><Icono name="ojo" size={16} /></a>
+                  <a className="lv-icono" href={`/api/vehiculos/${v.id}/documento/${tipo}?dl=1`} download title="Descargar" aria-label={`Descargar ${nombre}`}><Icono name="descargar" size={16} /></a>
+                </span>
+              )}
+              </div>
             );
           })}
-          </div>
+          </DocsVista>
 
 
               </div>

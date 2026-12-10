@@ -10,7 +10,8 @@ import { listAllWorkerDocs } from "@/lib/workerDocsDb";
 import { appsDeTrabajadores } from "@/lib/activacionDb";
 import { chipsPersona } from "@/lib/personaDocs";
 import { nombreCompleto, puestoNombre } from "@/lib/workers";
-import { esAdministracion, GRUPOS_LISTA, grupoLista, proximoVencimiento } from "@/lib/vistas";
+import { GRUPOS_LISTA, grupoLista, proximoVencimiento } from "@/lib/vistas";
+import { listUsers } from "@/lib/users";
 import BotonImprimir from "@/components/BotonImprimir";
 
 export const dynamic = "force-dynamic";
@@ -57,7 +58,8 @@ export default async function Informe({ params }: { params: Promise<{ tipo: stri
         };
       });
     } else {
-      const [ws, docsAll, appsOp] = await Promise.all([listWorkers(), listAllWorkerDocs(), appsDeTrabajadores()]);
+      const [ws, docsAll, appsOp, users] = await Promise.all([listWorkers(), listAllWorkerDocs(), appsDeTrabajadores(), listUsers()]);
+      const conAcceso = new Set(users.filter((u) => u.activo).map((u) => u.email.toLowerCase()));
       columnas = ["Nombre", "Puesto", "Empresa", "Teléfono", "Correo", "Apps", "Documentos", "Próximo venc."];
       filas = ws.map((w) => {
         const apps = (appsOp.get(w.id) ?? []) as string[];
@@ -65,7 +67,7 @@ export default async function Informe({ params }: { params: Promise<{ tipo: stri
         const docs = resumenDocs(chipsPersona(d));
         const proximo = proximoVencimiento(d);
         return {
-          id: w.id, grupo: grupoLista(apps, esAdministracion(w.puesto, w.area)), activo: w.activo, docs, proximo,
+          id: w.id, grupo: grupoLista(apps, !!w.email && conAcceso.has(w.email.toLowerCase())), activo: w.activo, docs, proximo,
           celdas: [<b key="n">{nombreCompleto(w)}</b>, puestoNombre(w.puesto), w.empresa ?? "—", w.telefono ?? "—", w.email ?? "—", appsTexto(apps), docs.texto, venceTxt(proximo)],
         };
       });

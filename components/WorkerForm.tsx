@@ -35,15 +35,11 @@ export default function WorkerForm({ worker, emailInicial }: { worker?: Worker; 
               {PUESTOS.map((p) => <option key={p.puesto} value={p.puesto}>{p.nombre}</option>)}
             </select>
           </label>
-          {w && (
-            <>
-              <label>Área
-                <input name="area" list="areas-gmnl" defaultValue={w.area ?? ""} maxLength={60} placeholder="Express, Salute, Oficina…" />
-              </label>
-              <label>Cargo<input name="cargo" defaultValue={w.cargo ?? ""} maxLength={60} /></label>
-              <label>Empresa<input name="empresa" defaultValue={w.empresa ?? ""} maxLength={60} placeholder="GAMONAL SRL, INDIVIDUAL…" /></label>
-            </>
-          )}
+          <label>Área
+            <input name="area" list="areas-gmnl" defaultValue={w?.area ?? ""} maxLength={60} placeholder="Express, Salute, Oficina…" />
+          </label>
+          <label>Cargo<input name="cargo" defaultValue={w?.cargo ?? ""} maxLength={60} /></label>
+          <label>Empresa<input name="empresa" defaultValue={w?.empresa ?? ""} maxLength={60} placeholder="GAMONAL SRL, INDIVIDUAL…" /></label>
           <label>Vehículo habitual<input name="vehiculo_habitual" defaultValue={w?.vehiculoHabitual ?? ""} maxLength={40} placeholder="Matrícula" /></label>
           {w && (
             <label>Estado

@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo } from "react";
-import ListaVistas, { type Columna, type Filtro, type ItemBase, type Orden } from "./ListaVistas";
+import ListaVistas, { type AccionMenu, type Agrupacion, type Columna, type Filtro, type ItemBase, type Orden } from "./ListaVistas";
+import FotoMarco from "./FotoMarco";
 import { Icono } from "./Iconos";
 import DocsMini from "./DocsMini";
 import type { ReactNode } from "react";
-import { claseVence, grupoDe, GRUPOS, textoVence } from "@/lib/vistas";
+import { agruparPorTexto, claseVence, grupoDe, GRUPOS, GRUPOS_LISTA, grupoLista, textoVence } from "@/lib/vistas";
 
 export type VehicleCard = {
   id: number;
@@ -46,17 +47,19 @@ const Chips = ({ v, docs = true }: { v: VehicleCard; docs?: boolean }) => (
     <span className={`veh-badge ${v.movimientoClase}`}>{v.movimiento}</span>
     {!v.activo && <span className="veh-badge veh-gris">Inactivo</span>}
     {v.estado && v.estado !== "activo" && ESTADOS[v.estado] && <span className={`veh-badge ${ESTADOS[v.estado].c}`}>{ESTADOS[v.estado].t}</span>}
-    {v.apps.includes("trasporti") && v.apps.includes("farmacia") && <span className="veh-badge c-ambas">En las dos apps</span>}
-    {v.apps.includes("trasporti") && <span className="veh-badge c-tras">Trasporti</span>}
-    {v.apps.includes("farmacia") && <span className="veh-badge c-farm">Farmacia</span>}
+    {v.apps.includes("trasporti") && <span className="veh-badge c-tras" title="ONE DRIVER Express">Express</span>}
+    {v.apps.includes("farmacia") && <span className="veh-badge c-farm" title="One Driver Salute">Salute</span>}
     {docs && <DocsMini docs={v.docs} />}
   </>
 );
 
+const foto = (v: VehicleCard) => (v.tieneFoto ? `/api/vehiculos/${v.id}/foto` : null);
+const TONO: Record<string, string> = { ambas: "t-ambas", trasporti: "t-tras", farmacia: "t-farm", ninguna: "t-gris" };
+
 const Vence = ({ iso }: { iso: string | null }) => <span className={`veh-badge ${claseVence(iso)}`}>{textoVence(iso)}</span>;
 
 // Flota: tarjetas, cuadrícula, lista densa y «por vencimiento», con búsqueda, filtros y orden.
-export default function VehicleList({ items, apps, puedeActivar = false, acciones }: { items: VehicleCard[]; apps: AppOpcion[]; puedeActivar?: boolean; acciones?: ReactNode }) {
+export default function VehicleList({ items, apps, puedeActivar = false }: { items: VehicleCard[]; apps: AppOpcion[]; puedeActivar?: boolean; acciones?: ReactNode }) {
   const datos: Item[] = useMemo(() => items.map((v) => ({ ...v, href: `/flota/${v.id}`, texto: `${v.targa}${v.titulo}${v.detalle}${v.codigo ?? ""}${v.chofer ?? ""}${v.empresa ?? ""}` })), [items]);
   const empresas = useMemo(() => [...new Set(items.map((v) => v.empresa).filter((x): x is string => !!x))].sort(), [items]);
 
@@ -77,35 +80,86 @@ export default function VehicleList({ items, apps, puedeActivar = false, accione
   const columnas: Columna<Item>[] = [
     { id: "placa", titulo: "Vehículo", celda: (v) => (
       <span className="lista-persona">
-        <span className="lista-avatar veh">{v.tieneFoto ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={`/api/vehiculos/${v.id}/foto`} alt="" loading="lazy" /> : <Icono name="vehiculo" size={18} strokeWidth={1.4} />}</span>
-        <span className="veh-placa">{placa(v)}</span>
+        <FotoMarco src={foto(v)} tipo="vehiculo" clase="fm-veh" titulo={`${placa(v)} · ${v.titulo}`} />
+        <span><span className="veh-placa">{placa(v)}</span><small>{v.titulo}</small></span>
       </span>
     ) },
     { id: "codigo", titulo: "Código", celda: (v) => v.codigo ?? "—" },
-    { id: "modelo", titulo: "Modelo", celda: (v) => v.titulo },
     { id: "empresa", titulo: "Empresa", celda: (v) => v.empresa ?? "—" },
-    { id: "estado", titulo: "Estado", celda: (v) => (v.estado && ESTADOS[v.estado] ? <span className={`veh-badge ${ESTADOS[v.estado].c}`}>{ESTADOS[v.estado].t}</span> : "—") },
+    { id: "estado", titulo: "Estado", celda: (v) => (v.estado && ESTADOS[v.estado] ? <span className={`estado-punto ${v.estado === "activo" ? "on" : v.estado === "en_mecanica" ? "mal" : "off"}`}>{ESTADOS[v.estado].t}</span> : "—") },
     { id: "chofer", titulo: "Chofer", celda: (v) => v.chofer ?? "Libre hoy" },
     { id: "gps", titulo: "GPS", celda: (v) => <span className={`veh-badge ${v.movimientoClase}`}>{v.movimiento}</span> },
-    { id: "apps", titulo: "Apps", celda: (v) => (v.apps.includes("trasporti") && v.apps.includes("farmacia") ? "Las dos" : v.apps.includes("trasporti") ? "Trasporti" : v.apps.includes("farmacia") ? "Farmacia" : "—") },
+    { id: "apps", titulo: "Apps", celda: (v) => (v.apps.length ? <span className="chips-celda">{v.apps.includes("trasporti") && <span className="veh-badge c-tras">Express</span>}{v.apps.includes("farmacia") && <span className="veh-badge c-farm">Salute</span>}</span> : <span className="muted">—</span>) },
     { id: "seguro", titulo: "Seguro", celda: (v) => <Vence iso={v.vences.seguro} /> },
     { id: "revision", titulo: "Revisión", celda: (v) => <Vence iso={v.vences.revision} /> },
     { id: "bollo", titulo: "Bollo", celda: (v) => <Vence iso={v.vences.bollo} /> },
   ];
 
+  const agrupaciones: Agrupacion<Item>[] = [
+    { id: "app", texto: "app (Express, Salute)", grupos: (xs) => GRUPOS_LISTA.filter((g) => g.id !== "gmnl").map((g) => ({ id: g.id, titulo: g.titulo, tono: TONO[g.id], items: xs.filter((v) => grupoLista(v.apps) === g.id) })) },
+    { id: "empresa", texto: "empresa", grupos: (xs) => agruparPorTexto(xs, (v) => v.empresa, "Sin empresa") },
+    { id: "estado", texto: "estado", grupos: (xs) => agruparPorTexto(xs, (v) => (v.estado ? ESTADOS[v.estado]?.t ?? v.estado : null), "Sin estado") },
+    { id: "chofer", texto: "chofer", grupos: (xs) => agruparPorTexto(xs, (v) => v.chofer, "Sin chofer habitual") },
+  ];
+
+  const menu = (v: Item): AccionMenu[] => [
+    { tipo: "titulo", etiqueta: "Ficha" },
+    { tipo: "enlace", etiqueta: "Ver ficha completa", href: v.href, icono: "vehiculo" },
+    { tipo: "enlace", etiqueta: "Editar datos", href: `${v.href}#editar-datos`, icono: "editar" },
+    { tipo: "enlace", etiqueta: "Documentos", href: `${v.href}#panel-documentos`, icono: "documento" },
+    { tipo: "enlace", etiqueta: "Historial", href: `${v.href}#panel-historial`, icono: "reloj" },
+    { tipo: "enlace", etiqueta: "Apps y GPS", href: `${v.href}#panel-apps`, icono: "apps" },
+    { tipo: "enlace", etiqueta: "Ver en el mapa", href: "/flota/mapa", icono: "mapa" },
+    ...(puedeActivar ? [
+      { tipo: "titulo" as const, etiqueta: "Apps" },
+      { tipo: "app" as const, etiqueta: "Solo ONE DRIVER Express", destino: "solo_trasporti" as const },
+      { tipo: "app" as const, etiqueta: "Solo One Driver Salute", destino: "solo_farmacia" as const },
+      { tipo: "app" as const, etiqueta: "En las dos apps", destino: "ambas" as const },
+      { tipo: "app" as const, etiqueta: "Quitar de las apps", destino: "quitar" as const, icono: "cerrar" },
+      { tipo: "titulo" as const, etiqueta: "Baja" },
+      { accion: "vehiculo_archivar", etiqueta: "Archivar (dar de baja)", mensaje: `¿Archivar ${v.targa}? Quedará de baja y se desactivará en Express y Salute.` },
+      { accion: "vehiculo_eliminar", etiqueta: "Eliminar definitivamente…", peligro: true, escribir: v.targa, mensaje: `Esto no se puede deshacer.\nSe borrará ${v.targa} con su foto, sus documentos y su historial.` },
+    ] : []),
+  ];
+
+  const vistaRapida = (v: Item) => (
+    <div className="rapida">
+      <FotoMarco src={foto(v)} tipo="vehiculo" clase="fm-rapida veh" titulo={`${placa(v)} · ${v.titulo}`} />
+      <div className="rapida-cab">
+        <h2><span className="veh-placa">{placa(v)}</span> {v.titulo}</h2>
+        <span className="muted">{[v.codigo, v.empresa].filter(Boolean).join(" · ") || v.detalle}</span>
+        <div className="veh-chips"><Chips v={v} docs={false} /></div>
+      </div>
+      <div className="rapida-botones">
+        <a className="btn ghost" href={`${v.href}#editar-datos`}><Icono name="editar" size={15} /> Editar</a>
+        <a className="btn ghost" href={`${v.href}#panel-documentos`}><Icono name="documento" size={15} /> Documentos</a>
+        <a className="btn ghost" href="/flota/mapa"><Icono name="mapa" size={15} /> Mapa</a>
+      </div>
+      <dl className="rapida-datos">
+        <div><dt>Chofer habitual</dt><dd>{v.chofer ?? "Libre"}</dd></div>
+        <div><dt>GPS</dt><dd><span className={`veh-badge ${v.movimientoClase}`}>{v.movimiento}</span></dd></div>
+        <div><dt>Seguro</dt><dd><Vence iso={v.vences.seguro} /></dd></div>
+        <div><dt>Revisión</dt><dd><Vence iso={v.vences.revision} /></dd></div>
+        <div><dt>Bollo</dt><dd><Vence iso={v.vences.bollo} /></dd></div>
+        <div><dt>Detalle</dt><dd>{v.detalle}</dd></div>
+      </dl>
+      <h3 className="rapida-tit">Documentos</h3>
+      <ul className="rapida-docs">
+        {v.docs.map((d) => <li key={d.tipo}><span className={`doc-punto ${d.clase}`} /><span>{d.titulo}</span></li>)}
+      </ul>
+    </div>
+  );
+
   return (
     <ListaVistas<Item>
-      items={datos} entidad="vehiculos" clave="flota" puedeActivar={puedeActivar} acciones={acciones} nombrePlural="vehículos"
+      items={datos} entidad="vehiculos" clave="flota" puedeActivar={puedeActivar} nombrePlural="vehículos"
       placeholder="Buscar por matrícula, modelo o chofer" vacioIcono="vehiculo" vacioTexto="Todavía no hay vehículos. Añade el primero." vacioFiltrado="Ningún vehículo coincide con la búsqueda."
       etiquetaSel={(v) => v.targa} filtros={filtros} ordenes={ordenes} columnas={columnas}
-      menu={(v) => [
-        { accion: "vehiculo_archivar", etiqueta: "Archivar (dar de baja)", mensaje: `¿Archivar ${v.targa}? Quedará de baja y se desactivará en Trasporti y Farmacia.` },
-        { accion: "vehiculo_eliminar", etiqueta: "Eliminar definitivamente…", peligro: true, escribir: v.targa, mensaje: `Esto no se puede deshacer.\nSe borrará ${v.targa} con su foto, sus documentos y su historial.` },
-      ]}
+      agrupaciones={agrupaciones} menu={menu} vistaRapida={vistaRapida}
       tarjeta={(v) => (
         <div className="veh-card-fila">
           <div className="veh-card-izq">
-            <div className="veh-mini">{v.tieneFoto ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={`/api/vehiculos/${v.id}/foto`} alt="" loading="lazy" /> : <Icono name="vehiculo" size={28} strokeWidth={1.4} />}</div>
+            <FotoMarco src={foto(v)} tipo="vehiculo" clase="fm-tarjeta veh" />
             <div className="veh-card-texto">
               <span className="veh-placa">{placa(v)}</span>
               <strong>{v.titulo}</strong>
@@ -118,8 +172,8 @@ export default function VehicleList({ items, apps, puedeActivar = false, accione
       )}
       cuadro={(v) => (
         <>
-          <div className="cuadro-foto">
-            {v.tieneFoto ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={`/api/vehiculos/${v.id}/foto`} alt="" loading="lazy" /> : <Icono name="vehiculo" size={56} strokeWidth={1.1} />}
+          <div className="cuadro-marco">
+            <FotoMarco src={foto(v)} tipo="vehiculo" clase="fm-cuadro" />
             <span className="veh-placa cuadro-placa">{placa(v)}</span>
           </div>
           <div className="cuadro-pie">
