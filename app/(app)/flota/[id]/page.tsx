@@ -273,12 +273,14 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
                   )}
                 </div>
               </Modal>
-              {d?.tieneArchivo && (
-                <span className="doc-fila-acc">
-                  <a className="lv-icono" href={`/api/vehiculos/${v.id}/documento/${tipo}`} target="_blank" rel="noopener" title="Abrir el archivo" aria-label={`Abrir ${nombre}`}><Icono name="ojo" size={16} /></a>
-                  <a className="lv-icono" href={`/api/vehiculos/${v.id}/documento/${tipo}?dl=1`} download title="Descargar" aria-label={`Descargar ${nombre}`}><Icono name="descargar" size={16} /></a>
-                </span>
-              )}
+              <span className="doc-fila-acc">
+                {d?.tieneArchivo && (
+                  <>
+                    <a className="lv-icono" href={`/api/vehiculos/${v.id}/documento/${tipo}`} target="_blank" rel="noopener" title="Abrir el archivo" aria-label={`Abrir ${nombre}`}><Icono name="ojo" size={16} /></a>
+                    <a className="lv-icono" href={`/api/vehiculos/${v.id}/documento/${tipo}?dl=1`} download title="Descargar" aria-label={`Descargar ${nombre}`}><Icono name="descargar" size={16} /></a>
+                  </>
+                )}
+              </span>
               </div>
             );
           })}

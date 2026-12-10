@@ -96,9 +96,9 @@ export default function VehicleList({ items, apps, puedeActivar = false }: { ite
   ];
 
   const agrupaciones: Agrupacion<Item>[] = [
-    { id: "app", texto: "app (Express, Salute)", grupos: (xs) => GRUPOS_LISTA.filter((g) => g.id !== "gmnl").map((g) => ({ id: g.id, titulo: g.titulo, tono: TONO[g.id], items: xs.filter((v) => grupoLista(v.apps) === g.id) })) },
-    { id: "empresa", texto: "empresa", grupos: (xs) => agruparPorTexto(xs, (v) => v.empresa, "Sin empresa") },
     { id: "estado", texto: "estado", grupos: (xs) => agruparPorTexto(xs, (v) => (v.estado ? ESTADOS[v.estado]?.t ?? v.estado : null), "Sin estado") },
+    { id: "empresa", texto: "empresa", grupos: (xs) => agruparPorTexto(xs, (v) => v.empresa, "Sin empresa") },
+    { id: "app", texto: "app (Express, Salute)", grupos: (xs) => GRUPOS_LISTA.filter((g) => g.id !== "gmnl").map((g) => ({ id: g.id, titulo: g.titulo, tono: TONO[g.id], items: xs.filter((v) => grupoLista(v.apps) === g.id) })) },
     { id: "chofer", texto: "chofer", grupos: (xs) => agruparPorTexto(xs, (v) => v.chofer, "Sin chofer habitual") },
   ];
 

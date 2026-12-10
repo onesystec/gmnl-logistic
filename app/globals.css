@@ -938,3 +938,6 @@ button.fm-ampliable:hover { box-shadow: 0 0 0 2px var(--gm-cian); }
 .docs-cuadros .doc-fila-ir { display: none; }
 .docs-cuadros .doc-fila-acc { position: absolute; top: 6px; right: 6px; background: color-mix(in srgb, var(--panel) 85%, transparent); border-radius: 9px; padding: 2px; }
 .veh-badge.sin-activar { background: transparent; outline: 1px dashed currentColor; outline-offset: -1px; opacity: .8; }
+.doc-fila-acc { width: 72px; justify-content: flex-end; flex: none; }
+.docs-cuadros .doc-fila-acc { width: auto; }
+.docs-cuadros .doc-fila-acc:empty { display: none; }
