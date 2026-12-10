@@ -1,11 +1,14 @@
 import Link from "next/link";
 
-// Pestañas de Trabajadores: Personal y Cumpleaños.
-export default function TrabajadoresTabs({ active }: { active: "personal" | "cumpleanos" }) {
+// Pestañas de Trabajadores: Personal, Asistencia, Pagos y Cumpleaños.
+export default function TrabajadoresTabs({ active }: { active: "personal" | "asistencia" | "pagos" | "cumpleanos" }) {
+  const t = (id: typeof active, href: string, texto: string) => <Link href={href} aria-current={active === id ? "page" : undefined}>{texto}</Link>;
   return (
     <div className="tabs" role="navigation" aria-label="Trabajadores">
-      <Link href="/trabajadores" aria-current={active === "personal" ? "page" : undefined}>Personal</Link>
-      <Link href="/trabajadores/cumpleanos" aria-current={active === "cumpleanos" ? "page" : undefined}>🎂 Cumpleaños</Link>
+      {t("personal", "/trabajadores", "Personal")}
+      {t("asistencia", "/trabajadores/asistencia", "📅 Asistencia")}
+      {t("pagos", "/trabajadores/pagos", "💶 Pagos")}
+      {t("cumpleanos", "/trabajadores/cumpleanos", "🎂 Cumpleaños")}
     </div>
   );
 }

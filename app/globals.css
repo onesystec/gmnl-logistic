@@ -1106,3 +1106,53 @@ h1, h2, h3 { letter-spacing: -.02em; }
 .mod-pagina .lista-pareja td .celda-doble > *, .mod-pagina .lista-pareja td .lista-persona strong, .mod-pagina .lista-pareja td .lista-persona small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mod-pagina .lista-pareja td:first-child, .mod-pagina .lista-pareja td.lv-td-acc { overflow: visible; text-overflow: clip; }
 .mod-pagina .lista-pareja td .chips-celda { display: flex; flex-wrap: wrap; gap: 3px; white-space: normal; }
+
+/* ================= Asistencia (cuadro del mes) ================= */
+.asis-caja { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow-x: auto; padding: 8px 10px 10px; }
+.asis { border-collapse: separate; border-spacing: 0; width: 100%; min-width: calc(230px + var(--n) * 30px + 50px); font-size: 13px; }
+.asis th { font-size: 10.5px; font-weight: 600; color: var(--muted); text-align: center; padding: 4px 1px 6px; line-height: 1.15; }
+.asis th small { display: block; font-size: 9.5px; font-weight: 500; }
+.asis th.finde { color: #dc2626; background: color-mix(in srgb, #ef4444 10%, transparent); border-radius: 6px; }
+.asis th.hoy { box-shadow: inset 0 -2px 0 var(--ok); color: var(--ink); }
+.asis td { padding: 4px 2px; text-align: center; border-top: 1px solid var(--line); }
+.asis .asis-nombre { text-align: left; position: sticky; left: 0; background: var(--panel); z-index: 1; min-width: 210px; padding-right: 10px; }
+.asis-persona { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.asis-persona a { color: inherit; text-decoration: none; font-weight: 550; }
+.asis-persona a:hover { color: var(--gm-3); text-decoration: underline; }
+.asis-foto { width: 26px; height: 26px; border-radius: 50%; }
+.asis-total { font-variant-numeric: tabular-nums; width: 46px; }
+.asis-sec td { text-align: left; padding: 12px 4px 6px; border-top: 0; font-size: 13px; }
+.asis-sec strong { padding-left: 8px; border-left: 4px solid var(--gt, var(--gm-3)); }
+.asis-vacio { text-align: left !important; padding: 8px !important; }
+.asis-c { display: inline-block; width: 22px; height: 22px; border-radius: 6px; vertical-align: middle; border: 1px solid transparent; }
+.asis-c.trabajo { background: #16a34a; }
+.asis-c.justificada { background: #f59e0b; }
+.asis-c.vacaciones { background: #3b82f6; }
+.asis-c.descanso { background: #94a3b8; }
+.asis-c.pendiente { background: repeating-linear-gradient(45deg, #fbbf24 0 3px, #fef3c7 3px 6px); }
+.asis-c.vacio { background: color-mix(in srgb, var(--muted) 12%, var(--panel)); border-color: var(--line); }
+.asis-c.futuro { background: transparent; border-color: var(--line); }
+.asis td.finde .asis-c.vacio, .asis td.finde .asis-c.futuro { background: color-mix(in srgb, #ef4444 10%, var(--panel)); border-color: color-mix(in srgb, #ef4444 20%, var(--line)); }
+.asis-leyenda { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 12px 4px 2px; font-size: 12.5px; color: var(--muted); }
+.asis-leyenda span { display: inline-flex; align-items: center; gap: 6px; }
+.asis-leyenda .asis-c { width: 14px; height: 14px; border-radius: 4px; }
+.asis-finde { font-style: normal; font-size: 10px; font-weight: 700; color: #dc2626; background: color-mix(in srgb, #ef4444 12%, transparent); padding: 1px 4px; border-radius: 4px; }
+
+/* ================= Pagos ================= */
+.pago-sec { display: grid; gap: 10px; border-radius: 16px; border-top: 4px solid var(--gt, var(--gm-3)); }
+.pago-cab { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.pago-cab h3 { margin: 0; font-size: 16px; }
+.pago-cab .muted { font-size: 12.5px; }
+.pago-tabla { font-size: 13.5px; }
+.pago-tabla th, .pago-tabla td { padding: 9px 12px; white-space: nowrap; }
+.pago-tabla td { font-variant-numeric: tabular-nums; }
+.pago-tabla .num { text-align: right; }
+.pago-tabla tbody tr { cursor: default; }
+.pago-tabla tfoot td { border-top: 2px solid var(--line); font-weight: 600; background: var(--gm-suave); }
+.pago-bruto { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+
+/* ================= Fotos de vehículos: fondo blanco, solo el auto ================= */
+.fm-vehiculo { background: #fff; }
+.fm-vehiculo .fm-fondo { display: none; }
+.fm-vehiculo > .fm-img { padding: 0; transform: scale(1.08); }
+.fm-cuadro.fm-vehiculo > .fm-img { padding: 4px; }
