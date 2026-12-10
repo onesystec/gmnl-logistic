@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Icono } from "@/components/Iconos";
+import BotonPdf from "@/components/BotonPdf";
 import { redirect } from "next/navigation";
 import { proximoVencimiento } from "@/lib/vistas";
 import { chipsPersona, type PersonaDocTipo } from "@/lib/personaDocs";
@@ -66,17 +68,21 @@ export default async function Trabajadores({ searchParams }: { searchParams: Pro
   return (
     <>
       <main style={{ padding: 10, display: "grid", gap: 10 }}>
-        <div>
+        <div className="pag-titulo">
           <h1>Trabajadores</h1>
-          <p className="muted" style={{ margin: 0 }}>Perfil de cada trabajador y su acceso a la app, en la misma ficha.</p>
+          <span className="muted">Perfil de cada trabajador y su acceso a la app, en la misma ficha.</span>
         </div>
         {msg && <p className={msg.ok ? "ok" : "err"} role="status">{msg.texto}</p>}
         {!hayBd ? (
           <p className="muted">Base de datos no conectada: no se pueden guardar trabajadores.</p>
         ) : (
           <>
-            <p style={{ margin: 0 }}><Link className="btn" href="/trabajadores/importar">Importar Excel</Link></p>
-            <WorkerList items={items} puedeActivar />
+            <WorkerList items={items} puedeActivar acciones={
+              <>
+                <Link className="btn ghost lv-btn" href="/trabajadores/importar" title="Importar trabajadores desde Excel"><Icono name="subir" size={16} /> Excel</Link>
+                <BotonPdf titulo="Informe de trabajadores" />
+              </>
+            } />
             <details className="card">
               <summary>Nuevo trabajador</summary>
               <div style={{ marginTop: 12 }}><WorkerForm /></div>

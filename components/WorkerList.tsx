@@ -3,6 +3,8 @@
 import { useMemo } from "react";
 import ListaVistas, { type Columna, type Filtro, type ItemBase, type Orden } from "./ListaVistas";
 import { Icono } from "./Iconos";
+import DocsMini from "./DocsMini";
+import type { ReactNode } from "react";
 import { PERSONA_DOC_TIPOS } from "@/lib/personaDocs";
 
 export type WorkerCard = {
@@ -40,7 +42,7 @@ const proximoTexto = (d: number | null) => (d === null ? "—" : d < 0 ? `vencid
 const proximoClase = (d: number | null) => (d === null ? "veh-gris" : d < 0 ? "veh-mal" : d <= 30 ? "veh-aviso" : "veh-ok");
 
 // Trabajadores: tarjetas, cuadrícula, lista densa y «por vencimiento», con búsqueda, filtros y orden.
-export default function WorkerList({ items, puedeActivar = false }: { items: WorkerCard[]; puedeActivar?: boolean }) {
+export default function WorkerList({ items, puedeActivar = false, acciones }: { items: WorkerCard[]; puedeActivar?: boolean; acciones?: ReactNode }) {
   const datos: Item[] = useMemo(() => items.map((w) => ({ ...w, href: `/trabajadores/${w.id}`, texto: `${w.nombre} ${w.puesto} ${w.contacto} ${w.area ?? ""} ${w.empresa ?? ""}` })), [items]);
   const unicos = (f: (w: WorkerCard) => string | null) => [...new Set(items.map(f).filter((x): x is string => !!x))].sort();
 
@@ -71,13 +73,13 @@ export default function WorkerList({ items, puedeActivar = false }: { items: Wor
     { id: "empresa", titulo: "Empresa", celda: (w) => w.empresa ?? "—" },
     { id: "estado", titulo: "Estado", celda: (w) => <span className={`veh-badge ${w.activo ? "veh-ok" : "veh-gris"}`}>{w.activo ? "Activo" : "Inactivo"}</span> },
     { id: "apps", titulo: "Apps", celda: (w) => (w.apps.length ? <span className="chips-celda"><AppsChips w={w} /></span> : "—") },
-    { id: "docs", titulo: "Documentos", celda: (w) => <span className="chips-celda">{w.docs.map((d) => <span key={d.tipo} className={`veh-badge ${d.clase}`} title={d.titulo} aria-label={d.titulo}>{d.texto}</span>)}</span> },
+    { id: "docs", titulo: "Documentos", celda: (w) => <span className="chips-celda"><DocsMini docs={w.docs} /></span> },
     { id: "venc", titulo: "Próximo vencimiento", celda: (w) => <span className={`veh-badge ${proximoClase(w.proximo)}`}>{proximoTexto(w.proximo)}</span> },
   ];
 
   return (
     <ListaVistas<Item>
-      items={datos} entidad="trabajadores" clave="trabajadores" puedeActivar={puedeActivar}
+      items={datos} entidad="trabajadores" clave="trabajadores" puedeActivar={puedeActivar} acciones={acciones} nombrePlural="trabajadores"
       placeholder="Buscar por nombre, puesto, correo o teléfono" vacioIcono="persona" vacioTexto="Todavía no hay trabajadores." vacioFiltrado="Nadie coincide con la búsqueda."
       etiquetaSel={(w) => w.nombre} filtros={filtros} ordenes={ordenes} columnas={columnas}
       menu={(w) => [
@@ -97,7 +99,7 @@ export default function WorkerList({ items, puedeActivar = false }: { items: Wor
             <span className={`veh-badge ${ACCESO[w.acceso].clase}`}>{ACCESO[w.acceso].texto}</span>
             {!w.activo && <span className="veh-badge veh-gris">Inactivo</span>}
             <AppsChips w={w} />
-            {w.docs.map((d) => <span key={d.tipo} className={`veh-badge ${d.clase}`} title={d.titulo} aria-label={d.titulo}>{d.texto}</span>)}
+            <DocsMini docs={w.docs} />
           </div>
         </div>
       )}
@@ -112,7 +114,7 @@ export default function WorkerList({ items, puedeActivar = false }: { items: Wor
             <div className="veh-card-chips" style={{ padding: 0 }}>
               <span className={`veh-badge ${ACCESO[w.acceso].clase}`}>{ACCESO[w.acceso].texto}</span>
               <AppsChips w={w} />
-              {w.docs.map((d) => <span key={d.tipo} className={`veh-badge ${d.clase}`} title={d.titulo} aria-label={d.titulo}>{d.texto}</span>)}
+              <DocsMini docs={w.docs} />
             </div>
           </div>
         </>

@@ -11,6 +11,8 @@ import { listVehicles, type Vehicle } from "@/lib/vehiclesDb";
 import { listAssignments } from "@/lib/assignDb";
 import { HUB_APPS, type Matriz } from "@/lib/hubApps";
 import Link from "next/link";
+import { Icono } from "@/components/Iconos";
+import BotonPdf from "@/components/BotonPdf";
 
 export const dynamic = "force-dynamic";
 
@@ -71,18 +73,20 @@ export default async function Flota({ searchParams }: { searchParams: Promise<{ 
     <>
       <FlotaTabs active="lista" />
       <main style={{ padding: 10, display: "grid", gap: 10 }}>
-        <div>
+        <div className="pag-titulo">
           <h1>Flota</h1>
-          <p className="muted" style={{ margin: 0 }}>Vehículos con sus documentos y su posición GPS en vivo.</p>
+          <span className="muted">Vehículos con sus documentos y su posición GPS en vivo.</span>
         </div>
         {msg && <p className={msg.ok ? "ok" : "err"} role="status">{msg.texto}</p>}
         {!hayBd && <p className="muted">Base de datos no conectada: no se pueden guardar vehículos.</p>}
         {gps && gps.errors.length > 0 && <p className="err">Sin GPS de: {gps.errors.map((e) => e.provider).join(", ")}</p>}
 
-        {session.role === "admin" && hayBd && (
-          <p style={{ margin: 0 }}><Link className="btn" href="/flota/importar">Importar Excel</Link></p>
-        )}
-        <VehicleList items={items} apps={HUB_APPS.map((a) => ({ id: a.id, nombre: a.nombre }))} puedeActivar={session.role === "admin" && hayBd} />
+        <VehicleList items={items} apps={HUB_APPS.map((a) => ({ id: a.id, nombre: a.nombre }))} puedeActivar={session.role === "admin" && hayBd} acciones={
+          <>
+            {session.role === "admin" && hayBd && <Link className="btn ghost lv-btn" href="/flota/importar" title="Importar vehículos desde Excel"><Icono name="subir" size={16} /> Excel</Link>}
+            <BotonPdf titulo="Informe de flota" />
+          </>
+        } />
 
         {hayBd && puedeEditar && (
           <details className="card">

@@ -21,6 +21,8 @@ import { getAssignment } from "@/lib/assignDb";
 import { GPS_PROVEEDORES, HUB_APPS } from "@/lib/hubApps";
 import FichaPestanas from "@/components/FichaPestanas";
 import PerteneceA from "@/components/PerteneceA";
+import FotosExtra from "@/components/FotosExtra";
+import { listDocFotos } from "@/lib/docFotosDb";
 
 export const dynamic = "force-dynamic";
 
@@ -69,9 +71,9 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
 
   const hoy = hoyRoma();
   const inicioKm = sumarDias(hoy, -29);
-  const [asignacion, gps, kmTodo, base, historial] = await Promise.all([
+  const [asignacion, gps, kmTodo, base, historial, fotosExtra] = await Promise.all([
     getAssignment(v.id), leerPosiciones().catch(() => null),
-    kmDeVehiculo(v.targa, "2000-01-01", hoy), leerKmBase(v.id), listHistorial(v.id),
+    kmDeVehiculo(v.targa, "2000-01-01", hoy), leerKmBase(v.id), listHistorial(v.id), listDocFotos("vehiculo", v.id),
   ]);
   const trasporti = (await cargar().catch(() => null))?.entrada.trasporti ?? null;
   const misServicios = (trasporti?.servicios ?? []).filter((x) => canon(x.placa) === canon(v.targa) || canon(x.placaFinal) === canon(v.targa)).sort((a, b) => b.desde.localeCompare(a.desde));
@@ -93,6 +95,8 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
   const mov = movimiento(pos);
   const movClase = { en_marcha: "veh-ok", parado: "veh-aviso", sin_senal: "veh-mal", sin_gps: "veh-gris" }[mov];
   const docsPorTipo = new Map(v.docs.map((d) => [d.tipo, d]));
+  const fotosPorTipo = new Map<string, typeof fotosExtra>();
+  for (const f of fotosExtra) fotosPorTipo.set(f.tipo, [...(fotosPorTipo.get(f.tipo) ?? []), f]);
   const titulo = [v.marca, v.modelo].filter(Boolean).join(" ") || "Vehículo sin modelo";
   const docsConAviso = v.docs.filter((d) => { const e = docEstado(d.vence ?? null).estado; return e === "vencido" || e === "por_vencer"; }).length;
   const estaEn = (app: "farmacia" | "trasporti") => Boolean(asignacion[app]?.ver);
@@ -210,35 +214,49 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             ) },
             { id: "documentos", etiqueta: "Documentos", contador: v.docs.length, aviso: docsConAviso > 0, contenido: (
               <div style={{ display: "grid", gap: 8 }}>
+          <div className="doc-grid">
           {DOC_TIPOS.map(({ tipo, nombre }) => {
             const d = docsPorTipo.get(tipo);
             const e = docEstado(d?.vence ?? null);
+            const sinVto = tipo === "libretto" && !d?.vence;
+            const extras = fotosPorTipo.get(tipo) ?? [];
             return (
-              <details key={tipo} className={d ? "veh-doc" : "veh-doc vacio"}>
-                <summary>
+              <article key={tipo} className={`doc-card${d ? "" : " vacio"}`}>
+                <header className="doc-card-cab">
                   <IconoDoc tipo={tipo} />
-                  <span className="veh-doc-nombre">{nombre}{d?.numero ? <small className="muted"> · {d.numero}</small> : null}</span>
-                  <span className="muted">{d ? (d.vence ? `vence ${fecha(d.vence)}` : tipo === "libretto" ? "sin vencimiento" : "—") : "sin cargar"}</span>
-                  {d && (tipo === "libretto" && !d.vence ? <span className="veh-badge veh-ok">Sin vencimiento</span> : <span className={`veh-badge ${ETIQUETA[e.estado].clase}`}>{ETIQUETA[e.estado].texto(e.dias)}</span>)}
-                  {d?.tieneArchivo && <span title={d.nombreOriginal ?? ""}><Icono name="clip" size={16} /></span>}
-                </summary>
-                <div style={{ marginTop: 8 }}>
-                  {d?.tieneArchivo && (
-                    <VisorDocumento src={`/api/vehiculos/${v.id}/documento/${tipo}`} esPdf={Boolean(d.esPdf)} tieneMiniatura={Boolean(d.tieneMiniatura)} titulo={nombre} />
-                  )}
-                  {session.role === "admin" && d && (
-                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-                      {d.tieneArchivo && <BotonBorrar accion="archivo_doc" id={v.id} tipo={tipo} etiqueta="🗑 Quitar archivo" discreto mensaje={`¿Quitar el archivo de «${nombre}»? Se conservan la fecha y el número. Esto no se puede deshacer.`} />}
-                      <BotonBorrar accion="documento" id={v.id} tipo={tipo} etiqueta="🗑 Borrar documento" discreto mensaje={`¿Borrar «${nombre}» completo (fecha, número y archivo)? Esto no se puede deshacer.`} />
+                  <div className="doc-card-titulo">
+                    <strong>{nombre}</strong>
+                    <small className="muted">{d ? [d.numero, d.vence ? `vence ${fecha(d.vence)}` : null].filter(Boolean).join(" · ") || "Sin datos" : "Sin cargar"}</small>
+                  </div>
+                  {!d ? <span className="veh-badge veh-mal">Falta</span> : sinVto ? <span className="veh-badge veh-ok">Sin vencimiento</span> : <span className={`veh-badge ${ETIQUETA[e.estado].clase}`}>{ETIQUETA[e.estado].texto(e.dias)}</span>}
+                </header>
+                <div className="doc-card-fotos">
+                  {d?.tieneArchivo ? (
+                    <div className="foto-extra">
+                      <VisorDocumento src={`/api/vehiculos/${v.id}/documento/${tipo}`} esPdf={Boolean(d.esPdf)} tieneMiniatura={Boolean(d.tieneMiniatura)} titulo={nombre} />
+                      <span className="foto-extra-pie">Principal</span>
                     </div>
-                  )}
-                  {puedeEditar ? (
-                    <FormDocumento vehicleId={v.id} tipo={tipo} esSeguro={tipo === "seguro"} esLibretto={tipo === "libretto"} vence={d?.vence ?? ""} numero={d?.numero ?? ""} inicio={d?.inicio ?? ""} tieneDoc={false} />
-                  ) : <p className="muted">Tu rol solo permite ver.</p>}
+                  ) : <div className="doc-sin-foto"><Icono name="camara" size={22} /><small>Sin foto</small></div>}
+                  <FotosExtra entidad="vehiculo" ownerId={v.id} tipo={tipo} titulo={nombre} fotos={extras} puedeSubir={puedeEditar} puedeQuitar={session.role === "admin"} hayPrincipal={Boolean(d?.tieneArchivo)} />
                 </div>
-              </details>
+                {puedeEditar ? (
+                  <details className="doc-card-editar">
+                    <summary>{d ? "Actualizar datos o foto principal" : "Subir documento"}</summary>
+                    <div style={{ marginTop: 8 }}>
+                      {session.role === "admin" && d && (
+                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+                          {d.tieneArchivo && <BotonBorrar accion="archivo_doc" id={v.id} tipo={tipo} etiqueta="🗑 Quitar archivo" discreto mensaje={`¿Quitar el archivo de «${nombre}»? Se conservan la fecha y el número. Esto no se puede deshacer.`} />}
+                          <BotonBorrar accion="documento" id={v.id} tipo={tipo} etiqueta="🗑 Borrar documento" discreto mensaje={`¿Borrar «${nombre}» completo (fecha, número y archivo)? Esto no se puede deshacer.`} />
+                        </div>
+                      )}
+                      <FormDocumento vehicleId={v.id} tipo={tipo} esSeguro={tipo === "seguro"} esLibretto={tipo === "libretto"} vence={d?.vence ?? ""} numero={d?.numero ?? ""} inicio={d?.inicio ?? ""} tieneDoc={false} />
+                    </div>
+                  </details>
+                ) : <p className="muted" style={{ margin: 0, fontSize: 12 }}>Tu rol solo permite ver.</p>}
+              </article>
             );
           })}
+          </div>
 
 
               </div>

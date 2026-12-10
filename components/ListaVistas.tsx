@@ -6,9 +6,9 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import BarraActivacion from "./BarraActivacion";
 import BotonBorrar from "./BotonBorrar";
 import { Icono, Vacio } from "./Iconos";
-import { agruparPorVencimiento, comparar, isVista, VISTAS, VISTA_TEXTO, type VistaId } from "@/lib/vistas";
+import { agruparPorVencimiento, comparar, grupoApp, GRUPOS_APP, isVista, VISTAS, VISTA_TEXTO, type VistaId } from "@/lib/vistas";
 
-export type ItemBase = { id: number; href: string; texto: string; proximo: number | null };
+export type ItemBase = { id: number; href: string; texto: string; proximo: number | null; apps: string[] };
 export type Filtro<T> = { id: string; etiqueta: string; opciones: { valor: string; texto: string }[]; coincide: (item: T, valor: string) => boolean };
 export type Orden<T> = { id: string; texto: string; clave: (item: T) => string | number | null };
 export type Columna<T> = { id: string; titulo: string; celda: (item: T) => ReactNode };
@@ -19,9 +19,11 @@ type Props<T extends ItemBase> = {
   placeholder: string; vacioIcono: string; vacioTexto: string; vacioFiltrado: string; etiquetaSel: (item: T) => string;
   filtros: Filtro<T>[]; ordenes: Orden<T>[]; columnas: Columna<T>[]; menu: (item: T) => AccionMenu[];
   tarjeta: (item: T) => ReactNode; cuadro: (item: T) => ReactNode;
+  acciones?: ReactNode; // botones de la barra (Importar Excel, PDF…)
+  nombrePlural?: string; // «vehículos», «trabajadores»
 };
 
-const ICONO_VISTA: Record<VistaId, string> = { tarjetas: "vista_tarjetas", cuadricula: "vista_cuadricula", lista: "vista_lista", vencimiento: "vista_vencimiento" };
+const ICONO_VISTA: Record<VistaId, string> = { tarjetas: "vista_tarjetas", cuadricula: "vista_cuadricula", lista: "vista_lista", vencimiento: "vista_vencimiento", apps: "vista_apps" };
 
 // Lista con cuatro vistas (tarjetas, cuadrícula, lista densa y por vencimiento), orden y filtros. La vista elegida se guarda en el navegador.
 // La selección y la barra de activación masiva funcionan igual en todas las vistas.
@@ -33,6 +35,7 @@ export default function ListaVistas<T extends ItemBase>(p: Props<T>) {
   const [orden, setOrden] = useState("");
   const [sel, setSel] = useState<number[]>([]);
   const [menu, setMenu] = useState<number | null>(null);
+  const [verFiltros, setVerFiltros] = useState(false);
 
   useEffect(() => {
     try { const v = localStorage.getItem(`gmnl-vista-${p.clave}`); if (isVista(v)) setVista(v); } catch { /* sin almacenamiento */ }
@@ -48,6 +51,7 @@ export default function ListaVistas<T extends ItemBase>(p: Props<T>) {
     return r;
   }, [p.items, p.filtros, p.ordenes, q, valores, orden]);
 
+  const activos = Object.values(valores).filter(Boolean).length;
   const marcar = (id: number, on: boolean) => setSel((s) => (on ? [...s, id] : s.filter((x) => x !== id)));
   const casilla = (i: T, clase = "veh-casilla") => p.puedeActivar && (
     <input type="checkbox" className={clase} aria-label={`Seleccionar ${p.etiquetaSel(i)}`} checked={sel.includes(i.id)}
@@ -72,35 +76,47 @@ export default function ListaVistas<T extends ItemBase>(p: Props<T>) {
 
   return (
     <>
-      <div className="veh-herramientas">
-        <input type="search" placeholder={p.placeholder} aria-label={p.placeholder} value={q} onChange={(e) => setQ(e.target.value)} />
-        {p.filtros.map((f) => (
-          <select key={f.id} value={valores[f.id] ?? ""} onChange={(e) => setValores({ ...valores, [f.id]: e.target.value })} aria-label={f.etiqueta}>
-            <option value="">{f.etiqueta}</option>
-            {f.opciones.map((o) => <option key={o.valor} value={o.valor}>{o.texto}</option>)}
+      <div className="lv-barra">
+        <div className="lv-fila">
+          <input type="search" className="lv-buscar" placeholder={p.placeholder} aria-label={p.placeholder} value={q} onChange={(e) => setQ(e.target.value)} />
+          <button type="button" className={`ghost lv-btn${activos > 0 ? " lv-activo" : ""}`} aria-expanded={verFiltros} onClick={() => setVerFiltros(!verFiltros)}>
+            <Icono name="filtro" size={16} /> Filtros{activos > 0 && <span className="lv-n">{activos}</span>}
+          </button>
+          <select className="lv-orden" value={orden} onChange={(e) => setOrden(e.target.value)} aria-label="Ordenar por">
+            <option value="">Ordenar</option>
+            {p.ordenes.map((o) => <option key={o.id} value={o.id}>Por {o.texto}</option>)}
           </select>
-        ))}
-        <select value={orden} onChange={(e) => setOrden(e.target.value)} aria-label="Ordenar por">
-          <option value="">Ordenar: como está</option>
-          {p.ordenes.map((o) => <option key={o.id} value={o.id}>Ordenar: {o.texto}</option>)}
-        </select>
-        <div className="selector-vista" role="group" aria-label="Vista">
-          {VISTAS.map((v) => (
-            <button key={v} type="button" className="ghost" aria-pressed={vista === v} title={VISTA_TEXTO[v]} aria-label={`Vista ${VISTA_TEXTO[v]}`} onClick={() => elegirVista(v)}>
-              <Icono name={ICONO_VISTA[v]} size={18} /><span className="selector-texto">{VISTA_TEXTO[v]}</span>
-            </button>
-          ))}
+          <div className="lv-vistas" role="group" aria-label="Vista">
+            {VISTAS.map((v) => (
+              <button key={v} type="button" className="ghost" aria-pressed={vista === v} title={VISTA_TEXTO[v]} aria-label={`Vista ${VISTA_TEXTO[v]}`} onClick={() => elegirVista(v)}>
+                <Icono name={ICONO_VISTA[v]} size={17} />
+              </button>
+            ))}
+          </div>
+          {p.acciones && <div className="lv-acciones">{p.acciones}</div>}
         </div>
+        {verFiltros && (
+          <div className="lv-filtros">
+            {p.filtros.map((f) => (
+              <select key={f.id} value={valores[f.id] ?? ""} onChange={(e) => setValores({ ...valores, [f.id]: e.target.value })} aria-label={f.etiqueta} className={valores[f.id] ? "lv-sel-activo" : ""}>
+                <option value="">{f.etiqueta}</option>
+                {f.opciones.map((o) => <option key={o.valor} value={o.valor}>{o.texto}</option>)}
+              </select>
+            ))}
+            {activos > 0 && <button type="button" className="ghost lv-btn" onClick={() => setValores({})}>Limpiar</button>}
+          </div>
+        )}
+        <div className="lv-info">
+          {p.puedeActivar && (
+            <label className="lv-todos">
+              <input type="checkbox" checked={shown.length > 0 && shown.every((i) => sel.includes(i.id))} onChange={(e) => setSel(e.target.checked ? [...new Set([...sel, ...shown.map((i) => i.id)])] : sel.filter((id) => !shown.some((i) => i.id === id)))} />
+              Seleccionar todos
+            </label>
+          )}
+          <span className="muted">{shown.length === p.items.length ? `${p.items.length} ${p.nombrePlural ?? ""}` : `${shown.length} de ${p.items.length} ${p.nombrePlural ?? ""}`} · {VISTA_TEXTO[vista]}</span>
+        </div>
+        {p.puedeActivar && sel.length > 0 && <BarraActivacion entidad={p.entidad} ids={sel} onLimpiar={() => setSel([])} />}
       </div>
-      {p.puedeActivar && (
-        <div style={{ display: "grid", gap: 6, marginBottom: 8 }}>
-          <label style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <input type="checkbox" checked={shown.length > 0 && shown.every((i) => sel.includes(i.id))} onChange={(e) => setSel(e.target.checked ? [...new Set([...sel, ...shown.map((i) => i.id)])] : sel.filter((id) => !shown.some((i) => i.id === id)))} />
-            Seleccionar todos los que se ven ({shown.length})
-          </label>
-          <BarraActivacion entidad={p.entidad} ids={sel} onLimpiar={() => setSel([])} />
-        </div>
-      )}
       {shown.length === 0 ? (
         <Vacio icono={p.vacioIcono}>{p.items.length === 0 ? p.vacioTexto : p.vacioFiltrado}</Vacio>
       ) : vista === "tarjetas" ? (
@@ -123,6 +139,15 @@ export default function ListaVistas<T extends ItemBase>(p: Props<T>) {
               ))}
             </tbody>
           </table>
+        </div>
+      ) : vista === "apps" ? (
+        <div style={{ display: "grid", gap: 10 }}>
+          {GRUPOS_APP.map((g) => ({ ...g, items: shown.filter((i) => grupoApp(i.apps) === g.id) })).filter((g) => g.items.length > 0).map((g) => (
+            <section key={g.id} className={`grupo-app grupo-app-${g.id}`}>
+              <h2 className="veh-sec" style={{ margin: "0 0 6px" }}>{g.titulo} <span className="muted">({g.items.length})</span></h2>
+              <div className="veh-cuadros">{g.items.map((i) => envolver(i, "veh-cuadro", p.cuadro(i)))}</div>
+            </section>
+          ))}
         </div>
       ) : (
         <div style={{ display: "grid", gap: 10 }}>

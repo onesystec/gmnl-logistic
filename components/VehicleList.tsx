@@ -3,6 +3,8 @@
 import { useMemo } from "react";
 import ListaVistas, { type Columna, type Filtro, type ItemBase, type Orden } from "./ListaVistas";
 import { Icono } from "./Iconos";
+import DocsMini from "./DocsMini";
+import type { ReactNode } from "react";
 import { claseVence, grupoDe, GRUPOS, textoVence } from "@/lib/vistas";
 
 export type VehicleCard = {
@@ -47,14 +49,14 @@ const Chips = ({ v, docs = true }: { v: VehicleCard; docs?: boolean }) => (
     {v.apps.includes("trasporti") && v.apps.includes("farmacia") && <span className="veh-badge c-ambas">En las dos apps</span>}
     {v.apps.includes("trasporti") && <span className="veh-badge c-tras">Trasporti</span>}
     {v.apps.includes("farmacia") && <span className="veh-badge c-farm">Farmacia</span>}
-    {docs && v.docs.map((d) => <span key={d.tipo} className={`veh-badge ${d.clase}`} title={d.titulo} aria-label={d.titulo}>{d.texto}</span>)}
+    {docs && <DocsMini docs={v.docs} />}
   </>
 );
 
 const Vence = ({ iso }: { iso: string | null }) => <span className={`veh-badge ${claseVence(iso)}`}>{textoVence(iso)}</span>;
 
 // Flota: tarjetas, cuadrícula, lista densa y «por vencimiento», con búsqueda, filtros y orden.
-export default function VehicleList({ items, apps, puedeActivar = false }: { items: VehicleCard[]; apps: AppOpcion[]; puedeActivar?: boolean }) {
+export default function VehicleList({ items, apps, puedeActivar = false, acciones }: { items: VehicleCard[]; apps: AppOpcion[]; puedeActivar?: boolean; acciones?: ReactNode }) {
   const datos: Item[] = useMemo(() => items.map((v) => ({ ...v, href: `/flota/${v.id}`, texto: `${v.targa}${v.titulo}${v.detalle}${v.codigo ?? ""}${v.chofer ?? ""}${v.empresa ?? ""}` })), [items]);
   const empresas = useMemo(() => [...new Set(items.map((v) => v.empresa).filter((x): x is string => !!x))].sort(), [items]);
 
@@ -93,7 +95,7 @@ export default function VehicleList({ items, apps, puedeActivar = false }: { ite
 
   return (
     <ListaVistas<Item>
-      items={datos} entidad="vehiculos" clave="flota" puedeActivar={puedeActivar}
+      items={datos} entidad="vehiculos" clave="flota" puedeActivar={puedeActivar} acciones={acciones} nombrePlural="vehículos"
       placeholder="Buscar por matrícula, modelo o chofer" vacioIcono="vehiculo" vacioTexto="Todavía no hay vehículos. Añade el primero." vacioFiltrado="Ningún vehículo coincide con la búsqueda."
       etiquetaSel={(v) => v.targa} filtros={filtros} ordenes={ordenes} columnas={columnas}
       menu={(v) => [

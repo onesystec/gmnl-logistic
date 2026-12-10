@@ -1,10 +1,10 @@
 import { docEstado } from "./vehicles";
 
 // Vistas de las listas de Flota y Trabajadores. Parte pura: se prueba sola.
-export const VISTAS = ["tarjetas", "cuadricula", "lista", "vencimiento"] as const;
+export const VISTAS = ["lista", "tarjetas", "cuadricula", "vencimiento", "apps"] as const;
 export type VistaId = (typeof VISTAS)[number];
 export const isVista = (s: string | null | undefined): s is VistaId => VISTAS.includes(s as VistaId);
-export const VISTA_TEXTO: Record<VistaId, string> = { tarjetas: "Tarjetas", cuadricula: "Cuadrícula", lista: "Lista", vencimiento: "Por vencimiento" };
+export const VISTA_TEXTO: Record<VistaId, string> = { tarjetas: "Tarjetas", cuadricula: "Cuadrícula", lista: "Lista", vencimiento: "Por vencimiento", apps: "Por app" };
 
 export type Grupo = "vencido" | "30" | "60" | "vigente" | "sin";
 export const GRUPOS: { id: Grupo; titulo: string }[] = [
@@ -52,3 +52,15 @@ export const claseVence = (iso: string | null, hoy = new Date()): "veh-ok" | "ve
   return e.estado === "vencido" ? "veh-mal" : e.estado === "por_vencer" ? "veh-aviso" : e.estado === "al_dia" ? "veh-ok" : "veh-gris";
 };
 export const textoVence = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
+
+// Vista «Por app»: en qué aplicación operativa está cada uno (Express = trasporti, Salute = farmacia).
+export const GRUPOS_APP = [
+  { id: "ambas", titulo: "En las dos apps" },
+  { id: "trasporti", titulo: "Solo ONE DRIVER Express" },
+  { id: "farmacia", titulo: "Solo One Driver Salute" },
+  { id: "ninguna", titulo: "Sin app asignada" },
+] as const;
+export function grupoApp(apps: string[]): (typeof GRUPOS_APP)[number]["id"] {
+  const t = apps.includes("trasporti"), f = apps.includes("farmacia");
+  return t && f ? "ambas" : t ? "trasporti" : f ? "farmacia" : "ninguna";
+}
