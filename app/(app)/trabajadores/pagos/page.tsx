@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
@@ -12,6 +11,7 @@ import TrabajadoresTabs from "@/components/TrabajadoresTabs";
 import CabeceraModulo from "@/components/CabeceraModulo";
 import MesNav from "@/components/MesNav";
 import FotoMarco from "@/components/FotoMarco";
+import { DetalleExpress, DetalleSalute } from "@/components/PagoDetalle";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +29,7 @@ export default async function Pagos({ searchParams }: { searchParams: Promise<{ 
   const { anio, mes } = leerMes(mesParam);
   const clave = claveMes(anio, mes);
   const feriados = feriadosItalia(anio);
+  const mesTexto = `${nombreMes(mes)} ${anio}`;
 
   const [workers, apps] = await Promise.all([dbEnabled() ? listWorkers() : Promise.resolve([]), leerApps(clave, session.email)]);
   const fichas = workers.map((w) => ({ id: w.id, nombre: nombreCompleto(w), tieneFoto: w.tieneFoto }));
@@ -37,7 +38,7 @@ export default async function Pagos({ searchParams }: { searchParams: Promise<{ 
     return (
       <span className="lista-persona">
         <FotoMarco src={f?.tieneFoto ? `/api/trabajadores/${f.id}/foto` : null} tipo="persona" clase="fm-avatar" />
-        <span>{f ? <Link href={`/trabajadores/${f.id}`}><strong>{bonito(nombre)}</strong></Link> : <strong>{bonito(nombre)}</strong>}</span>
+        <span><strong>{bonito(nombre)}</strong></span>
       </span>
     );
   };
@@ -61,7 +62,7 @@ export default async function Pagos({ searchParams }: { searchParams: Promise<{ 
         <MesNav ruta="/trabajadores/pagos" anio={anio} mes={mes} />
 
         <section className="card pago-sec t-tras">
-          <div className="pago-cab"><h3>ONE DRIVER Express</h3><span className="muted">Mismo cálculo que «Pago a choferes» de Express</span></div>
+          <div className="pago-cab"><h3>ONE DRIVER Express</h3><span className="muted">Mismo cálculo que «Pago a choferes» de Express · toca un chofer para ver su resumen</span></div>
           {apps.errorExpress ? <p className="err">No se pudo leer Express: {apps.errorExpress}.</p> : express.length === 0 ? <p className="muted">Sin servicios pagables en {nombreMes(mes)}.</p> : (
             <div className="lista-densa-caja">
               <table className="lista-densa pago-tabla">
@@ -69,7 +70,7 @@ export default async function Pagos({ searchParams }: { searchParams: Promise<{ 
                 <tbody>
                   {express.map((p) => (
                     <tr key={p.driverId}>
-                      <td>{persona(p.nombre)}</td>
+                      <td><DetalleExpress mes={clave} mesTexto={mesTexto} driverId={p.driverId} nombre={bonito(p.nombre)}>{persona(p.nombre)}</DetalleExpress></td>
                       <td>{num(p.servicios)}</td>
                       <td>{num(p.km)}</td>
                       {tE.horas > 0 && <td>{num(p.horas, 1)}</td>}
@@ -86,7 +87,7 @@ export default async function Pagos({ searchParams }: { searchParams: Promise<{ 
         </section>
 
         <section className="card pago-sec t-farm">
-          <div className="pago-cab"><h3>One Driver Salute</h3><span className="muted">Horas de ruta y de carga × tarifa de Salute{apps.salute?.tarifaNeto ? ` (${eur(apps.salute.tarifaNeto)}/h neto)` : ""}</span></div>
+          <div className="pago-cab"><h3>One Driver Salute</h3><span className="muted">Horas de ruta y de carga × tarifa de Salute{apps.salute?.tarifaNeto ? ` (${eur(apps.salute.tarifaNeto)}/h neto)` : ""} · toca un chofer para ver su detalle</span></div>
           {apps.errorSalute ? <p className="err">No se pudo leer Salute: {apps.errorSalute}.</p> : salute.length === 0 ? <p className="muted">Sin giros en {nombreMes(mes)}.</p> : (
             <div className="lista-densa-caja">
               <table className="lista-densa pago-tabla">
@@ -94,7 +95,7 @@ export default async function Pagos({ searchParams }: { searchParams: Promise<{ 
                 <tbody>
                   {salute.map(({ c, r }) => (
                     <tr key={c.chofer_id}>
-                      <td>{persona(c.chofer)}</td>
+                      <td><DetalleSalute mesTexto={mesTexto} chofer={c} tarifaNeto={apps.salute?.tarifaNeto ?? null} nombre={bonito(c.chofer)}>{persona(c.chofer)}</DetalleSalute></td>
                       <td>{r.dias}</td>
                       <td>{r.giros}</td>
                       <td>{r.intermedios}</td>

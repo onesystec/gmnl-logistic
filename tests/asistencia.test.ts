@@ -18,7 +18,7 @@ test("estado del día en Express y en Salute", () => {
   assert.equal(estadoSalute(dia), "vacaciones");
   assert.equal(estadoSalute({ ...dia, giros: 1 }), "trabajo");
   assert.equal(diasDelMes("2026-02").length, 28);
-  assert.deepEqual(contar({ a: "trabajo", b: "trabajo", c: null, d: "descanso" }), { trabajo: 2, vacaciones: 0, justificada: 0, descanso: 1, pendiente: 0 });
+  assert.deepEqual(contar({ a: "trabajo", b: "trabajo", c: null, d: "descanso" }), { trabajo: 2, falta: 0, vacaciones: 0, justificada: 0, descanso: 1, pendiente: 0 });
 });
 
 test("resumen de Salute: días, intermedios, domingos y feriados", () => {

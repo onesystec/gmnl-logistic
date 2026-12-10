@@ -1156,3 +1156,50 @@ h1, h2, h3 { letter-spacing: -.02em; }
 .fm-vehiculo .fm-fondo { display: none; }
 .fm-vehiculo > .fm-img { padding: 0; transform: scale(1.08); }
 .fm-cuadro.fm-vehiculo > .fm-img { padding: 4px; }
+
+/* Asistencia: casillas que se pueden tocar y corrección a mano */
+button.asis-c { padding: 0; cursor: pointer; transition: transform .08s; }
+button.asis-c:hover { transform: scale(1.15); box-shadow: 0 0 0 2px color-mix(in srgb, var(--gm-3) 45%, transparent); }
+.asis-c.falta { background: #dc2626; }
+.asis-c.manual { outline: 2px solid var(--ink); outline-offset: 1px; }
+.asis-ayuda { margin: 2px 4px 8px; font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.asis-edit-fondo { position: fixed; inset: 0; z-index: 1000; }
+.asis-edit { position: fixed; width: 280px; display: grid; gap: 10px; padding: 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 18px 44px rgb(5 15 30 / .3); animation: modal-entra .12s ease-out; }
+.asis-edit-cab { display: grid; gap: 2px; }
+.asis-edit-cab span { font-size: 12.5px; text-transform: capitalize; }
+.asis-edit-cab small { font-size: 11.5px; color: var(--muted); }
+.asis-edit-ops { display: grid; gap: 4px; }
+.asis-edit-ops button { all: unset; box-sizing: border-box; display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 8px; font-size: 13px; cursor: pointer; border: 1px solid transparent; }
+.asis-edit-ops button:hover { background: var(--gm-suave); }
+.asis-edit-ops button[aria-pressed="true"] { border-color: var(--gm-3); background: var(--gm-suave); }
+.asis-edit-ops .asis-c { width: 16px; height: 16px; border-radius: 4px; }
+.asis-edit-nota { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.asis-edit-nota input { font-size: 13px; padding: 6px 8px; }
+.asis-edit-pie { display: flex; justify-content: flex-end; gap: 6px; }
+
+/* Pagos: abrir el resumen de un chofer */
+.pago-abrir { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; cursor: pointer; border-radius: 10px; padding: 2px 4px; }
+.pago-abrir:hover { background: var(--gm-suave); }
+.pago-abrir:focus-visible { outline: 2px solid var(--gm-3); }
+.pago-abrir-ir { display: inline-flex; align-items: center; gap: 2px; font-size: 11.5px; color: var(--gm-3); opacity: .7; white-space: nowrap; }
+.pago-abrir:hover .pago-abrir-ir { opacity: 1; }
+.pago-panel { width: min(640px, 100vw); }
+.pago-panel-cab { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 16px 18px; color: #fff; background: linear-gradient(135deg, var(--gm-1), var(--gm-3)); }
+.pago-panel-cab h2 { margin: 0; font-size: 19px; }
+.pago-panel-cab span { font-size: 12.5px; color: rgb(255 255 255 / .8); }
+.pago-panel-cab .lv-icono { color: #fff; }
+.pago-panel-cuerpo { padding: 14px 18px 24px; display: grid; gap: 12px; }
+.pago-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.pago-kpi { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--gm-suave); border: 1px solid var(--line); }
+.pago-kpi span { font-size: 11.5px; color: var(--muted); }
+.pago-kpi strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.pago-kpi small { font-size: 11px; color: var(--muted); }
+.pago-tit { margin: 6px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.pago-mini { width: 100%; border-collapse: collapse; font-size: 13px; }
+.pago-mini th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.pago-mini td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; font-variant-numeric: tabular-nums; }
+.pago-mini .num { text-align: right; white-space: nowrap; }
+.pago-mini tfoot td { font-weight: 700; border-bottom: 0; background: var(--gm-suave); }
+.pago-sub { display: block; font-size: 11.5px; color: var(--muted); }
+.pago-aviso { margin: 0; font-size: 12.5px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, #f59e0b 14%, var(--panel)); }
+.pago-cargando { padding: 20px 0; }

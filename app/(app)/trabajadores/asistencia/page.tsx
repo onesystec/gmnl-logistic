@@ -5,6 +5,7 @@ import { listWorkers } from "@/lib/workersDb";
 import { nombreCompleto } from "@/lib/workers";
 import { coincideNombre } from "@/lib/appsheet";
 import { leerApps } from "@/lib/lecturaApps";
+import { listAjustesMes, type Ajuste } from "@/lib/asistenciaDb";
 import { contar, diasDelMes, estadoExpress, estadoSalute, feriadosItalia, fichaPorNombre, type EstadoDia } from "@/lib/asistencia";
 import { claveMes, leerMes, nombreMes } from "@/lib/cumpleanos";
 import TrabajadoresTabs from "@/components/TrabajadoresTabs";
@@ -30,18 +31,25 @@ export default async function Asistencia({ searchParams }: { searchParams: Promi
   const hoy = hoyRoma();
   const feriados = feriadosItalia(anio);
 
-  const [workers, apps] = await Promise.all([dbEnabled() ? listWorkers() : Promise.resolve([]), leerApps(clave, session.email)]);
+  const [workers, apps, ajustes] = await Promise.all([dbEnabled() ? listWorkers() : Promise.resolve([]), leerApps(clave, session.email), dbEnabled() ? listAjustesMes(clave).catch(() => [] as Ajuste[]) : Promise.resolve([] as Ajuste[])]);
   const fichas = workers.map((w) => ({ id: w.id, nombre: nombreCompleto(w), tieneFoto: w.tieneFoto }));
-  const fila = (clave: string, nombre: string, estados: Record<string, EstadoDia>): FilaAsistencia => {
+  // Lo corregido a mano en GMNL manda sobre lo que dice la app.
+  const fila = (app: "express" | "salute", chofer: string, nombre: string, estados: Record<string, EstadoDia>): FilaAsistencia => {
     const f = fichaPorNombre(nombre, fichas, coincideNombre);
-    return { clave, nombre: bonito(nombre), fichaId: f?.id ?? null, foto: f?.tieneFoto ? `/api/trabajadores/${f.id}/foto` : null, dias: estados, total: contar(estados).trabajo };
+    const manual: FilaAsistencia["manual"] = {};
+    for (const a of ajustes) {
+      if (a.app !== app || a.chofer !== chofer || !(a.fecha in estados)) continue;
+      manual[a.fecha] = { nota: a.nota, usuario: a.usuario, original: estados[a.fecha] };
+      estados[a.fecha] = a.estado;
+    }
+    return { clave: `${app}${chofer}`, app, chofer, nombre: bonito(nombre), fichaId: f?.id ?? null, foto: f?.tieneFoto ? `/api/trabajadores/${f.id}/foto` : null, dias: estados, total: contar(estados).trabajo, manual };
   };
 
   const filasExpress = (apps.express?.disponibilidad.choferes ?? []).map((c) =>
-    fila(`e${c.id}`, c.nombre, Object.fromEntries(dias.map((d) => [d, estadoExpress(c.dias[d])]))));
+    fila("express", String(c.id), c.nombre, Object.fromEntries(dias.map((d) => [d, estadoExpress(c.dias[d])]))));
   const filasSalute = (apps.salute?.choferes ?? []).map((c) => {
     const porDia = new Map(c.dias.map((d) => [d.fecha, d]));
-    return fila(`s${c.chofer_id}`, c.chofer, Object.fromEntries(dias.map((d) => [d, estadoSalute(porDia.get(d))])));
+    return fila("salute", String(c.chofer_id), c.chofer, Object.fromEntries(dias.map((d) => [d, estadoSalute(porDia.get(d))])));
   });
   const orden = (a: FilaAsistencia, b: FilaAsistencia) => b.total - a.total || a.nombre.localeCompare(b.nombre, "es");
   filasExpress.sort(orden); filasSalute.sort(orden);
@@ -58,15 +66,16 @@ export default async function Asistencia({ searchParams }: { searchParams: Promi
             { etiqueta: "Salute trabajando este mes", valor: filasSalute.filter((f) => f.total > 0).length, nota: `${filasSalute.length} choferes`, tono: "violeta" },
             { etiqueta: "Días trabajados (total)", valor: suma("trabajo"), tono: "verde" },
             { etiqueta: "Ausencias justificadas", valor: suma("justificada"), nota: `${suma("vacaciones")} de vacaciones`, tono: "ambar" },
+            { etiqueta: "Corregidos a mano", valor: todas.reduce((s2, f) => s2 + Object.keys(f.manual).length, 0), tono: "indigo" },
           ]} />
         <MesNav ruta="/trabajadores/asistencia" anio={anio} mes={mes} />
         {apps.errorExpress && <p className="err">No se pudo leer ONE DRIVER Express: {apps.errorExpress}.</p>}
         {apps.errorSalute && <p className="err">No se pudo leer One Driver Salute: {apps.errorSalute}.</p>}
-        <AsistenciaTabla dias={dias} hoy={hoy} feriados={feriados} secciones={[
+        <AsistenciaTabla dias={dias} hoy={hoy} feriados={[...feriados]} secciones={[
           { id: "express", titulo: "ONE DRIVER Express", tono: "t-tras", filas: filasExpress },
           { id: "salute", titulo: "One Driver Salute", tono: "t-farm", filas: filasSalute },
         ]} />
-        <p className="muted mod-pie">Datos de {nombreMes(mes)} {anio} leídos ahora mismo de cada app. Para corregir algo, hazlo en Express o en Salute.</p>
+        <p className="muted mod-pie">Datos de {nombreMes(mes)} {anio} leídos ahora mismo de cada app. Las correcciones a mano solo se guardan en GMNL (quedan en Actividad).</p>
       </main>
     </>
   );

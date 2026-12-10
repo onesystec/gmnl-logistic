@@ -80,3 +80,30 @@ export async function leerApps(mes: string, email: string, env: Env = process.en
     salute: s.status === "fulfilled" ? s.value : null, errorSalute: motivo(s),
   };
 }
+
+// Detalle de un chofer de Express en un mes: el mismo resumen de «Pago a choferes» (desglose y cada servicio).
+export type Bucket = { servicios: number; km: number; horas: number; pago: number };
+export type ExpressDetalle = {
+  chofer: ExpressPago & {
+    pagoBase?: number; pagoEspera?: number; pagoReperibilidad?: number; horasDia?: number; horasNoche?: number;
+    desglose?: {
+      tarifas?: { kmh?: number; horaDiaEur?: number; horaNocheEur?: number; esperaHoraEur?: number; pagoPorKm?: boolean };
+      dia: { porKm: Bucket; porRuta: Bucket; porHoras: Bucket }; noche: { porKm: Bucket; porRuta: Bucket; porHoras: Bucket };
+      espera: { horas: number; pago: number; pendienteHoras: number; servicios: number };
+      reperibilidad: { pago: number; salidas?: number; dia?: number; noche?: number };
+      adicionales: { count: number; horas: number; pago: number };
+      validaciones: { serviciosSinKm: number; kmARevisar: number; viajesIncluidos: number; horasPorAprobar: number };
+    };
+  } | null;
+  servicios: { id: string; codigo: string; fecha: string; cliente: string | null; destinazione: string | null; modo?: string; km?: number | null; horas?: number; franja?: string; total: number; horasEstado?: string | null; incluidoEnViaje?: boolean; viajeCodigo?: string | null }[];
+};
+
+export async function leerExpressChofer(mes: string, driverId: string, email: string, env: Env = process.env): Promise<ExpressDetalle> {
+  const base = baseUrl(env.TRASPORTI_API_URL);
+  const claves = clavesExpress(env);
+  if (!base || claves.length === 0) throw new Error("falta la conexión con Express");
+  const token = await sesion("express", `${base}/api/auth/gmnl`, paseConFirmas(email, "GMNL", claves), (j) => (j as { data?: { accessToken?: string } })?.data?.accessToken);
+  const r = await leerJson<{ data: { pagos: { porChofer: ExpressDetalle["chofer"][]; servicios: ExpressDetalle["servicios"] | null } } }>(
+    `${base}/api/finanzas/pagos?month=${mes}&driverId=${encodeURIComponent(driverId)}`, token);
+  return { chofer: r.data?.pagos?.porChofer?.[0] ?? null, servicios: r.data?.pagos?.servicios ?? [] };
+}

@@ -1,7 +1,7 @@
 // Asistencia y pagos de Express y Salute: parte pura (se prueba sola). Los datos llegan de lib/lecturaApps.ts.
 import type { ExpressDia, SaluteChofer, SaluteDia } from "./lecturaApps";
 
-export type EstadoDia = "trabajo" | "vacaciones" | "justificada" | "descanso" | "pendiente" | null;
+export type EstadoDia = "trabajo" | "falta" | "vacaciones" | "justificada" | "descanso" | "pendiente" | null;
 
 // Feriados nacionales de Italia (incluido el Lunes de Pascua), como «AAAA-MM-DD».
 export function feriadosItalia(anio: number): Set<string> {
@@ -59,7 +59,7 @@ export function resumenSalute(c: SaluteChofer, feriados: Set<string>) {
 
 // Cuenta los días por estado de una fila.
 export function contar(dias: Record<string, EstadoDia>) {
-  const r = { trabajo: 0, vacaciones: 0, justificada: 0, descanso: 0, pendiente: 0 };
+  const r = { trabajo: 0, falta: 0, vacaciones: 0, justificada: 0, descanso: 0, pendiente: 0 };
   for (const e of Object.values(dias)) if (e) r[e] += 1;
   return r;
 }
