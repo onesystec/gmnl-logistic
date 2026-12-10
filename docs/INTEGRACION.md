@@ -235,6 +235,27 @@ Header: X-Integration-Key: <clave de esa app>
 }
 ```
 
+### La flota de Express sale del hub
+
+GMNL Logistic es la **fuente principal de los vehículos**. ONE DRIVER Express los lee con
+`GET /api/v1/apps/trasporti/vehiculos?todos=1`: con `todos=1` también salen los que tienen "Ver" pero están dados de baja
+(`activo: false`), para que Express los **archive**. Cada vehículo trae además `id` (identificador estable para enlazar aunque
+cambie la matrícula), `placaPendiente`, `estado`, `empresa` y `vencimientos: { seguro, revision }`.
+
+- En Express se enlaza por `id` (columna `hubId`) y, la primera vez, por matrícula. El hub manda en matrícula, modelo, estado,
+  empresa y vencimientos; Express conserva área, grupo, categoría, km, Área C y Mapa, y solo completa el combustible si le falta
+  (cambiarlo cambiaría el costo estimado de los servicios pasados).
+- Nada se borra en Express: lo que el hub da de baja o deja de mostrarle se **archiva** (sale de las listas; sus servicios, km y
+  costos siguen en las estadísticas). Si de una vez habría que archivar demasiados, no archiva ninguno.
+- Estados: Activo, En préstamo y Leasing → Disponible; En mecánica → En mantenimiento; Fuera de servicio → Fuera de servicio;
+  De baja → archivado; Otro estado → no cambia.
+- Cuando cambia un vehículo en el hub (ficha, documento, aplicaciones, importación, archivar o eliminar), el hub avisa a Express
+  por el webhook firmado de la sección 10 (mismo interruptor `HUB_PROPAGAR_TRASPORTI=1`). Sin aviso, Express igual se sincroniza
+  cada 15 minutos.
+- En Express: `HUB_SYNC=1`, `HUB_URL` y `HUB_SYNC_KEY` (= una clave de `GMNL_API_KEYS_TRASPORTI`). `GET /api/vehiculos/hub-sync`
+  (Owner/Admin) muestra lo que haría la sincronización **sin cambiar nada** (funciona aunque `HUB_SYNC` esté apagado);
+  `POST /api/vehiculos/hub-sync` sincroniza ya. Las personas solo se sincronizan con `HUB_SYNC_PERSONAS=1`.
+
 ## 9. Qué personal tiene acceso a cada app
 
 En **Trabajadores → ficha → Aplicaciones** se marca, para cada persona, a qué apps tiene acceso y con qué nivel: **Ver**,

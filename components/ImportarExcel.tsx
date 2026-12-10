@@ -18,7 +18,7 @@ type Resultado = {
 const ESTADO = { nuevo: { t: "Nuevo", c: "veh-ok" }, existe: { t: "Ya existe", c: "veh-aviso" }, error: { t: "Error", c: "veh-mal" } } as const;
 const TEXTO_ESTADO = (e: keyof typeof ESTADO, flota: boolean, modo: string) => (e === "existe" && flota && modo === "actualizar" ? "Actualizar" : ESTADO[e].t);
 const MAX_MOSTRAR = 300;
-const ESTADOS: Record<string, string> = { activo: "Activo", en_mecanica: "En mecánica", prestamo: "En préstamo", leasing: "Leasing", baja: "De baja", otro: "Otro" };
+const ESTADOS: Record<string, string> = { activo: "Activo", en_mecanica: "En mecánica", fuera_servicio: "Fuera de servicio", prestamo: "En préstamo", leasing: "Leasing", baja: "De baja", otro: "Otro" };
 
 const listaApps = (d: Record<string, unknown> | null) => {
   if (!d) return "";

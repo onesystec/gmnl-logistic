@@ -32,7 +32,7 @@ export type VehicleCard = {
 };
 
 const ESTADOS: Record<string, { t: string; c: string }> = {
-  activo: { t: "Activo", c: "veh-ok" }, en_mecanica: { t: "En mecánica", c: "veh-mal" }, prestamo: { t: "En préstamo", c: "veh-aviso" },
+  activo: { t: "Activo", c: "veh-ok" }, en_mecanica: { t: "En mecánica", c: "veh-mal" }, fuera_servicio: { t: "Fuera de servicio", c: "veh-mal" }, prestamo: { t: "En préstamo", c: "veh-aviso" },
   leasing: { t: "Leasing", c: "veh-gris" }, baja: { t: "De baja", c: "veh-gris" }, otro: { t: "Otro estado", c: "veh-gris" },
 };
 

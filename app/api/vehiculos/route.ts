@@ -8,7 +8,11 @@ import { isGpsProveedor, matrizDeForm } from "@/lib/hubApps";
 import { docEstado, isDocTipo, normalizeTargaInput, parseEntero, parseFecha } from "@/lib/vehicles";
 import { MAX_DOC, MAX_FOTO, validarDataUrl } from "@/lib/dataUrl";
 import { audit } from "@/lib/auditDb";
+import { avisarFlota } from "@/lib/avisoFlota";
 import { canon } from "@/lib/verification";
+import { ESTADOS_VEHICULO } from "@/lib/importar";
+
+const ESTADO_KEYS = Object.keys(ESTADOS_VEHICULO);
 import { setTitular, aplicarDatosLeidos, createVehicle, placaDuplicada, setFoto, getVehicle, saveDoc, updateVehicle, type VehicleData, setDatosOperativos } from "@/lib/vehiclesDb";
 
 const texto = (v: FormDataEntryValue | null, max = 120) => {
@@ -53,9 +57,10 @@ export async function POST(req: Request) {
       const nuevo = await createVehicle(targa, d);
       if (form.has("codigo")) {
         const est = String(form.get("estado") ?? "");
-        await setDatosOperativos(nuevo, { codigo: texto(form.get("codigo"), 20), empresa: texto(form.get("empresa"), 60), estado: ["activo", "en_mecanica", "prestamo", "leasing", "baja", "otro"].includes(est) ? est : null, estadoNota: texto(form.get("estado_nota"), 120) });
+        await setDatosOperativos(nuevo, { codigo: texto(form.get("codigo"), 20), empresa: texto(form.get("empresa"), 60), estado: ESTADO_KEYS.includes(est) ? est : null, estadoNota: texto(form.get("estado_nota"), 120) });
       }
       if (form.has("titular")) await setTitular(nuevo, texto(form.get("titular"), 80));
+      await avisarFlota(targa, "crear", session.email);
       return go(`/flota/${nuevo}`, "creado");
     }
     if (!Number.isInteger(id) || id <= 0) return go("/flota", "datos");
@@ -68,8 +73,9 @@ export async function POST(req: Request) {
       if (form.has("titular")) await setTitular(id, texto(form.get("titular"), 80));
       if (form.has("codigo")) {
         const est = String(form.get("estado") ?? "");
-        await setDatosOperativos(id, { codigo: texto(form.get("codigo"), 20), empresa: texto(form.get("empresa"), 60), estado: ["activo", "en_mecanica", "prestamo", "leasing", "baja", "otro"].includes(est) ? est : null, estadoNota: texto(form.get("estado_nota"), 120) });
+        await setDatosOperativos(id, { codigo: texto(form.get("codigo"), 20), empresa: texto(form.get("empresa"), 60), estado: ESTADO_KEYS.includes(est) ? est : null, estadoNota: texto(form.get("estado_nota"), 120) });
       }
+      await avisarFlota(targa, "editar", session.email);
       return back("guardado");
     }
     if (accion === "documento") {
@@ -140,6 +146,7 @@ export async function POST(req: Request) {
           await audit({ usuario: session.email, entidad: "documento_vehiculo", entidadId: `${destino.targa}/revision`, accion: rev ? "editar" : "crear", antes: rev ? { vence: rev.vence } : null, despues: { vence: proxima, ultima_revision: ultima }, detalles: { origen: "lectura de libretto", calculo: "estimado: última + 2 años, o matriculación + 4 años" } });
         }
       }
+      await avisarFlota(destino.targa, "editar", session.email);
       return go(`/flota/${destino.id}`, "doc_ok");
     }
     if (accion === "foto") {
@@ -154,6 +161,7 @@ export async function POST(req: Request) {
       const gps = String(form.get("gps_provider") ?? "");
       if (gps && !isGpsProveedor(gps)) return back("datos");
       await saveAssignment(id, v.targa, matrizDeForm((n) => (form.get(n) === null ? null : String(form.get(n)))), gps || null, session.email, v.gpsProvider);
+      await avisarFlota(v.targa, "editar", session.email);
       return back("asignado");
     }
     if (accion === "km_base") {

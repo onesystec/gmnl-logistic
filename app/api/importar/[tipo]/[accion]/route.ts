@@ -1,4 +1,5 @@
 import { getSession } from "@/lib/auth";
+import { avisarFlota } from "@/lib/avisoFlota";
 import { dbEnabled, ensureSchema, sql } from "@/lib/db";
 import { CAMPOS_TRABAJADORES, CAMPOS_VEHICULOS, parseTrabajadores, parseVehiculos, resumen, type Matriz } from "@/lib/importar";
 import { confirmarTrabajadores, confirmarVehiculos, type Modo } from "@/lib/importarDb";
@@ -61,6 +62,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ tipo: string; 
         return json({ tipo, ...resumen(r.filas), totalFilas: r.totalFilas, filas, columnas: r.columnas, ...meta, campos: CAMPOS_VEHICULOS });
       }
       const res = await confirmarVehiculos(r.filas, modo, session.email, archivo.name, pisarVacios);
+      await avisarFlota("importacion", "editar", session.email);
       return json({ tipo, ...res, errores: resumen(r.filas).errores });
     }
     const existentes = (await listWorkers()).map((w) => ({ id: w.id, email: w.email, nombre: w.nombre, apellidos: w.apellidos, documento: w.documento ?? null }));

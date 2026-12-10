@@ -17,7 +17,7 @@ import BotonImprimir from "@/components/BotonImprimir";
 export const dynamic = "force-dynamic";
 
 type Chip = { tipo: string; clase: string; texto: string; titulo: string };
-const ESTADO: Record<string, string> = { activo: "Activo", en_mecanica: "En mecánica", prestamo: "En préstamo", leasing: "Leasing", baja: "De baja", otro: "Otro" };
+const ESTADO: Record<string, string> = { activo: "Activo", en_mecanica: "En mecánica", fuera_servicio: "Fuera de servicio", prestamo: "En préstamo", leasing: "Leasing", baja: "De baja", otro: "Otro" };
 const appsTexto = (a: string[]) => (a.includes("trasporti") && a.includes("farmacia") ? "Express y Salute" : a.includes("trasporti") ? "Express" : a.includes("farmacia") ? "Salute" : "—");
 const fecha = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
 const resumenDocs = (docs: Chip[]) => {

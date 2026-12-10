@@ -1,6 +1,6 @@
 import type { Vehicle } from "@/lib/vehiclesDb";
 
-const ESTADOS = [["activo", "Activo"], ["en_mecanica", "En mecánica"], ["prestamo", "En préstamo"], ["leasing", "Leasing"], ["baja", "De baja"], ["otro", "Otro estado"]];
+const ESTADOS = [["activo", "Activo"], ["en_mecanica", "En mecánica"], ["fuera_servicio", "Fuera de servicio"], ["prestamo", "En préstamo"], ["leasing", "Leasing"], ["baja", "De baja"], ["otro", "Otro estado"]];
 const EMPRESAS = ["GAMONAL SRL", "INDIVIDUAL", "LEASING", "NATALIA", "PIAZZA"];
 
 // Formulario de datos del vehículo (alta y edición), ordenado por bloques. Se envía a /api/vehiculos.

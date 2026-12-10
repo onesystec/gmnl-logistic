@@ -155,13 +155,14 @@ export function parseApps(texto: string): { apps: EventApp[]; nivel: Nivel | nul
 const uniq = <T,>(a: T[]) => [...new Set(a)];
 
 // =============== VEHÍCULOS ===============
-export type EstadoVehiculo = "activo" | "en_mecanica" | "prestamo" | "leasing" | "baja" | "otro";
-export const ESTADOS_VEHICULO: Record<EstadoVehiculo, string> = { activo: "Activo", en_mecanica: "En mecánica", prestamo: "En préstamo", leasing: "Leasing", baja: "De baja", otro: "Otro" };
+export type EstadoVehiculo = "activo" | "en_mecanica" | "fuera_servicio" | "prestamo" | "leasing" | "baja" | "otro";
+export const ESTADOS_VEHICULO: Record<EstadoVehiculo, string> = { activo: "Activo", en_mecanica: "En mecánica", fuera_servicio: "Fuera de servicio", prestamo: "En préstamo", leasing: "Leasing", baja: "De baja", otro: "Otro" };
 
 // Texto libre ("EN MECANICA MOTOR MALOGRADO, LUGAR VENEZIA", "FURGON EN PRESTITO PER SERVIZIOS"...) -> estado normalizado.
 export function normalizarEstado(texto: string): EstadoVehiculo | null {
   const n = norm(texto);
   if (!n || n.replace(/ /g, "").match(/^\?+$/)) return null;
+  if (/(fuera (de )?servizio|fuera de servicio|fuori servizio)/.test(n)) return "fuera_servicio";
   if (/(mecanic|officina|taller|malogrado|guasto|averia)/.test(n)) return "en_mecanica";
   if (/(prestit|prestamo|prestado|in prestito)/.test(n)) return "prestamo";
   if (/leasing/.test(n)) return "leasing";

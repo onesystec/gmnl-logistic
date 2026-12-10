@@ -6,8 +6,10 @@ import { appForKey, isHubApp } from "@/lib/hubApps";
 import { listVehicles } from "@/lib/vehiclesDb";
 
 // Qué vehículos le corresponden a una app. La app llama con SU clave (GMNL_API_KEYS_<APP>) y solo puede pedir los suyos.
-// Respuesta: { app, vehiculos: [{ targa, marca, modelo, tipo, anio, combustible, choferHabitual, activo,
-//   permisos: { ver, editar }, gps: { tiene, proveedor, ultimaPosicion } }], generatedAt }
+// Respuesta: { app, vehiculos: [{ id, targa, placaPendiente, marca, modelo, tipo, anio, combustible, choferHabitual, activo, estado, empresa,
+//   vencimientos: { seguro, revision }, permisos: { ver, editar }, gps: { tiene, proveedor, ultimaPosicion } }], generatedAt }
+// Con ?todos=1 también salen los que tienen «Ver» pero están dados de baja (activo: false), para que la app los archive.
+// El hub es la fuente principal de la flota: `id` es el identificador estable para enlazar (la matrícula puede cambiar).
 export async function GET(req: Request, ctx: { params: Promise<{ app: string }> }) {
   const { app } = await ctx.params;
   if (!isHubApp(app)) return NextResponse.json({ error: "App desconocida" }, { status: 404 });
@@ -21,13 +23,16 @@ export async function GET(req: Request, ctx: { params: Promise<{ app: string }> 
     leerPosiciones().catch(() => null),
   ]);
   const posiciones = new Map((gps?.positions ?? []).map((p) => [p.targa, p]));
+  const todos = new URL(req.url).searchParams.get("todos") === "1";
+  const vence = (docs: { tipo: string; vence: string | null }[], tipo: string) => docs.find((d) => d.tipo === tipo)?.vence ?? null;
   const lista = vehiculos
-    .filter((v) => v.activo && asig.get(v.id)?.[app]?.ver)
+    .filter((v) => (todos || v.activo) && asig.get(v.id)?.[app]?.ver)
     .map((v) => {
       const pos = posiciones.get(v.targa);
       return {
-        targa: v.targa, marca: v.marca, modelo: v.modelo, tipo: v.tipo, anio: v.anio, combustible: v.combustible,
-        choferHabitual: v.choferHabitual, activo: v.activo,
+        id: v.id, targa: v.targa, placaPendiente: v.placaPendiente, marca: v.marca, modelo: v.modelo, tipo: v.tipo, anio: v.anio, combustible: v.combustible,
+        choferHabitual: v.choferHabitual, activo: v.activo, estado: v.estado, empresa: v.empresa,
+        vencimientos: { seguro: vence(v.docs, "seguro"), revision: vence(v.docs, "revision") },
         permisos: asig.get(v.id)![app],
         gps: { tiene: Boolean(pos) || Boolean(v.gpsProvider), proveedor: pos?.provider ?? v.gpsProvider, ultimaPosicion: pos?.updatedAt ?? null },
       };

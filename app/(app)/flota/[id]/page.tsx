@@ -55,7 +55,7 @@ const ETIQUETA: Record<DocEstado, { clase: string; texto: (d: number | null) => 
   sin_fecha: { clase: "veh-gris", texto: () => "Sin fecha" },
 };
 
-const ESTADO_TEXTO: Record<string, string> = { activo: "Activo", en_mecanica: "En mecánica", prestamo: "En préstamo", leasing: "Leasing", baja: "De baja", otro: "Otro estado" };
+const ESTADO_TEXTO: Record<string, string> = { activo: "Activo", en_mecanica: "En mecánica", fuera_servicio: "Fuera de servicio", prestamo: "En préstamo", leasing: "Leasing", baja: "De baja", otro: "Otro estado" };
 const fecha = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
 const miles = (n: number | null) => (n == null ? "—" : n.toLocaleString("it-IT"));
 
