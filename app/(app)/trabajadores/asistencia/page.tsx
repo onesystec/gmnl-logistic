@@ -42,7 +42,7 @@ export default async function Asistencia({ searchParams }: { searchParams: Promi
       manual[a.fecha] = { nota: a.nota, usuario: a.usuario, original: estados[a.fecha] };
       estados[a.fecha] = a.estado;
     }
-    return { clave: `${app}${chofer}`, app, chofer, nombre: bonito(nombre), fichaId: f?.id ?? null, foto: f?.tieneFoto ? `/api/trabajadores/${f.id}/foto` : null, dias: estados, total: contar(estados).trabajo, manual };
+    return { clave: `${app}${chofer}`, app, chofer, nombre: bonito(nombre), fichaId: f?.id ?? null, foto: f?.tieneFoto ? `/api/trabajadores/${f.id}/foto` : null, dias: estados, total: contar(Object.fromEntries(Object.entries(estados).filter(([d]) => d <= hoy))).trabajo, manual };
   };
 
   const filasExpress = (apps.express?.disponibilidad.choferes ?? []).map((c) =>

@@ -101,10 +101,10 @@ export default function AsistenciaTabla({ dias, hoy, feriados, secciones }: { di
                   const e = f.dias[d] ?? null;
                   const futuro = d > hoy;
                   const m = f.manual[d];
-                  const titulo = `${Number(d.slice(8))}/${d.slice(5, 7)} · ${e ? TEXTO[e] : futuro ? "Todavía no" : "Sin registro"}${m ? ` · corregido a mano por ${m.usuario}${m.nota ? `: ${m.nota}` : ""}` : ""}`;
+                  const titulo = `${Number(d.slice(8))}/${d.slice(5, 7)} · ${futuro && e === "trabajo" ? "Servicio programado" : e ? TEXTO[e] : futuro ? "Todavía no" : "Sin registro"}${m ? ` · corregido a mano por ${m.usuario}${m.nota ? `: ${m.nota}` : ""}` : ""}`;
                   return (
                     <td key={d} className={finde(d) ? "finde" : ""}>
-                      <button type="button" className={`asis-c ${e ?? (futuro ? "futuro" : "vacio")}${m ? " manual" : ""}`} title={titulo} aria-label={`${f.nombre}, ${titulo}. Corregir`} onClick={(ev) => abrir(ev, f, d)} />
+                      <button type="button" className={`asis-c ${futuro && e === "trabajo" ? "programado" : e ?? (futuro ? "futuro" : "vacio")}${m ? " manual" : ""}`} title={titulo} aria-label={`${f.nombre}, ${titulo}. Corregir`} onClick={(ev) => abrir(ev, f, d)} />
                     </td>
                   );
                 })}
@@ -121,6 +121,7 @@ export default function AsistenciaTabla({ dias, hoy, feriados, secciones }: { di
         <span><i className="asis-c vacaciones" /> Vacaciones</span>
         <span><i className="asis-c descanso" /> Descanso</span>
         <span><i className="asis-c pendiente" /> Permiso por revisar</span>
+        <span><i className="asis-c programado" /> Programado</span>
         <span><i className="asis-c vacio" /> Sin registro</span>
         <span><i className="asis-c trabajo manual" /> Corregido a mano</span>
         <span><i className="asis-finde">S D</i> sábado, domingo y feriado</span>
