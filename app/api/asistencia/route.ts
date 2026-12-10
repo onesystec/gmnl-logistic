@@ -17,12 +17,12 @@ export async function POST(req: Request) {
   const nota = String(b?.nota ?? "").trim().slice(0, 200) || null;
   if (b?.estado == null) {
     await borrarAjuste(app, chofer, fecha);
-    await audit({ usuario: s.email, entidad: "asistencia", entidadId: `${app}:${chofer}`, accion: "quitar_correccion", antes: { fecha } });
+    await audit({ usuario: s.email, entidad: "asistencia", entidadId: `${app}:${chofer}`, accion: "borrar", antes: { fecha, correccion: "asistencia a mano" } });
     return NextResponse.json({ ok: true });
   }
   const estado = ESTADOS_MANUALES.find((e) => e === b.estado);
   if (!estado) return NextResponse.json({ error: "Estado no válido." }, { status: 400 });
   await guardarAjuste({ app, chofer, fecha, estado, nota, usuario: s.email });
-  await audit({ usuario: s.email, entidad: "asistencia", entidadId: `${app}:${chofer}`, accion: "corregir", despues: { fecha, estado, nota } });
+  await audit({ usuario: s.email, entidad: "asistencia", entidadId: `${app}:${chofer}`, accion: "editar", despues: { fecha, estado, nota, correccion: "asistencia a mano" } });
   return NextResponse.json({ ok: true });
 }
