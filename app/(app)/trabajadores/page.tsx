@@ -80,6 +80,7 @@ export default async function Trabajadores({ searchParams }: { searchParams: Pro
             <WorkerList items={items} puedeActivar acciones={
               <>
                 <Link className="btn ghost lv-btn" href="/trabajadores/importar" title="Importar trabajadores desde Excel"><Icono name="subir" size={16} /> Excel</Link>
+                <Link className="btn ghost lv-btn" href="/trabajadores/importar-appsheet" title="Completar fichas con datos, fotos y documentos de AppSheet"><Icono name="subir" size={16} /> AppSheet</Link>
                 <BotonPdf tipo="trabajadores" />
               </>
             } />
