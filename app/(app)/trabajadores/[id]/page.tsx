@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Icono, IconoDoc } from "@/components/Iconos";
+import { Icono, IconoDoc, Vacio } from "@/components/Iconos";
 import VisorDocumento from "@/components/VisorDocumento";
 import BotonBorrar from "@/components/BotonBorrar";
 import WorkerForm from "@/components/WorkerForm";
@@ -18,6 +18,9 @@ import AppsNiveles from "@/components/AppsNiveles";
 import { HUB_APPS } from "@/lib/hubApps";
 import { PLANTILLA_POR_PUESTO } from "@/lib/permisos";
 import { getWorkerApps, listPlantillas } from "@/lib/permisosDb";
+import { appsDeTrabajadores } from "@/lib/activacionDb";
+import FichaPestanas from "@/components/FichaPestanas";
+import PerteneceA from "@/components/PerteneceA";
 
 export const dynamic = "force-dynamic";
 
@@ -62,52 +65,118 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
   const w = await getWorker(id);
   if (!w) notFound();
   const user = w.email ? await getUser(w.email) : null;
-  const [plantillas, appsAcceso, docs, historial] = await Promise.all([listPlantillas(), getWorkerApps(w.id), listWorkerDocs(w.id), listWorkerHistorial(w.id)]);
+  const [plantillas, appsAcceso, docs, historial, appsOpTodas] = await Promise.all([listPlantillas(), getWorkerApps(w.id), listWorkerDocs(w.id), listWorkerHistorial(w.id), appsDeTrabajadores()]);
+  const appsOp = appsOpTodas.get(w.id) ?? [];
+  const docsConAviso = docs.filter((d) => { const e = docEstado(d.vence ?? null).estado; return e === "vencido" || e === "por_vencer"; }).length;
+  const subtitulo = [puestoNombre(w.puesto), w.area, w.empresa].filter(Boolean).join(" · ");
   const docPorTipo = new Map(docs.map((d) => [d.tipo, d]));
   const fechaTxt = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "—");
   const plantillaSugerida = PLANTILLA_POR_PUESTO[w.puesto] ?? "oficina";
   const msg = m ? MENSAJES[m] : undefined;
   const esYo = !!user && user.email.toLowerCase() === session.email.toLowerCase();
 
+  const datos = (
+    <div className="ficha-grid">
+      <section className="card ficha-bloque">
+        <h3><Icono name="persona" size={16} /> Datos personales</h3>
+        <dl className="ficha-dl">
+          <Dato l="Nombre" v={nombreCompleto(w)} full />
+          <Dato l="Codice fiscale" v={w.documento} />
+          <Dato l="Fecha de nacimiento" v={w.fechaNacimiento ? fechaTxt(w.fechaNacimiento) : null} />
+          <Dato l="Lugar de nacimiento" v={w.lugarNacimiento} />
+          <Dato l="Nacionalidad" v={w.nacionalidad} />
+          <Dato l="Dirección" v={w.direccion} full />
+        </dl>
+      </section>
+      <section className="card ficha-bloque">
+        <h3><Icono name="vehiculo" size={16} /> Datos laborales y contacto</h3>
+        <dl className="ficha-dl">
+          <Dato l="Puesto" v={puestoNombre(w.puesto)} />
+          <Dato l="Cargo" v={w.cargo} />
+          <Dato l="Área" v={w.area} />
+          <Dato l="Empresa" v={w.empresa} />
+          <Dato l="Teléfono" v={w.telefono} />
+          <Dato l="Correo" v={w.email} />
+          <Dato l="Vehículo habitual" v={w.vehiculoHabitual} />
+          <Dato l="Estado" v={w.activo ? "Activo" : "Inactivo"} />
+          <Dato l="Notas" v={w.notas} full />
+        </dl>
+      </section>
+    </div>
+  );
+
+  const historialTab = historial.length === 0 ? (
+    <Vacio icono="vacio">Sin movimientos todavía. Aquí aparecen los documentos que se reemplazan (con la fecha y quién lo hizo).</Vacio>
+  ) : (
+    <section className="card">
+      <ol className="linea-tiempo">
+        {historial.map((h, i) => (
+          <li key={i}>
+            <span className="lt-punto" />
+            <div>
+              <strong>{PERSONA_DOC_TIPOS.find((t) => t.tipo === h.tipo)?.nombre ?? h.tipo} reemplazado</strong>
+              <p className="muted">El anterior vencía el {fechaTxt(h.vence)}</p>
+              <small className="muted">{fechaTxt(h.archivadoEn)}{h.archivadoPor ? ` · ${h.archivadoPor}` : ""}</small>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+
   return (
     <>
       <main style={{ padding: 10 }}>
         <div className="veh-perfil">
-          <Link href="/trabajadores">← Volver a trabajadores</Link>
+          <Link href="/trabajadores">← Trabajadores</Link>
           {msg && <p className={msg.ok ? "ok" : "err"} role="status">{msg.texto}</p>}
-          <div className="veh-cabecera">
-            <div className="veh-foto grande">{w.tieneFoto ? <img src={`/api/trabajadores/${w.id}/foto`} alt="" /> : <Icono name="persona" size={56} strokeWidth={1.2} />}</div>
-            <div className="veh-cabecera-datos">
-              <h1 style={{ margin: "2px 0" }}>{nombreCompleto(w)}</h1>
-              <span className="muted">{puestoNombre(w.puesto)}{w.vehiculoHabitual ? ` · ${w.vehiculoHabitual}` : ""}</span>
+
+          <header className="card ficha-cabecera">
+            <div className="ficha-avatar">{w.tieneFoto ? <img src={`/api/trabajadores/${w.id}/foto`} alt="" /> : <Icono name="persona" size={44} strokeWidth={1.2} />}</div>
+            <div className="ficha-cab-datos">
+              <div className="ficha-cab-titulo">
+                <h1>{nombreCompleto(w)}</h1>
+                <span className={`veh-badge ${w.activo ? "veh-ok" : "veh-gris"}`}>{w.activo ? "Activo" : "Inactivo"}</span>
+              </div>
+              <span className="muted">{subtitulo || "Sin puesto"}{w.documento ? ` · CF ${w.documento}` : ""}</span>
               <div className="veh-chips">
-                {!w.activo && <span className="veh-badge veh-gris">Inactivo</span>}
+                {appsOp.includes("farmacia") && <span className="veh-badge c-farm">One Driver Salute</span>}
+                {appsOp.includes("trasporti") && <span className="veh-badge c-tras">ONE DRIVER Express</span>}
+                {appsOp.length === 0 && <span className="veh-badge veh-gris">Sin app asignada</span>}
+                <span className={`veh-badge ${user ? (user.activo ? "veh-ok" : "veh-mal") : "veh-gris"}`}>{user ? (user.activo ? "Con acceso a GMNL" : "Acceso desactivado") : "Sin acceso a GMNL"}</span>
+                {docsConAviso > 0 && <span className="veh-badge veh-aviso">{docsConAviso} documento(s) por revisar</span>}
                 {w.trasportiId && <span className="veh-badge veh-gris">Importado de Trasporti</span>}
               </div>
-              <div className="veh-botones">
-                <a className="btn ghost" href="#editar-perfil"><Icono name="editar" size={16} /> Editar</a>
-                <FotoTrabajador id={w.id} />
-                {w.tieneFoto && <BotonBorrar accion="trabajador_foto" id={w.id} etiqueta="🗑 Quitar foto" mensaje="¿Quitar la foto de esta persona? Esto no se puede deshacer." />}
-              </div>
             </div>
-          </div>
+            <div className="ficha-cab-botones">
+              <a className="btn ghost" href="#editar-perfil"><Icono name="editar" size={16} /> Editar</a>
+              <FotoTrabajador id={w.id} />
+              {w.tieneFoto && <BotonBorrar accion="trabajador_foto" id={w.id} etiqueta="🗑 Quitar foto" mensaje="¿Quitar la foto de esta persona? Esto no se puede deshacer." />}
+            </div>
+          </header>
 
-          <h2 className="veh-sec">Datos</h2>
-          <dl className="veh-datos card">
-            <dt>Codice fiscale</dt><dd>{w.documento ?? "—"}</dd>
-            <dt>Fecha de nacimiento</dt><dd>{fechaTxt(w.fechaNacimiento)}</dd>
-            <dt>Lugar de nacimiento</dt><dd>{w.lugarNacimiento ?? "—"}</dd>
-            <dt>Nacionalidad</dt><dd>{w.nacionalidad ?? "—"}</dd>
-            <dt>Dirección</dt><dd>{w.direccion ?? "—"}</dd>
-            <dt>Cargo</dt><dd>{w.cargo ?? "—"}</dd>
-            <dt>Área</dt><dd>{w.area ?? "—"}</dd>
-            <dt>Empresa</dt><dd>{w.empresa ?? "—"}</dd>
-            <dt>Teléfono</dt><dd>{w.telefono ?? "—"}</dd>
-            <dt>Correo</dt><dd>{w.email ?? "—"}</dd>
-          </dl>
+          <FichaPestanas clave={`trabajador-${w.id}`} pestanas={[
+            { id: "ficha", etiqueta: "Ficha", contenido: (
+              <div style={{ display: "grid", gap: 10 }}>
+                {datos}
+          <details className="card" id="editar-perfil">
+            <summary>Editar perfil</summary>
+            <div style={{ marginTop: 12 }}><WorkerForm worker={w} /></div>
+          </details>
+          <section className="card" style={{ display: "grid", gap: 8 }}>
+            <strong>Dar de baja o eliminar</strong>
+            <p className="muted" style={{ margin: 0 }}>«Archivar» lo deja inactivo, le quita el acceso y lo desactiva en Trasporti y Farmacia (no borra nada). «Eliminar definitivamente» no se puede deshacer y no se permite si sigue activo en alguna de esas apps.</p>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <BotonBorrar accion="trabajador_archivar" id={w.id} etiqueta="Archivar (dar de baja)" mensaje={`¿Archivar a ${nombreCompleto(w)}? Quedará inactivo${user ? ", sin acceso" : ""} y se desactivará en Trasporti y Farmacia.`} />
+              <BotonBorrar accion="trabajador_eliminar" id={w.id} peligro etiqueta="Eliminar definitivamente…" volver="/trabajadores" escribir={nombreCompleto(w)} mensaje={`Esto no se puede deshacer.\nSe borrará a ${nombreCompleto(w)}${user ? " y su acceso (usuario)" : ""}.`} />
+            </div>
+          </section>
 
-          <h2 className="veh-sec">Documentos</h2>
-          <p className="muted" style={{ margin: 0 }}>Datos personales sensibles: solo la administración puede ver los archivos, y cada vez que se abren queda anotado en Actividad.</p>
+              </div>
+            ) },
+            { id: "documentos", etiqueta: "Documentos", contador: docs.length, aviso: docsConAviso > 0, contenido: (
+              <div style={{ display: "grid", gap: 8 }}>
+                <p className="muted" style={{ margin: 0 }}>Datos personales sensibles: solo la administración puede ver los archivos, y cada vez que se abren queda anotado en Actividad.</p>
           {PERSONA_DOC_TIPOS.map(({ tipo, nombre, sinVencimiento }) => {
             const d = docPorTipo.get(tipo);
             const e = docEstado(d?.vence ?? null);
@@ -136,16 +205,50 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
               </details>
             );
           })}
-          {historial.length > 0 && (
-            <details className="card">
-              <summary>Historial de documentos reemplazados ({historial.length})</summary>
-              <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
-                {historial.map((h, i) => <li key={i}>{h.tipo}: venció {fechaTxt(h.vence)} — reemplazado el {fechaTxt(h.archivadoEn)}{h.archivadoPor ? ` por ${h.archivadoPor}` : ""}</li>)}
-              </ul>
-            </details>
-          )}
 
-          <h2 className="veh-sec">Acceso a la app</h2>
+              </div>
+            ) },
+            { id: "historial", etiqueta: "Historial", contador: historial.length || undefined, contenido: historialTab },
+            { id: "apps", etiqueta: "Apps", contenido: (
+              <div style={{ display: "grid", gap: 10 }}>
+                <section className="card" style={{ display: "grid", gap: 10 }}>
+                  <h3 style={{ margin: 0, fontSize: 15 }}>Pertenece a</h3>
+                  <div className="pertenece">
+                    <div className={`pertenece-app ${appsOp.includes("farmacia") ? "si" : ""}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src="/apps/farmacia.png" alt="" /><div><strong>One Driver Salute</strong><span>{appsOp.includes("farmacia") ? "Sí aparece" : "No aparece"}</span></div>
+                    </div>
+                    <div className={`pertenece-app ${appsOp.includes("trasporti") ? "si" : ""}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src="/apps/trasporti.png" alt="" /><div><strong>ONE DRIVER Express</strong><span>{appsOp.includes("trasporti") ? "Sí aparece" : "No aparece"}</span></div>
+                    </div>
+                  </div>
+                  <p className="muted" style={{ margin: 0 }}>Para cambiarlo, elige una opción: verás un resumen y nada cambia hasta que confirmes.</p>
+                  <PerteneceA entidad="trabajadores" id={w.id} />
+                </section>
+          <section className="card" style={{ display: "grid", gap: 12 }}>
+            <form method="post" action="/api/trabajadores" style={{ display: "grid", gap: 10 }}>
+              <input type="hidden" name="accion" value="apps" />
+              <input type="hidden" name="id" value={w.id} />
+              <p className="muted" style={{ margin: 0 }}>A qué aplicaciones tiene acceso y con qué nivel. Cada app consulta al hub su propio personal.</p>
+              <AppsNiveles apps={HUB_APPS.map((x) => ({ id: x.id, nombre: x.nombre }))} inicial={appsAcceso as Record<string, string>} />
+              <div><button type="submit">Guardar aplicaciones</button></div>
+            </form>
+            <form method="post" action="/api/trabajadores" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+              <input type="hidden" name="accion" value="aplicar_plantilla" />
+              <input type="hidden" name="id" value={w.id} />
+              <label>Aplicar un perfil
+                <select name="plantilla" defaultValue={plantillaSugerida}>
+                  {plantillas.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                </select>
+              </label>
+              <button className="ghost" type="submit">Aplicar perfil</button>
+            </form>
+          </section>
+
+              </div>
+            ) },
+            { id: "acceso", etiqueta: "Acceso a GMNL", contenido: (
           <section className="card" style={{ display: "grid", gap: 10 }}>
             {!user ? (
               <form method="post" action="/api/trabajadores" style={{ display: "grid", gap: 10 }}>
@@ -203,48 +306,19 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             )}
           </section>
 
-          <h2 className="veh-sec">Aplicaciones</h2>
-          <section className="card" style={{ display: "grid", gap: 12 }}>
-            <form method="post" action="/api/trabajadores" style={{ display: "grid", gap: 10 }}>
-              <input type="hidden" name="accion" value="apps" />
-              <input type="hidden" name="id" value={w.id} />
-              <p className="muted" style={{ margin: 0 }}>A qué aplicaciones tiene acceso y con qué nivel. Cada app consulta al hub su propio personal.</p>
-              <AppsNiveles apps={HUB_APPS.map((x) => ({ id: x.id, nombre: x.nombre }))} inicial={appsAcceso as Record<string, string>} />
-              <div><button type="submit">Guardar aplicaciones</button></div>
-            </form>
-            <form method="post" action="/api/trabajadores" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
-              <input type="hidden" name="accion" value="aplicar_plantilla" />
-              <input type="hidden" name="id" value={w.id} />
-              <label>Aplicar un perfil
-                <select name="plantilla" defaultValue={plantillaSugerida}>
-                  {plantillas.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
-                </select>
-              </label>
-              <button className="ghost" type="submit">Aplicar perfil</button>
-            </form>
-          </section>
-
-          <h2 className="veh-sec">Perfil</h2>
-          <dl className="veh-datos card">
-            <dt>Teléfono</dt><dd>{w.telefono ?? "—"}</dd>
-            <dt>Correo</dt><dd>{w.email ?? "—"}</dd>
-            <dt>Vehículo habitual</dt><dd>{w.vehiculoHabitual ?? "—"}</dd>
-            <dt>Notas</dt><dd>{w.notas ?? "—"}</dd>
-          </dl>
-          <details className="card" id="editar-perfil">
-            <summary>Editar perfil</summary>
-            <div style={{ marginTop: 12 }}><WorkerForm worker={w} /></div>
-          </details>
-          <section className="card" style={{ display: "grid", gap: 8 }}>
-            <strong>Dar de baja o eliminar</strong>
-            <p className="muted" style={{ margin: 0 }}>«Archivar» lo deja inactivo, le quita el acceso y lo desactiva en Trasporti y Farmacia (no borra nada). «Eliminar definitivamente» no se puede deshacer y no se permite si sigue activo en alguna de esas apps.</p>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <BotonBorrar accion="trabajador_archivar" id={w.id} etiqueta="Archivar (dar de baja)" mensaje={`¿Archivar a ${nombreCompleto(w)}? Quedará inactivo${user ? ", sin acceso" : ""} y se desactivará en Trasporti y Farmacia.`} />
-              <BotonBorrar accion="trabajador_eliminar" id={w.id} peligro etiqueta="Eliminar definitivamente…" volver="/trabajadores" escribir={nombreCompleto(w)} mensaje={`Esto no se puede deshacer.\nSe borrará a ${nombreCompleto(w)}${user ? " y su acceso (usuario)" : ""}.`} />
-            </div>
-          </section>
+            ) },
+          ]} />
         </div>
       </main>
     </>
+  );
+}
+
+function Dato({ l, v, full }: { l: string; v: string | null | undefined; full?: boolean }) {
+  return (
+    <div className={full ? "ficha-dato completo" : "ficha-dato"}>
+      <dt>{l}</dt>
+      <dd>{v || "—"}</dd>
+    </div>
   );
 }

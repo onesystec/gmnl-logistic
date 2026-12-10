@@ -60,7 +60,12 @@ export default function WorkerList({ items, puedeActivar = false }: { items: Wor
   ];
 
   const columnas: Columna<Item>[] = [
-    { id: "nombre", titulo: "Nombre", celda: (w) => <strong>{w.nombre}</strong> },
+    { id: "nombre", titulo: "Trabajador", celda: (w) => (
+      <span className="lista-persona">
+        <span className="lista-avatar">{w.tieneFoto ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={`/api/trabajadores/${w.id}/foto`} alt="" loading="lazy" /> : <Icono name="persona" size={18} strokeWidth={1.4} />}</span>
+        <span><strong>{w.nombre}</strong><small>{w.contacto || "Sin contacto"}</small></span>
+      </span>
+    ) },
     { id: "puesto", titulo: "Puesto", celda: (w) => w.puesto },
     { id: "area", titulo: "Área", celda: (w) => w.area ?? "—" },
     { id: "empresa", titulo: "Empresa", celda: (w) => w.empresa ?? "—" },

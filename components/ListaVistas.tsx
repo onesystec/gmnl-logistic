@@ -27,7 +27,7 @@ const ICONO_VISTA: Record<VistaId, string> = { tarjetas: "vista_tarjetas", cuadr
 // La selección y la barra de activación masiva funcionan igual en todas las vistas.
 export default function ListaVistas<T extends ItemBase>(p: Props<T>) {
   const router = useRouter();
-  const [vista, setVista] = useState<VistaId>("tarjetas");
+  const [vista, setVista] = useState<VistaId>("lista"); // por defecto, la tabla con la foto al lado (como Krezka Gestión)
   const [q, setQ] = useState("");
   const [valores, setValores] = useState<Record<string, string>>({});
   const [orden, setOrden] = useState("");

@@ -436,3 +436,117 @@ a.card:hover, .card:has(> a:only-child):hover { box-shadow: 0 6px 18px rgb(0 0 0
 /* El panel de Configuración se abre desde el menú: conserva sus colores normales. */
 :root .sidebar .config-panel, :root .sidebar .config-panel .ghost, :root .sidebar .config-panel strong { color: var(--ink); }
 :root .sidebar .config-panel .muted { color: var(--muted); }
+
+/* ================= Inicio de sesión: pantalla dividida (marca a la izquierda, acceso a la derecha) ================= */
+.acceso { min-height: 100vh; display: grid; grid-template-columns: 1.1fr 1fr; background: var(--bg); }
+.acceso-marca {
+  position: relative; overflow: hidden; color: #e8f0fa; padding: 36px 44px; display: flex; flex-direction: column; gap: 28px; justify-content: space-between;
+  background: radial-gradient(circle at 30% 20%, #1d4f86 0%, transparent 55%), radial-gradient(circle at 80% 90%, #123a66 0%, transparent 50%), linear-gradient(160deg, #0b2a4a 0%, #071a2f 100%);
+}
+.acceso-marca::before { /* cuadrícula muy suave de fondo */
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .07;
+  background-image: linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px); background-size: 36px 36px;
+}
+.acceso-marca > * { position: relative; }
+.acceso-marca-top { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 18px; letter-spacing: .02em; }
+.acceso-marca-top img { border-radius: 10px; background: #fff; }
+.acceso-texto h2 { margin: 0 0 8px; font-size: 28px; line-height: 1.2; color: #fff; }
+.acceso-texto p { margin: 0 0 14px; color: #b9cbe0; max-width: 460px; font-size: 15px; }
+.acceso-texto ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.acceso-texto li { display: flex; gap: 10px; align-items: center; color: #dbe6f3; }
+.acceso-texto li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #5fb0ff; box-shadow: 0 0 0 4px rgba(95, 176, 255, .18); flex: none; }
+
+/* El «hub»: GMNL en el centro y las apps alrededor */
+.hub { position: relative; width: min(340px, 80%); aspect-ratio: 1; align-self: center; }
+.hub-lineas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hub-lineas path { stroke: #5fb0ff; stroke-width: 1.6; stroke-dasharray: 5 7; opacity: .75; animation: hub-flujo 1.6s linear infinite; }
+.hub-orbita { stroke: rgba(255, 255, 255, .16); stroke-width: 1; }
+.hub-orbita.tenue { stroke: rgba(255, 255, 255, .08); }
+@keyframes hub-flujo { to { stroke-dashoffset: -24; } }
+.hub-centro {
+  position: absolute; left: 50%; top: 50%; width: 30%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: #fff; padding: 12%;
+  box-shadow: 0 0 0 8px rgba(95, 176, 255, .18), 0 0 40px rgba(95, 176, 255, .45); display: grid; place-items: center;
+}
+.hub-centro img { width: 100%; height: 100%; object-fit: contain; }
+.hub-nodo { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 6px; width: 120px; text-align: center; animation: hub-flotar 5s ease-in-out infinite; }
+.hub-nodo img { width: 54px; height: 54px; border-radius: 14px; background: #fff; padding: 4px; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); object-fit: contain; }
+.hub-nodo span { font-size: 12px; font-weight: 600; color: #dbe6f3; background: rgba(7, 26, 47, .7); padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.hub-nodo.n1 { left: 16.25%; top: 16.25%; }
+.hub-nodo.n2 { left: 83.75%; top: 16.25%; animation-delay: -1.2s; }
+.hub-nodo.n3 { left: 16.25%; top: 83.75%; animation-delay: -2.4s; }
+.hub-nodo.n4 { left: 83.75%; top: 83.75%; animation-delay: -3.6s; }
+@keyframes hub-flotar { 0%, 100% { margin-top: 0; } 50% { margin-top: -6px; } }
+@media (prefers-reduced-motion: reduce) { .hub-lineas path, .hub-nodo { animation: none; } }
+
+/* Lado derecho */
+.acceso-form-lado { display: grid; place-items: center; padding: 32px 24px; position: relative; }
+.acceso-form { width: min(400px, 100%); display: flex; flex-direction: column; gap: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 32px 28px; box-shadow: 0 10px 40px rgba(11, 42, 74, .08); }
+.acceso-form h1 { font-size: 26px; }
+.acceso-form label { font-size: 13px; font-weight: 600; color: var(--ink); gap: 6px; }
+.acceso-form input { padding: 11px 12px; border-radius: 10px; font-size: 15px; }
+.acceso-form input:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent); }
+.acceso-boton { padding: 12px; font-size: 15px; font-weight: 700; border-radius: 10px; margin-top: 4px; }
+.acceso-boton:hover { filter: brightness(1.12); }
+.acceso-error { background: color-mix(in srgb, var(--bad) 12%, transparent); border-radius: 8px; padding: 8px 10px; font-weight: 600; }
+.acceso-pie { margin: 0; font-size: 12px; text-align: center; }
+.acceso-firma { position: absolute; bottom: 14px; margin: 0; font-size: 12px; }
+.acceso-logo-movil { display: none; }
+@media (max-width: 900px) {
+  .acceso { grid-template-columns: 1fr; }
+  .acceso-marca { padding: 20px; gap: 14px; }
+  .acceso-marca .hub, .acceso-texto ul, .acceso-texto p { display: none; }
+  .acceso-texto h2 { font-size: 20px; }
+  .acceso-form-lado { place-items: start center; padding: 20px 14px 48px; }
+  .acceso-form { padding: 22px 18px; }
+}
+
+/* ================= Fichas de trabajador y vehículo (estilo Krezka Gestión): cabecera con foto + pestañas ================= */
+.ficha-cabecera { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; padding: 18px !important; border-radius: 14px; }
+.ficha-avatar { width: 96px; height: 96px; border-radius: 50%; overflow: hidden; flex: none; display: grid; place-items: center; color: var(--muted);
+  background: linear-gradient(135deg, var(--bg), var(--line)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 14%, transparent); }
+.ficha-avatar img, .ficha-foto-veh img { width: 100%; height: 100%; object-fit: cover; }
+.ficha-foto-veh { width: 168px; height: 112px; border-radius: 12px; overflow: hidden; flex: none; display: grid; place-items: center; color: var(--muted); background: linear-gradient(135deg, var(--bg), var(--line)); }
+.ficha-cab-datos { flex: 1 1 260px; min-width: 0; display: grid; gap: 4px; }
+.ficha-cab-titulo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ficha-cab-titulo h1 { margin: 0; font-size: 22px; }
+.ficha-cab-botones { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; align-self: flex-start; }
+.ficha-tabs { display: flex; gap: 4px; overflow-x: auto; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; }
+.ficha-tabs button { flex: none; display: inline-flex; align-items: center; gap: 6px; background: transparent; color: var(--muted); border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; position: relative; }
+.ficha-tabs button:hover { background: color-mix(in srgb, var(--primary) 8%, transparent); color: var(--ink); }
+.ficha-tabs button.activa { background: var(--primary); color: var(--on-primary); }
+.ficha-tab-n { font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, currentColor 18%, transparent); }
+.ficha-tab-aviso { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+.ficha-panel[hidden] { display: none; }
+.ficha-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 10px; align-items: start; }
+.ficha-bloque { padding: 16px !important; }
+.ficha-bloque h3 { margin: 0 0 12px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+.ficha-dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin: 0; }
+.ficha-dato { min-width: 0; }
+.ficha-dato.completo { grid-column: 1 / -1; }
+.ficha-dato dt { font-size: 12px; color: var(--muted); }
+.ficha-dato dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; white-space: pre-wrap; }
+.linea-tiempo { list-style: none; margin: 0; padding: 4px 2px; display: grid; }
+.linea-tiempo li { position: relative; display: flex; gap: 12px; padding-bottom: 16px; }
+.linea-tiempo li:last-child { padding-bottom: 0; }
+.linea-tiempo li:not(:last-child)::before { content: ""; position: absolute; left: 5px; top: 16px; bottom: 0; width: 1px; background: var(--line); }
+.lt-punto { width: 11px; height: 11px; border-radius: 50%; background: var(--primary); margin-top: 5px; flex: none; box-shadow: 0 0 0 4px var(--panel); }
+.linea-tiempo p { margin: 2px 0 0; }
+.pertenece { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.pertenece-app { display: flex; gap: 10px; align-items: center; padding: 10px; border: 1.5px dashed var(--line); border-radius: 12px; opacity: .75; }
+.pertenece-app.si { border-style: solid; border-color: var(--ok); opacity: 1; background: color-mix(in srgb, var(--ok) 7%, transparent); }
+.pertenece-app img { width: 40px; height: 40px; border-radius: 10px; background: #fff; object-fit: contain; flex: none; }
+.pertenece-app div { display: grid; }
+.pertenece-app span { font-size: 12px; color: var(--muted); }
+.pertenece-app.si span { color: var(--ok); font-weight: 600; }
+@media (max-width: 700px) {
+  .ficha-cabecera { flex-direction: column; align-items: flex-start; }
+  .ficha-dl { grid-template-columns: 1fr; }
+  .ficha-foto-veh { width: 100%; height: 160px; }
+}
+
+/* Lista: foto al lado del nombre (como Krezka Gestión) */
+.lista-persona { display: inline-flex; align-items: center; gap: 10px; }
+.lista-avatar { width: 34px; height: 34px; border-radius: 50%; overflow: hidden; flex: none; display: grid; place-items: center; color: var(--muted); background: linear-gradient(135deg, var(--bg), var(--line)); }
+.lista-avatar.veh { border-radius: 8px; width: 48px; }
+.lista-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.lista-persona small { display: block; color: var(--muted); font-weight: 400; font-size: 11px; }

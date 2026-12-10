@@ -7,7 +7,7 @@ import { dbEnabled } from "@/lib/db";
 import { leerPosiciones } from "@/lib/gps";
 import { DOC_TIPOS, docEstado, movimiento, MOVIMIENTO_TEXTO, type DocEstado } from "@/lib/vehicles";
 import { getVehicle, listHistorial } from "@/lib/vehiclesDb";
-import { Icono, IconoDoc } from "@/components/Iconos";
+import { Icono, IconoDoc, Vacio } from "@/components/Iconos";
 import VisorDocumento from "@/components/VisorDocumento";
 import BotonBorrar from "@/components/BotonBorrar";
 import FotoVehiculo from "@/components/FotoVehiculo";
@@ -19,6 +19,8 @@ import { diasRango, hoyRoma, odometroEstimado, resumenKm, sumarDias } from "@/li
 import { kmDeVehiculo, leerKmBase } from "@/lib/kmDb";
 import { getAssignment } from "@/lib/assignDb";
 import { GPS_PROVEEDORES, HUB_APPS } from "@/lib/hubApps";
+import FichaPestanas from "@/components/FichaPestanas";
+import PerteneceA from "@/components/PerteneceA";
 
 export const dynamic = "force-dynamic";
 
@@ -92,6 +94,8 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
   const movClase = { en_marcha: "veh-ok", parado: "veh-aviso", sin_senal: "veh-mal", sin_gps: "veh-gris" }[mov];
   const docsPorTipo = new Map(v.docs.map((d) => [d.tipo, d]));
   const titulo = [v.marca, v.modelo].filter(Boolean).join(" ") || "Vehículo sin modelo";
+  const docsConAviso = v.docs.filter((d) => { const e = docEstado(d.vence ?? null).estado; return e === "vencido" || e === "por_vencer"; }).length;
+  const estaEn = (app: "farmacia" | "trasporti") => Boolean(asignacion[app]?.ver);
   const serviceVencido = v.proximoServiceKm != null && v.kmRegistrados != null && v.kmRegistrados >= v.proximoServiceKm;
 
   return (
@@ -99,40 +103,43 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
       <FlotaTabs active="lista" />
       <main style={{ padding: 10 }}>
         <div className="veh-perfil">
-          <Link href="/flota">← Volver a la lista</Link>
+          <Link href="/flota">← Flota</Link>
           {msg && <p className={msg.ok ? "ok" : "err"} role="status">{msg.texto}</p>}
 
-          {(v.codigo || v.empresa || v.estado) && (
-            <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-              {[v.codigo, v.empresa, v.estado ? ESTADO_TEXTO[v.estado] : null].filter(Boolean).join(" · ")}{v.estadoNota ? ` — ${v.estadoNota}` : ""}
-            </p>
-          )}
-          <div className="veh-chips">
-            {HUB_APPS.filter((a) => asignacion[a.id].ver).map((a) => <span key={a.id} className="veh-badge veh-gris">{a.nombre}: {asignacion[a.id].editar ? "Ver y editar" : "Ver"}</span>)}
-            <span className={`veh-badge ${pos || v.gpsProvider ? "veh-ok" : "veh-gris"}`}>{pos ? `GPS ${pos.provider} · ${MOVIMIENTO_TEXTO[mov]}` : v.gpsProvider ? `GPS ${v.gpsProvider}` : "Sin GPS"}</span>
-          </div>
-          <div className="veh-cabecera">
-            <div className="veh-foto grande">{v.tieneFoto ? <img src={`/api/vehiculos/${v.id}/foto`} alt="" /> : <Icono name="vehiculo" size={56} strokeWidth={1.2} />}</div>
-            <div className="veh-cabecera-datos">
-              <span className="veh-placa">{v.placaPendiente ? "Placa pendiente" : v.targa}</span>
-              {v.placaPendiente && <span className="veh-badge veh-aviso">Edita la placa cuando la tengas (guardada como {v.targa})</span>}
-              <h1 style={{ margin: "2px 0" }}>{titulo}</h1>
-              <div className="muted">
-                {[v.tipo, v.anio, v.combustible].filter(Boolean).join(" · ") || "Sin datos"}
-                {!v.activo && " · de baja"}
+          <header className="card ficha-cabecera">
+            <div className="ficha-foto-veh">{v.tieneFoto ? <img src={`/api/vehiculos/${v.id}/foto`} alt="" /> : <Icono name="vehiculo" size={52} strokeWidth={1.2} />}</div>
+            <div className="ficha-cab-datos">
+              <div className="ficha-cab-titulo">
+                <span className="veh-placa">{v.placaPendiente ? "Placa pendiente" : v.targa}</span>
+                <h1>{titulo}</h1>
+                {v.estado && <span className={`veh-badge ${v.estado === "activo" ? "veh-ok" : v.estado === "en_mecanica" ? "veh-mal" : v.estado === "prestamo" ? "veh-aviso" : "veh-gris"}`}>{ESTADO_TEXTO[v.estado]}</span>}
+                {!v.activo && <span className="veh-badge veh-gris">De baja</span>}
               </div>
-              <div className="muted">{choferHoy ? <>Hoy lo maneja <b>{choferHoy}</b></> : "Libre hoy"}</div>
-              {puedeEditar && (
-                <div className="veh-botones">
-                  <a className="btn ghost" href="#editar-datos"><Icono name="editar" size={16} /> Editar</a>
-                  <FotoVehiculo id={v.id} />
-                  {session.role === "admin" && v.tieneFoto && <BotonBorrar accion="foto" id={v.id} etiqueta="🗑 Quitar foto" mensaje="¿Quitar la foto de este vehículo? Esto no se puede deshacer." />}
-                </div>
-              )}
+              {v.placaPendiente && <span className="veh-badge veh-aviso">Edita la placa cuando la tengas (guardada como {v.targa})</span>}
+              <span className="muted">{[v.codigo, v.empresa, v.tipo, v.anio, v.combustible].filter(Boolean).join(" · ") || "Sin datos"}{v.estadoNota ? ` — ${v.estadoNota}` : ""}</span>
+              <span className="muted">{choferHoy ? <>Hoy lo maneja <b>{choferHoy}</b></> : "Libre hoy"}</span>
+              <div className="veh-chips">
+                {estaEn("farmacia") && <span className="veh-badge c-farm">One Driver Salute</span>}
+                {estaEn("trasporti") && <span className="veh-badge c-tras">ONE DRIVER Express</span>}
+                {!estaEn("farmacia") && !estaEn("trasporti") && <span className="veh-badge veh-gris">Sin app asignada</span>}
+                <span className={`veh-badge ${pos || v.gpsProvider ? "veh-ok" : "veh-gris"}`}>{pos ? `GPS ${pos.provider} · ${MOVIMIENTO_TEXTO[mov]}` : v.gpsProvider ? `GPS ${v.gpsProvider}` : "Sin GPS"}</span>
+                {docsConAviso > 0 && <span className="veh-badge veh-aviso">{docsConAviso} documento(s) por revisar</span>}
+                {serviceVencido && <span className="veh-badge veh-mal">Service vencido</span>}
+              </div>
             </div>
-          </div>
+            {puedeEditar && (
+              <div className="ficha-cab-botones">
+                <a className="btn ghost" href="#editar-datos"><Icono name="editar" size={16} /> Editar</a>
+                <FotoVehiculo id={v.id} />
+                {session.role === "admin" && v.tieneFoto && <BotonBorrar accion="foto" id={v.id} etiqueta="🗑 Quitar foto" mensaje="¿Quitar la foto de este vehículo? Esto no se puede deshacer." />}
+              </div>
+            )}
+          </header>
 
-          <h2 className="veh-sec">Este mes</h2>
+          <FichaPestanas clave={`vehiculo-${v.id}`} pestanas={[
+            { id: "resumen", etiqueta: "Resumen", contenido: (
+              <div style={{ display: "grid", gap: 10 }}>
+                <h2 className="veh-sec">Este mes</h2>
           <div className="veh-numeros">
             <div><b>{trasporti ? delMes.length : "—"}</b><span>servicios</span></div>
             <div><b>{kmTodo.length ? nkm(resKm.mes) : "—"}</b><span>km recorridos</span></div>
@@ -141,7 +148,9 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
           </div>
           {!trasporti && <p className="muted" style={{ margin: 0 }}>Servicios, horas y choferes llegan de Trasporti, que aún no está conectado. Los km vienen de OneTrack.</p>}
 
-          <h2 className="veh-sec">Posición GPS</h2>
+                <div className="ficha-grid">
+                  <div style={{ display: "grid", gap: 6, alignContent: "start" }}>
+                    <h2 className="veh-sec">Posición GPS</h2>
           <div className="card" style={{ display: "grid", gap: 6 }}>
             <span><span className={`veh-badge ${movClase}`}>{MOVIMIENTO_TEXTO[mov]}</span></span>
             {pos ? (
@@ -158,7 +167,9 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             )}
           </div>
 
-          <h2 className="veh-sec">Kilómetros (OneTrack)</h2>
+                  </div>
+                  <div style={{ display: "grid", gap: 6, alignContent: "start" }}>
+                    <h2 className="veh-sec">Kilómetros (OneTrack)</h2>
           <div className="card" style={{ display: "grid", gap: 10 }}>
             {kmTodo.length === 0 ? (
               <span className="muted">Todavía no hay km guardados para esta matrícula. Se llenan al sincronizar con OneTrack (Flota → Kilómetros).</span>
@@ -193,7 +204,113 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             )}
           </div>
 
-          <h2 className="veh-sec">Aplicaciones y GPS</h2>
+                  </div>
+                </div>
+              </div>
+            ) },
+            { id: "documentos", etiqueta: "Documentos", contador: v.docs.length, aviso: docsConAviso > 0, contenido: (
+              <div style={{ display: "grid", gap: 8 }}>
+          {DOC_TIPOS.map(({ tipo, nombre }) => {
+            const d = docsPorTipo.get(tipo);
+            const e = docEstado(d?.vence ?? null);
+            return (
+              <details key={tipo} className={d ? "veh-doc" : "veh-doc vacio"}>
+                <summary>
+                  <IconoDoc tipo={tipo} />
+                  <span className="veh-doc-nombre">{nombre}{d?.numero ? <small className="muted"> · {d.numero}</small> : null}</span>
+                  <span className="muted">{d ? (d.vence ? `vence ${fecha(d.vence)}` : tipo === "libretto" ? "sin vencimiento" : "—") : "sin cargar"}</span>
+                  {d && (tipo === "libretto" && !d.vence ? <span className="veh-badge veh-ok">Sin vencimiento</span> : <span className={`veh-badge ${ETIQUETA[e.estado].clase}`}>{ETIQUETA[e.estado].texto(e.dias)}</span>)}
+                  {d?.tieneArchivo && <span title={d.nombreOriginal ?? ""}><Icono name="clip" size={16} /></span>}
+                </summary>
+                <div style={{ marginTop: 8 }}>
+                  {d?.tieneArchivo && (
+                    <VisorDocumento src={`/api/vehiculos/${v.id}/documento/${tipo}`} esPdf={Boolean(d.esPdf)} tieneMiniatura={Boolean(d.tieneMiniatura)} titulo={nombre} />
+                  )}
+                  {session.role === "admin" && d && (
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                      {d.tieneArchivo && <BotonBorrar accion="archivo_doc" id={v.id} tipo={tipo} etiqueta="🗑 Quitar archivo" discreto mensaje={`¿Quitar el archivo de «${nombre}»? Se conservan la fecha y el número. Esto no se puede deshacer.`} />}
+                      <BotonBorrar accion="documento" id={v.id} tipo={tipo} etiqueta="🗑 Borrar documento" discreto mensaje={`¿Borrar «${nombre}» completo (fecha, número y archivo)? Esto no se puede deshacer.`} />
+                    </div>
+                  )}
+                  {puedeEditar ? (
+                    <FormDocumento vehicleId={v.id} tipo={tipo} esSeguro={tipo === "seguro"} esLibretto={tipo === "libretto"} vence={d?.vence ?? ""} numero={d?.numero ?? ""} inicio={d?.inicio ?? ""} tieneDoc={false} />
+                  ) : <p className="muted">Tu rol solo permite ver.</p>}
+                </div>
+              </details>
+            );
+          })}
+
+
+              </div>
+            ) },
+            { id: "historial", etiqueta: "Historial", contenido: (
+              <div style={{ display: "grid", gap: 10 }}>
+                <h2 className="veh-sec">Últimos servicios</h2>
+          {!trasporti ? (
+            <p className="muted">Trasporti aún no está conectado: no hay servicios que mostrar.</p>
+          ) : misServicios.length === 0 ? (
+            <p className="muted">Sin servicios recientes con este vehículo (Trasporti entrega solo los últimos días).</p>
+          ) : (
+            <div className="veh-tabla">
+              <table>
+                <thead><tr><th>Fecha</th><th>Chofer</th><th>Servicio</th><th>Km</th><th>Duración</th></tr></thead>
+                <tbody>
+                  {misServicios.slice(0, 15).map((x) => (
+                    <tr key={`${x.servicioId}-${x.desde}`}>
+                      <td>{x.desde.slice(8, 10)}/{x.desde.slice(5, 7)}</td>
+                      <td>{(x.choferId != null ? nombreChofer.get(String(x.choferId)) : null) ?? "—"}</td>
+                      <td>{String(x.servicioId)}</td>
+                      <td>—</td>
+                      <td>{duracion(x.desde, x.hasta)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+                <h2 className="veh-sec">Documentos reemplazados</h2>
+                {historial.length === 0 ? (
+                  <Vacio icono="vacio">Todavía no se ha reemplazado ningún documento de este vehículo.</Vacio>
+                ) : (
+                  <section className="card">
+                    <ol className="linea-tiempo">
+                      {historial.map((h, i) => (
+                        <li key={i}>
+                          <span className="lt-punto" />
+                          <div>
+                            <strong>{DOC_TIPOS.find((t) => t.tipo === h.tipo)?.nombre ?? h.tipo} reemplazado</strong>
+                            <p className="muted">El anterior vencía el {fecha(h.vence)}{h.numero ? ` · Nº ${h.numero}` : ""}</p>
+                            <small className="muted">{fecha(h.archivadoEn)}{h.archivadoPor ? ` · ${h.archivadoPor}` : ""}</small>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
+                )}
+              </div>
+            ) },
+            { id: "apps", etiqueta: "Apps y GPS", contenido: (
+              <div style={{ display: "grid", gap: 10 }}>
+                <section className="card" style={{ display: "grid", gap: 10 }}>
+                  <h3 style={{ margin: 0, fontSize: 15 }}>Pertenece a</h3>
+                  <div className="pertenece">
+                    <div className={`pertenece-app ${estaEn("farmacia") ? "si" : ""}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src="/apps/farmacia.png" alt="" /><div><strong>One Driver Salute</strong><span>{estaEn("farmacia") ? "Sí aparece" : "No aparece"}</span></div>
+                    </div>
+                    <div className={`pertenece-app ${estaEn("trasporti") ? "si" : ""}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src="/apps/trasporti.png" alt="" /><div><strong>ONE DRIVER Express</strong><span>{estaEn("trasporti") ? "Sí aparece" : "No aparece"}</span></div>
+                    </div>
+                  </div>
+                  {session.role === "admin" && (
+                    <>
+                      <p className="muted" style={{ margin: 0 }}>Para cambiarlo, elige una opción: verás un resumen y nada cambia hasta que confirmes.</p>
+                      <PerteneceA entidad="vehiculos" id={v.id} />
+                    </>
+                  )}
+                </section>
           <form method="post" action="/api/vehiculos" className="card" style={{ display: "grid", gap: 10 }}>
             <input type="hidden" name="accion" value="asignar" />
             <input type="hidden" name="id" value={v.id} />
@@ -238,47 +355,10 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             {puedeEditar && <div><button type="submit">Guardar aplicaciones y GPS</button></div>}
           </form>
 
-          <h2 className="veh-sec">Documentos</h2>
-          {DOC_TIPOS.map(({ tipo, nombre }) => {
-            const d = docsPorTipo.get(tipo);
-            const e = docEstado(d?.vence ?? null);
-            return (
-              <details key={tipo} className={d ? "veh-doc" : "veh-doc vacio"}>
-                <summary>
-                  <IconoDoc tipo={tipo} />
-                  <span className="veh-doc-nombre">{nombre}{d?.numero ? <small className="muted"> · {d.numero}</small> : null}</span>
-                  <span className="muted">{d ? (d.vence ? `vence ${fecha(d.vence)}` : tipo === "libretto" ? "sin vencimiento" : "—") : "sin cargar"}</span>
-                  {d && (tipo === "libretto" && !d.vence ? <span className="veh-badge veh-ok">Sin vencimiento</span> : <span className={`veh-badge ${ETIQUETA[e.estado].clase}`}>{ETIQUETA[e.estado].texto(e.dias)}</span>)}
-                  {d?.tieneArchivo && <span title={d.nombreOriginal ?? ""}><Icono name="clip" size={16} /></span>}
-                </summary>
-                <div style={{ marginTop: 8 }}>
-                  {d?.tieneArchivo && (
-                    <VisorDocumento src={`/api/vehiculos/${v.id}/documento/${tipo}`} esPdf={Boolean(d.esPdf)} tieneMiniatura={Boolean(d.tieneMiniatura)} titulo={nombre} />
-                  )}
-                  {session.role === "admin" && d && (
-                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-                      {d.tieneArchivo && <BotonBorrar accion="archivo_doc" id={v.id} tipo={tipo} etiqueta="🗑 Quitar archivo" discreto mensaje={`¿Quitar el archivo de «${nombre}»? Se conservan la fecha y el número. Esto no se puede deshacer.`} />}
-                      <BotonBorrar accion="documento" id={v.id} tipo={tipo} etiqueta="🗑 Borrar documento" discreto mensaje={`¿Borrar «${nombre}» completo (fecha, número y archivo)? Esto no se puede deshacer.`} />
-                    </div>
-                  )}
-                  {puedeEditar ? (
-                    <FormDocumento vehicleId={v.id} tipo={tipo} esSeguro={tipo === "seguro"} esLibretto={tipo === "libretto"} vence={d?.vence ?? ""} numero={d?.numero ?? ""} inicio={d?.inicio ?? ""} tieneDoc={false} />
-                  ) : <p className="muted">Tu rol solo permite ver.</p>}
-                </div>
-              </details>
-            );
-          })}
-
-          {historial.length > 0 && (
-            <details className="card">
-              <summary>Historial de documentos reemplazados ({historial.length})</summary>
-              <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
-                {historial.map((h, i) => <li key={i}>{h.tipo}: venció {fecha(h.vence)}{h.numero ? ` · Nº ${h.numero}` : ""} — reemplazado el {fecha(h.archivadoEn)}{h.archivadoPor ? ` por ${h.archivadoPor}` : ""}</li>)}
-              </ul>
-            </details>
-          )}
-
-          <h2 className="veh-sec">Datos</h2>
+              </div>
+            ) },
+            { id: "datos", etiqueta: "Datos", contenido: (
+              <div style={{ display: "grid", gap: 10 }}>
           <dl className="veh-datos card">
             <dt>Placa</dt><dd>{v.placaPendiente ? "Pendiente" : v.targa}</dd>
             <dt>Marca</dt><dd>{v.marca ?? "—"}</dd>
@@ -300,30 +380,6 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             <dt>Notas</dt><dd>{v.notas ?? "—"}</dd>
           </dl>
 
-          <h2 className="veh-sec">Últimos servicios</h2>
-          {!trasporti ? (
-            <p className="muted">Trasporti aún no está conectado: no hay servicios que mostrar.</p>
-          ) : misServicios.length === 0 ? (
-            <p className="muted">Sin servicios recientes con este vehículo (Trasporti entrega solo los últimos días).</p>
-          ) : (
-            <div className="veh-tabla">
-              <table>
-                <thead><tr><th>Fecha</th><th>Chofer</th><th>Servicio</th><th>Km</th><th>Duración</th></tr></thead>
-                <tbody>
-                  {misServicios.slice(0, 15).map((x) => (
-                    <tr key={`${x.servicioId}-${x.desde}`}>
-                      <td>{x.desde.slice(8, 10)}/{x.desde.slice(5, 7)}</td>
-                      <td>{(x.choferId != null ? nombreChofer.get(String(x.choferId)) : null) ?? "—"}</td>
-                      <td>{String(x.servicioId)}</td>
-                      <td>—</td>
-                      <td>{duracion(x.desde, x.hasta)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
           {puedeEditar && (
             <details className="card" id="editar-datos">
               <summary>Editar datos</summary>
@@ -341,6 +397,10 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
               </div>
             </section>
           )}
+
+              </div>
+            ) },
+          ]} />
         </div>
       </main>
     </>

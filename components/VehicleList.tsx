@@ -73,9 +73,14 @@ export default function VehicleList({ items, apps, puedeActivar = false }: { ite
   ];
 
   const columnas: Columna<Item>[] = [
-    { id: "placa", titulo: "Placa", celda: (v) => <span className="veh-placa">{placa(v)}</span> },
+    { id: "placa", titulo: "Vehículo", celda: (v) => (
+      <span className="lista-persona">
+        <span className="lista-avatar veh">{v.tieneFoto ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={`/api/vehiculos/${v.id}/foto`} alt="" loading="lazy" /> : <Icono name="vehiculo" size={18} strokeWidth={1.4} />}</span>
+        <span className="veh-placa">{placa(v)}</span>
+      </span>
+    ) },
     { id: "codigo", titulo: "Código", celda: (v) => v.codigo ?? "—" },
-    { id: "modelo", titulo: "Vehículo", celda: (v) => v.titulo },
+    { id: "modelo", titulo: "Modelo", celda: (v) => v.titulo },
     { id: "empresa", titulo: "Empresa", celda: (v) => v.empresa ?? "—" },
     { id: "estado", titulo: "Estado", celda: (v) => (v.estado && ESTADOS[v.estado] ? <span className={`veh-badge ${ESTADOS[v.estado].c}`}>{ESTADOS[v.estado].t}</span> : "—") },
     { id: "chofer", titulo: "Chofer", celda: (v) => v.chofer ?? "Libre hoy" },

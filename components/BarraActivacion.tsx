@@ -22,7 +22,8 @@ const BOTONES: { id: Destino; texto: string; clase: string }[] = [
 // Barra de activación en bloque. Se elige adónde van (una app, las dos o ninguna), se revisa el resumen y se confirma:
 // nada cambia hasta pulsar «Confirmar». Estar en las dos apps es una opción normal. En Flota, si algún vehículo pasa de una app
 // a otra, hay que marcar además que se entiende que se quita de la que tenía (protege de activaciones accidentales).
-export default function BarraActivacion({ entidad, ids, onLimpiar }: { entidad: "vehiculos" | "trabajadores"; ids: number[]; onLimpiar: () => void }) {
+// `unico`: se usa dentro de la ficha de una sola persona o vehículo (sin «N seleccionados» ni «Quitar selección»).
+export default function BarraActivacion({ entidad, ids, onLimpiar, unico = false }: { entidad: "vehiculos" | "trabajadores"; ids: number[]; onLimpiar: () => void; unico?: boolean }) {
   const router = useRouter();
   const [destino, setDestino] = useState<Destino | null>(null);
   const [entiendo, setEntiendo] = useState(false);
@@ -52,16 +53,16 @@ export default function BarraActivacion({ entidad, ids, onLimpiar }: { entidad: 
   if (ids.length === 0 && !hecho) return <p className="muted" style={{ margin: 0 }}>Marca la casilla de varios para activarlos o desactivarlos en bloque.</p>;
 
   return (
-    <section className="card" style={{ display: "grid", gap: 10 }} aria-live="polite">
+    <section className={unico ? "" : "card"} style={{ display: "grid", gap: 10 }} aria-live="polite">
       {hecho && <p className="ok" role="status" style={{ margin: 0 }}>Hecho. {hecho} Queda anotado en Actividad.</p>}
       {ids.length > 0 && (
         <>
-          <strong>{ids.length} seleccionados</strong>
+          {!unico && <strong>{ids.length} seleccionados</strong>}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {BOTONES.map((b) => (
               <button key={b.id} type="button" className={`${b.clase}${destino === b.id ? " sel" : ""}`} disabled={ocupado} onClick={() => elegir(b.id)}>{b.texto}</button>
             ))}
-            <button type="button" className="ghost" onClick={() => { setDestino(null); setR(null); onLimpiar(); }}>Quitar selección</button>
+            {!unico && <button type="button" className="ghost" onClick={() => { setDestino(null); setR(null); onLimpiar(); }}>Quitar selección</button>}
           </div>
         </>
       )}
