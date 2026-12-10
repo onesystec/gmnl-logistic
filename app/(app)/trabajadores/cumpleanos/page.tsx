@@ -4,30 +4,26 @@ import { getSession } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
 import { listWorkers } from "@/lib/workersDb";
 import { nombreCompleto, puestoNombre } from "@/lib/workers";
-import { listReconocimientosMes } from "@/lib/reconocimientosDb";
 import { claveMes, cumpleanosDelMes, leerMes, moverMes, nombreMes, proximosCumpleanos, semanasDelMes } from "@/lib/cumpleanos";
 import TrabajadoresTabs from "@/components/TrabajadoresTabs";
 import CabeceraModulo from "@/components/CabeceraModulo";
 import ImagenCumpleanos from "@/components/ImagenCumpleanos";
 import FotoMarco from "@/components/FotoMarco";
-import Modal from "@/components/Modal";
 import { Icono } from "@/components/Iconos";
 
 export const dynamic = "force-dynamic";
 
 const MENSAJES: Record<string, { texto: string; ok: boolean }> = {
-  rec_ok: { texto: "Reconocimiento guardado.", ok: true },
-  rec_borrado: { texto: "Reconocimiento borrado.", ok: true },
-  datos: { texto: "Faltan datos: elige la persona, la fecha y el motivo.", ok: false },
+  fecha_ok: { texto: "Fecha de nacimiento guardada.", ok: true },
+  fecha_mal: { texto: "La fecha no es válida.", ok: false },
   sin_permiso: { texto: "Solo los administradores pueden hacer eso.", ok: false },
   sin_bd: { texto: "La base de datos aún no está conectada.", ok: false },
   error: { texto: "No se pudo guardar. Inténtalo de nuevo.", ok: false },
 };
 const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
-const MOTIVOS = ["Empleado del mes", "Aniversario en la empresa", "Excelente servicio", "Cero incidencias", "Puntualidad", "Trabajo en equipo"];
 const bonito = (n: string) => (n === n.toUpperCase() ? n.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase()) : n);
 
-// Cumpleaños del mes en calendario y lista, imagen para compartir y reconocimientos del personal.
+// Cumpleaños del mes en calendario (con nombres) y lista, imagen para compartir y quién no tiene fecha de nacimiento.
 export default async function Cumpleanos({ searchParams }: { searchParams: Promise<{ mes?: string; m?: string }> }) {
   const session = await getSession();
   if (!session) redirect("/login");
@@ -39,7 +35,7 @@ export default async function Cumpleanos({ searchParams }: { searchParams: Promi
   const { anio, mes } = leerMes(mesParam, hoy);
   const ant = moverMes(anio, mes, -1), sig = moverMes(anio, mes, 1);
   const hayBd = dbEnabled();
-  const [workers, recs] = hayBd ? await Promise.all([listWorkers(), listReconocimientosMes(anio, mes)]) : [[], []];
+  const workers = hayBd ? await listWorkers() : [];
   const activos = workers.filter((w) => w.activo);
   const personas = activos.map((w) => ({ id: w.id, nombre: bonito(nombreCompleto(w)), fechaNacimiento: w.fechaNacimiento }));
   const porId = new Map(workers.map((w) => [w.id, w]));
@@ -49,32 +45,57 @@ export default async function Cumpleanos({ searchParams }: { searchParams: Promi
   const esEsteMes = anio === hoy.getFullYear() && mes === hoy.getMonth() + 1;
   const diaHoy = esEsteMes ? hoy.getDate() : null;
   const mesTexto = `${nombreMes(mes)} ${anio}`;
-  const recsDia = new Map<number, typeof recs>();
-  for (const r of recs) { const d = Number(r.fecha.slice(8, 10)); recsDia.set(d, [...(recsDia.get(d) ?? []), r]); }
   const cumpleDia = new Map<number, typeof cumple>();
   for (const c of cumple) cumpleDia.set(c.dia, [...(cumpleDia.get(c.dia) ?? []), c]);
   const tieneFoto = (id: number) => porId.get(id)?.tieneFoto ?? false;
   const foto = (id: number) => (tieneFoto(id) ? `/api/trabajadores/${id}/foto` : null);
-  const fechaCorta = (dia: number) => `${dia} de ${nombreMes(mes)}`;
 
   return (
     <>
       <TrabajadoresTabs active="cumpleanos" />
       <main className="mod-pagina">
-        <CabeceraModulo titulo="Cumpleaños y reconocimientos" icono="grupo" subtitulo="Para no olvidar ningún cumpleaños y reconocer el buen trabajo del equipo."
+        <CabeceraModulo titulo="Cumpleaños" icono="grupo" subtitulo="Para no olvidar ningún cumpleaños del equipo y felicitarlos a tiempo."
           kpis={[
             { etiqueta: `Cumpleaños en ${nombreMes(mes)}`, valor: cumple.length, tono: "violeta" },
             { etiqueta: "Próximos 30 días", valor: proximos.length, nota: proximos[0] ? `${proximos[0].faltan === 0 ? "Hoy" : `En ${proximos[0].faltan} d`}: ${proximos[0].nombre.split(" ")[0]}` : undefined, tono: "cian" },
-            { etiqueta: `Reconocimientos en ${nombreMes(mes)}`, valor: recs.length, tono: "ambar" },
             { etiqueta: "Sin fecha de nacimiento", valor: sinFecha.length, nota: "Complétala en su ficha", tono: "rojo" },
           ]}
           acciones={
             <ImagenCumpleanos mesTexto={mesTexto} archivo={`cumpleanos-${claveMes(anio, mes)}`}
-              cumpleanos={cumple.map((c) => ({ id: c.id, nombre: c.nombre, detalle: fechaCorta(c.dia), tieneFoto: tieneFoto(c.id) }))}
-              reconocimientos={recs.map((r) => ({ id: r.trabajadorId, nombre: bonito(nombreCompleto(porId.get(r.trabajadorId) ?? { nombre: "—", apellidos: null })), titulo: r.titulo, detalle: fechaCorta(Number(r.fecha.slice(8, 10))), tieneFoto: tieneFoto(r.trabajadorId) }))} />
+              cumpleanos={cumple.map((c) => ({ id: c.id, nombre: c.nombre, dia: c.dia, detalle: porId.get(c.id) ? puestoNombre(porId.get(c.id)!.puesto) : "", tieneFoto: tieneFoto(c.id) }))}
+              mes={nombreMes(mes)} />
           } />
         {msg && <p className={msg.ok ? "ok" : "err"} role="status">{msg.texto}</p>}
 
+        {sinFecha.length > 0 && (
+          <section className="cum-faltan" aria-label="Sin fecha de nacimiento">
+            <div className="cum-faltan-cab">
+              <span className="cum-faltan-icono">!</span>
+              <div>
+                <h3>{sinFecha.length} {sinFecha.length === 1 ? "persona no tiene" : "personas no tienen"} fecha de nacimiento</h3>
+                <p>No salen en el calendario ni en la imagen. Pon la fecha aquí mismo y pulsa Guardar.</p>
+              </div>
+            </div>
+            <div className="cum-faltan-grid">
+              {sinFecha.map((w) => {
+                const nombre = bonito(nombreCompleto(w));
+                return (
+                  <form key={w.id} method="post" action="/api/trabajadores" className="cum-faltan-card">
+                    <input type="hidden" name="accion" value="fecha_nacimiento" />
+                    <input type="hidden" name="id" value={w.id} />
+                    <FotoMarco src={foto(w.id)} tipo="persona" clase="fm-avatar" />
+                    <div className="cum-faltan-datos">
+                      <Link href={`/trabajadores/${w.id}`}><strong>{nombre}</strong></Link>
+                      <small>{[puestoNombre(w.puesto), w.area].filter(Boolean).join(" · ")}</small>
+                    </div>
+                    <input type="date" name="fecha_nacimiento" required aria-label={`Fecha de nacimiento de ${nombre}`} max={hoy.toISOString().slice(0, 10)} />
+                    <button type="submit" className="btn-nuevo">Guardar</button>
+                  </form>
+                );
+              })}
+            </div>
+          </section>
+        )}
         <div className="cum-mesbar">
           <Link className="btn ghost lv-btn" href={`/trabajadores/cumpleanos?mes=${claveMes(ant.anio, ant.mes)}`}>‹ {nombreMes(ant.mes)}</Link>
           <h2>{nombreMes(mes)} <span>{anio}</span></h2>
@@ -92,14 +113,11 @@ export default async function Cumpleanos({ searchParams }: { searchParams: Promi
                     {d !== null && (
                       <>
                         <span className="cum-num">{d}</span>
-                        <div className="cum-caras">
+                        <div className="cum-nombres">
                           {(cumpleDia.get(d) ?? []).map((c) => (
-                            <Link key={c.id} href={`/trabajadores/${c.id}`} title={`🎂 ${c.nombre}${c.edad ? ` · cumple ${c.edad}` : ""}`}>
-                              <FotoMarco src={foto(c.id)} tipo="persona" clase="cum-cara" />
+                            <Link key={c.id} href={`/trabajadores/${c.id}`} className="cum-chip" title={`${c.nombre}${c.edad ? ` · cumple ${c.edad}` : ""}`}>
+                              🎂 {c.nombre.split(" ").slice(0, 2).join(" ")}
                             </Link>
-                          ))}
-                          {(recsDia.get(d) ?? []).map((r) => (
-                            <span key={`r${r.id}`} className="cum-estrella" title={`★ ${r.titulo}`}>★</span>
                           ))}
                         </div>
                       </>
@@ -150,66 +168,6 @@ export default async function Cumpleanos({ searchParams }: { searchParams: Promi
           </section>
         </div>
 
-        <section className="card cum-recs">
-          <div className="cum-recs-cab">
-            <h3>★ Reconocimientos de {nombreMes(mes)}</h3>
-            <Modal titulo="Nuevo reconocimiento" subtitulo="Saldrá en el calendario y en la imagen del mes." ancho={560} claseDisparador="btn ghost lv-btn"
-              disparador={<><Icono name="mas" size={15} /> Añadir reconocimiento</>}>
-              <form method="post" action="/api/reconocimientos" className="form-bloques">
-                <input type="hidden" name="accion" value="crear" />
-                <fieldset className="form-bloque">
-                  <div className="form-rejilla">
-                    <label className="ancho">Persona *
-                      <select name="trabajador_id" required defaultValue="">
-                        <option value="" disabled>Elige a la persona</option>
-                        {activos.map((w) => <option key={w.id} value={w.id}>{bonito(nombreCompleto(w))}</option>)}
-                      </select>
-                    </label>
-                    <label>Fecha *<input type="date" name="fecha" required defaultValue={`${claveMes(anio, mes)}-${String(esEsteMes ? hoy.getDate() : 1).padStart(2, "0")}`} /></label>
-                    <label>Motivo *<input name="titulo" required maxLength={80} list="motivos-rec" placeholder="Empleado del mes" /></label>
-                    <label className="ancho">Detalle<textarea name="detalle" rows={2} maxLength={400} placeholder="Opcional: por qué se le reconoce" /></label>
-                  </div>
-                  <datalist id="motivos-rec">{MOTIVOS.map((x) => <option key={x} value={x} />)}</datalist>
-                </fieldset>
-                <div className="form-pie"><button type="submit">Guardar reconocimiento</button></div>
-              </form>
-            </Modal>
-          </div>
-          {recs.length === 0 ? (
-            <p className="muted" style={{ margin: 0 }}>Todavía no hay reconocimientos este mes. Cuando los añadas, saldrán aquí, en el calendario y en la imagen para compartir.</p>
-          ) : (
-            <ul className="cum-rec-lista">
-              {recs.map((r) => {
-                const w = porId.get(r.trabajadorId);
-                const nombre = w ? bonito(nombreCompleto(w)) : "Persona borrada";
-                return (
-                  <li key={r.id}>
-                    <FotoMarco src={foto(r.trabajadorId)} tipo="persona" clase="fm-avatar" titulo={nombre} />
-                    <div><strong>{nombre}</strong><small>{r.titulo} · {Number(r.fecha.slice(8, 10))} de {nombreMes(mes)}{r.detalle ? ` — ${r.detalle}` : ""}</small></div>
-                    <form method="post" action="/api/reconocimientos">
-                      <input type="hidden" name="accion" value="borrar" />
-                      <input type="hidden" name="id" value={r.id} />
-                      <input type="hidden" name="mes" value={claveMes(anio, mes)} />
-                      <button type="submit" className="lv-icono" title="Borrar reconocimiento" aria-label={`Borrar el reconocimiento de ${nombre}`}><Icono name="papelera" size={16} /></button>
-                    </form>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-
-        {sinFecha.length > 0 && (
-          <section className="card sin-ficha">
-            <div>
-              <strong>Falta la fecha de nacimiento ({sinFecha.length})</strong>
-              <p className="muted" style={{ margin: "2px 0 0", fontSize: 12 }}>Sin ella no salen en el calendario. Toca un nombre para completarla.</p>
-            </div>
-            <div className="sin-ficha-lista">
-              {sinFecha.map((w) => <Link key={w.id} className="btn ghost sin-ficha-btn" href={`/trabajadores/${w.id}#editar-perfil`}><Icono name="editar" size={13} /> {bonito(nombreCompleto(w))}</Link>)}
-            </div>
-          </section>
-        )}
       </main>
     </>
   );

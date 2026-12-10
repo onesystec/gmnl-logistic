@@ -4,16 +4,17 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Icono } from "./Iconos";
 
-export type PersonaImagen = { id: number; nombre: string; detalle: string; tieneFoto: boolean };
+export type PersonaImagen = { id: number; nombre: string; dia: number; detalle: string; tieneFoto: boolean };
 
 type Props = {
   mesTexto: string; // «diciembre 2026»
+  mes: string; // «diciembre»
   archivo: string; // nombre del archivo sin extensión
   cumpleanos: PersonaImagen[];
-  reconocimientos: (PersonaImagen & { titulo: string })[];
 };
 
 const W = 1080;
+const MES_CORTO = (m: string) => m.slice(0, 3).toUpperCase();
 
 function cargar(src: string): Promise<HTMLImageElement | null> {
   return new Promise((ok) => {
@@ -25,35 +26,45 @@ function cargar(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
-// Recorta la foto en círculo (centrada arriba, donde está la cara) o pone las iniciales.
+// Foto en círculo (centrada arriba, donde está la cara) o las iniciales si no hay foto.
 function avatar(g: CanvasRenderingContext2D, img: HTMLImageElement | null, nombre: string, cx: number, cy: number, r: number, fuente: string) {
   g.save();
-  g.beginPath(); g.arc(cx, cy, r + 6, 0, Math.PI * 2); g.fillStyle = "rgba(255,255,255,0.9)"; g.fill();
+  g.beginPath(); g.arc(cx, cy, r + 4, 0, Math.PI * 2); g.fillStyle = "rgba(255,255,255,0.95)"; g.fill();
   g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip();
   if (img) {
     const lado = Math.min(img.naturalWidth, img.naturalHeight);
-    const sx = (img.naturalWidth - lado) / 2;
-    const sy = Math.max(0, (img.naturalHeight - lado) * 0.22);
-    g.drawImage(img, sx, sy, lado, lado, cx - r, cy - r, r * 2, r * 2);
+    g.drawImage(img, (img.naturalWidth - lado) / 2, Math.max(0, (img.naturalHeight - lado) * 0.22), lado, lado, cx - r, cy - r, r * 2, r * 2);
   } else {
     const gr = g.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
     gr.addColorStop(0, "#38bdf8"); gr.addColorStop(1, "#1d5fa3");
     g.fillStyle = gr; g.fillRect(cx - r, cy - r, r * 2, r * 2);
-    g.fillStyle = "#fff"; g.font = `700 ${Math.round(r * 0.8)}px ${fuente}`; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillStyle = "#fff"; g.font = `800 ${Math.round(r * 0.78)}px ${fuente}`; g.textAlign = "center"; g.textBaseline = "middle";
     g.fillText(nombre.split(/\s+/).slice(0, 2).map((p) => p[0] ?? "").join("").toUpperCase(), cx, cy + 2);
   }
   g.restore();
+  g.textBaseline = "alphabetic";
 }
 
-// Texto que no pasa de un ancho (lo acorta con «…»).
-function texto(g: CanvasRenderingContext2D, t: string, x: number, y: number, max: number) {
+function acortar(g: CanvasRenderingContext2D, t: string, max: number): string {
+  if (g.measureText(t).width <= max) return t;
   let s = t;
-  while (s.length > 3 && g.measureText(s).width > max) s = s.slice(0, -2);
-  g.fillText(s === t ? t : `${s.trimEnd()}…`, x, y);
+  while (s.length > 3 && g.measureText(`${s}…`).width > max) s = s.slice(0, -1);
+  return `${s.trimEnd()}…`;
 }
 
-// Imagen para compartir (WhatsApp, redes) con los cumpleaños del mes y, si hay, los reconocimientos.
-export default function ImagenCumpleanos({ mesTexto, archivo, cumpleanos, reconocimientos }: Props) {
+// Parte un texto en líneas que caben en `max`.
+function lineas(g: CanvasRenderingContext2D, t: string, max: number): string[] {
+  const out: string[] = []; let linea = "";
+  for (const p of t.split(" ")) {
+    const prueba = linea ? `${linea} ${p}` : p;
+    if (g.measureText(prueba).width > max && linea) { out.push(linea); linea = p; } else linea = prueba;
+  }
+  if (linea) out.push(linea);
+  return out;
+}
+
+// Imagen para compartir (WhatsApp, redes) con los cumpleañeros del mes: título, una frase y la lista con fecha y foto.
+export default function ImagenCumpleanos({ mesTexto, mes, archivo, cumpleanos }: Props) {
   const [ocupado, setOcupado] = useState(false);
   const [vista, setVista] = useState<string | null>(null);
 
@@ -64,85 +75,110 @@ export default function ImagenCumpleanos({ mesTexto, archivo, cumpleanos, recono
       await document.fonts?.ready;
       const navidad = document.documentElement.getAttribute("data-tema") === "navidad";
       const n = cumpleanos.length;
-      const cols = n <= 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4;
-      const filas = Math.max(1, Math.ceil(n / cols));
-      const celdaH = cols <= 2 ? 330 : cols === 3 ? 300 : 250;
-      const recH = reconocimientos.length ? 120 + reconocimientos.length * 120 : 0;
-      const contenido = (n ? filas * celdaH : 0) + recH;
-      const H = Math.max(1350, 430 + contenido + 150);
-      const base = 410 + Math.max(0, (H - 430 - contenido - 150) / 2); // si hay pocos, el bloque va centrado
+      const dosCol = n > 7;
+      const filaH = dosCol ? 128 : 140;
+      const filas = dosCol ? Math.ceil(n / 2) : n;
+      const cabecera = 620;
+      const pie = 190;
+      const H = Math.max(1350, cabecera + filas * filaH + pie);
 
       const c = document.createElement("canvas");
       c.width = W; c.height = H;
       const g = c.getContext("2d");
       if (!g) throw new Error("sin canvas");
 
-      // Fondo: azules de GMNL (con un toque rojo y nieve en Navidad).
-      const fondo = g.createLinearGradient(0, 0, W, H);
-      fondo.addColorStop(0, "#0b2a4a"); fondo.addColorStop(0.55, "#0f3d6e"); fondo.addColorStop(1, navidad ? "#7f1d2d" : "#1d5fa3");
+      // Fondo
+      const fondo = g.createLinearGradient(0, 0, W * 0.4, H);
+      fondo.addColorStop(0, "#0b2a4a"); fondo.addColorStop(0.6, "#0f3d6e"); fondo.addColorStop(1, navidad ? "#6b1424" : "#1d4f8f");
       g.fillStyle = fondo; g.fillRect(0, 0, W, H);
-      const brillo = g.createRadialGradient(W, 0, 0, W, 0, 700);
-      brillo.addColorStop(0, "rgba(56,189,248,0.35)"); brillo.addColorStop(1, "rgba(56,189,248,0)");
-      g.fillStyle = brillo; g.fillRect(0, 0, W, H);
-      g.strokeStyle = "rgba(255,255,255,0.05)"; g.lineWidth = 1;
-      for (let x = 0; x < W; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
-      for (let y = 0; y < H; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
-      // Confeti (o nieve)
-      let semilla = 7;
+      const luz = (x: number, y: number, rad: number, color: string) => {
+        const r = g.createRadialGradient(x, y, 0, x, y, rad);
+        r.addColorStop(0, color); r.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = r; g.fillRect(0, 0, W, H);
+      };
+      luz(W, 0, 620, "rgba(56,189,248,0.32)");
+      luz(0, H, 640, navidad ? "rgba(248,113,113,0.25)" : "rgba(244,114,182,0.22)");
+
+      // Confeti (nieve en Navidad), solo arriba para no tapar la lista
+      let semilla = 11;
       const azar = () => { semilla = (semilla * 9301 + 49297) % 233280; return semilla / 233280; };
-      const colores = navidad ? ["#ffffff"] : ["#38bdf8", "#fcd34d", "#f472b6", "#86efac", "#ffffff"];
-      for (let i = 0; i < 70; i++) {
-        g.fillStyle = colores[i % colores.length]; g.globalAlpha = navidad ? 0.5 + azar() * 0.4 : 0.55;
-        const x = azar() * W, y = azar() * 320;
-        if (navidad) { g.beginPath(); g.arc(x, y, 2 + azar() * 3, 0, Math.PI * 2); g.fill(); }
-        else { g.save(); g.translate(x, y); g.rotate(azar() * Math.PI); g.fillRect(-6, -2, 12, 4); g.restore(); }
+      const colores = navidad ? ["#ffffff"] : ["#38bdf8", "#fcd34d", "#f472b6", "#86efac", "#c4b5fd"];
+      for (let i = 0; i < 90; i++) {
+        const x = azar() * W, y = azar() * 520;
+        g.globalAlpha = 0.35 + azar() * 0.5; g.fillStyle = colores[i % colores.length];
+        if (navidad) { g.beginPath(); g.arc(x, y, 1.5 + azar() * 3.5, 0, Math.PI * 2); g.fill(); }
+        else { g.save(); g.translate(x, y); g.rotate(azar() * Math.PI); g.fillRect(-7, -2.5, 14, 5); g.restore(); }
       }
       g.globalAlpha = 1;
 
-      // Cabecera
-      const logo = await cargar("/logo.png");
-      if (logo) { g.save(); g.beginPath(); g.roundRect(60, 56, 84, 84, 18); g.fillStyle = "#fff"; g.fill(); g.clip(); g.drawImage(logo, 66, 62, 72, 72); g.restore(); }
-      g.fillStyle = "rgba(255,255,255,0.85)"; g.textAlign = "left"; g.textBaseline = "alphabetic";
-      g.font = `700 26px ${fuente}`; g.fillText("GAMONAL TRASPORTI", 164, 94);
-      g.font = `500 20px ${fuente}`; g.fillStyle = "rgba(255,255,255,0.65)"; g.fillText("GMNL Logística", 164, 124);
-      g.textAlign = "center"; g.fillStyle = "#fff";
-      g.font = `800 82px ${fuente}`; g.fillText(n ? "¡Feliz cumpleaños!" : "Reconocimientos", W / 2, 272);
-      g.font = `500 32px ${fuente}`; g.fillStyle = "#bae6fd";
-      g.fillText(n ? `Celebramos a quienes cumplen años en ${mesTexto}` : `Reconocimientos de ${mesTexto}`, W / 2, 330);
+      // Globos a la derecha
+      const globo = (x: number, y: number, r: number, color: string) => {
+        g.strokeStyle = "rgba(255,255,255,0.5)"; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(x, y + r * 1.15); g.quadraticCurveTo(x - 14, y + r * 1.8, x + 6, y + r * 2.6); g.stroke();
+        const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r * 1.2);
+        gr.addColorStop(0, "rgba(255,255,255,0.85)"); gr.addColorStop(0.25, color); gr.addColorStop(1, color);
+        g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r * 0.86, r, 0, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.moveTo(x - 7, y + r + 8); g.lineTo(x + 7, y + r + 8); g.lineTo(x, y + r - 2); g.fill();
+      };
+      globo(930, 250, 58, navidad ? "#dc2626" : "#f472b6");
+      globo(1010, 330, 46, "#38bdf8");
+      globo(860, 360, 40, navidad ? "#16a34a" : "#fcd34d");
 
-      // Cumpleañeros
-      const fotos = await Promise.all([...cumpleanos, ...reconocimientos].map((p) => (p.tieneFoto ? cargar(`/api/trabajadores/${p.id}/foto`) : Promise.resolve(null))));
-      const r = cols <= 2 ? 105 : cols === 3 ? 92 : 74;
-      const anchoCol = (W - 120) / cols;
+      // Marca
+      const logo = await cargar("/logo.png");
+      if (logo) { g.save(); g.beginPath(); g.roundRect(64, 60, 80, 80, 18); g.fillStyle = "#fff"; g.fill(); g.clip(); g.drawImage(logo, 70, 66, 68, 68); g.restore(); }
+      g.textAlign = "left"; g.textBaseline = "alphabetic";
+      g.fillStyle = "#fff"; g.font = `800 26px ${fuente}`; g.fillText("GAMONAL TRASPORTI", 164, 96);
+      g.fillStyle = "rgba(255,255,255,0.6)"; g.font = `500 20px ${fuente}`; g.fillText("Familia GMNL", 164, 126);
+
+      // Título
+      g.fillStyle = "#7dd3fc"; g.font = `700 34px ${fuente}`; g.fillText("🎂  ¡Feliz cumpleaños!", 64, 250);
+      g.fillStyle = "#fff"; g.font = `900 104px ${fuente}`; g.fillText("Cumpleaños", 60, 356);
+      const grad = g.createLinearGradient(60, 0, 620, 0);
+      grad.addColorStop(0, "#f9a8d4"); grad.addColorStop(1, "#fcd34d");
+      g.fillStyle = grad; g.font = `900 96px ${fuente}`; g.fillText(`de ${mes}`, 60, 452);
+
+      // Frase
+      g.font = `500 30px ${fuente}`; g.fillStyle = "rgba(255,255,255,0.88)";
+      const frase = n === 1
+        ? "Gracias por ser parte de este equipo. ¡Que disfrutes mucho tu mes de cumpleaños!"
+        : "Gracias por ser parte de este equipo. ¡Que disfruten mucho su mes de cumpleaños!";
+      lineas(g, frase, W - 128).forEach((l, i) => g.fillText(l, 64, 520 + i * 42));
+
+      // Lista
+      const fotos = await Promise.all(cumpleanos.map((p) => (p.tieneFoto ? cargar(`/api/trabajadores/${p.id}/foto`) : Promise.resolve(null))));
+      const x0 = 64, ancho = W - 128, gap = 20;
+      const colW = dosCol ? (ancho - gap) / 2 : ancho;
       cumpleanos.forEach((p, i) => {
-        const fila = Math.floor(i / cols), col = i % cols;
-        const enFila = Math.min(cols, n - fila * cols);
-        const x0 = 60 + (W - 120 - enFila * anchoCol) / 2 + col * anchoCol + anchoCol / 2;
-        const y0 = base + fila * celdaH + r;
-        avatar(g, fotos[i], p.nombre, x0, y0, r, fuente);
+        const col = dosCol ? i % 2 : 0;
+        const fila = dosCol ? Math.floor(i / 2) : i;
+        const x = x0 + col * (colW + gap), y = cabecera + fila * filaH;
+        const h = filaH - 18;
+        g.fillStyle = "rgba(255,255,255,0.1)"; g.strokeStyle = "rgba(255,255,255,0.16)"; g.lineWidth = 1.5;
+        g.beginPath(); g.roundRect(x, y, colW, h, 26); g.fill(); g.stroke();
+        // Fecha
+        const fw = dosCol ? 78 : 92;
+        const fg = g.createLinearGradient(x, y, x + fw, y + h);
+        fg.addColorStop(0, "#f472b6"); fg.addColorStop(1, "#8b5cf6");
+        g.fillStyle = fg; g.beginPath(); g.roundRect(x + 12, y + 12, fw, h - 24, 18); g.fill();
         g.fillStyle = "#fff"; g.textAlign = "center";
-        g.font = `700 ${cols >= 4 ? 24 : 30}px ${fuente}`; texto(g, p.nombre, x0, y0 + r + 48, anchoCol - 20);
-        g.font = `500 ${cols >= 4 ? 20 : 24}px ${fuente}`; g.fillStyle = "#7dd3fc"; texto(g, p.detalle, x0, y0 + r + 82, anchoCol - 20);
+        g.font = `900 ${dosCol ? 38 : 44}px ${fuente}`; g.fillText(String(p.dia), x + 12 + fw / 2, y + h / 2 + 6);
+        g.font = `700 ${dosCol ? 16 : 18}px ${fuente}`; g.fillText(MES_CORTO(mes), x + 12 + fw / 2, y + h / 2 + 32);
+        // Foto o iniciales
+        const r = dosCol ? 34 : 40;
+        const ax = x + 12 + fw + 22 + r;
+        avatar(g, fotos[i], p.nombre, ax, y + h / 2, r, fuente);
+        // Nombre y puesto
+        const tx = ax + r + 22, tmax = x + colW - tx - 18;
+        g.textAlign = "left"; g.fillStyle = "#fff"; g.font = `800 ${dosCol ? 27 : 34}px ${fuente}`;
+        g.fillText(acortar(g, p.nombre, tmax), tx, y + h / 2 + (p.detalle ? -2 : 12));
+        if (p.detalle) { g.fillStyle = "#bae6fd"; g.font = `500 ${dosCol ? 19 : 22}px ${fuente}`; g.fillText(acortar(g, p.detalle, tmax), tx, y + h / 2 + 30); }
       });
 
-      // Reconocimientos
-      let y = base + (n ? filas * celdaH : 0) + 20;
-      if (reconocimientos.length) {
-        g.fillStyle = "rgba(255,255,255,0.08)";
-        g.beginPath(); g.roundRect(60, y, W - 120, 70 + reconocimientos.length * 120, 28); g.fill();
-        g.fillStyle = "#fcd34d"; g.textAlign = "left"; g.font = `800 34px ${fuente}`; g.fillText("★ Reconocimientos", 100, y + 56);
-        reconocimientos.forEach((p, i) => {
-          const yy = y + 90 + i * 120;
-          avatar(g, fotos[n + i], p.nombre, 150, yy + 45, 45, fuente);
-          g.textAlign = "left"; g.fillStyle = "#fff"; g.font = `700 30px ${fuente}`; texto(g, p.nombre, 220, yy + 36, W - 340);
-          g.font = `500 24px ${fuente}`; g.fillStyle = "#bae6fd"; texto(g, `${p.titulo} · ${p.detalle}`, 220, yy + 74, W - 340);
-        });
-        y += 90 + reconocimientos.length * 120;
-      }
-
       // Pie
-      g.textAlign = "center"; g.fillStyle = "rgba(255,255,255,0.8)"; g.font = `500 26px ${fuente}`;
-      g.fillText("Gracias por ser parte del equipo 💙", W / 2, H - 70);
+      g.textAlign = "center"; g.fillStyle = "rgba(255,255,255,0.92)"; g.font = `700 28px ${fuente}`;
+      g.fillText("¡Felicidades de parte de toda la familia Gamonal Trasporti! 🎉", W / 2, H - 92);
+      g.fillStyle = "rgba(255,255,255,0.5)"; g.font = `500 20px ${fuente}`; g.fillText(mesTexto, W / 2, H - 52);
 
       const url = c.toDataURL("image/png");
       if (descargar) {
@@ -156,10 +192,10 @@ export default function ImagenCumpleanos({ mesTexto, archivo, cumpleanos, recono
     }
   }
 
-  const vacio = cumpleanos.length === 0 && reconocimientos.length === 0;
+  const vacio = cumpleanos.length === 0;
   return (
     <>
-      <button type="button" className="btn ghost" disabled={ocupado || vacio} onClick={() => void generar(false)} title={vacio ? "No hay cumpleaños ni reconocimientos este mes" : "Ver la imagen antes de descargarla"}>
+      <button type="button" className="btn ghost" disabled={ocupado || vacio} onClick={() => void generar(false)} title={vacio ? "Nadie cumple años este mes" : "Ver la imagen antes de descargarla"}>
         <Icono name="galeria" size={16} /> Ver imagen
       </button>
       <button type="button" className="btn btn-nuevo" disabled={ocupado || vacio} onClick={() => void generar(true)}>

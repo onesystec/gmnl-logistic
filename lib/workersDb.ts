@@ -84,6 +84,12 @@ export async function setDatosLaborales(id: number, d: { area: string | null; ca
   await sql()`UPDATE workers SET area = ${d.area}, cargo = ${d.cargo}, empresa = ${d.empresa} WHERE id = ${id}`;
 }
 
+// Solo la fecha de nacimiento (desde Cumpleaños, sin tocar el resto de la ficha).
+export async function setFechaNacimiento(id: number, fecha: string): Promise<void> {
+  await ensureSchema();
+  await sql()`UPDATE workers SET fecha_nacimiento = ${fecha}::date WHERE id = ${id}`;
+}
+
 export async function deleteWorker(id: number): Promise<void> {
   await ensureSchema();
   await sql()`DELETE FROM workers WHERE id = ${id}`;

@@ -13,7 +13,7 @@ import { isPersonaDocTipo } from "@/lib/personaDocs";
 import { canon } from "@/lib/verification";
 import { docEstado, parseFecha } from "@/lib/vehicles";
 import { aplicarDatosPersona, listWorkerDocs, saveWorkerDoc, setWorkerFoto } from "@/lib/workerDocsDb";
-import { duplicadoTrabajador, createWorker, getWorker, importChoferes, updateWorker, type WorkerData, setDatosLaborales } from "@/lib/workersDb";
+import { duplicadoTrabajador, createWorker, getWorker, importChoferes, updateWorker, type WorkerData, setDatosLaborales, setFechaNacimiento } from "@/lib/workersDb";
 
 const texto = (v: FormDataEntryValue | null, max = 120) => {
   const s = String(v ?? "").trim().slice(0, max);
@@ -160,6 +160,12 @@ export async function POST(req: Request) {
         await audit({ usuario: session.email, entidad: "trabajador", entidadId: nombreCompleto(destino), accion: "editar", antes: Object.fromEntries(Object.keys(aplicar).map((k) => [k, antes[k]])), despues: Object.fromEntries(Object.keys(aplicar).map((k) => [k, k === "documento" || k === "direccion" ? "actualizado" : aplicar[k]])), detalles: { origen: "lectura de documento", tipo } });
       }
       return go(`/trabajadores/${destino.id}`, "doc_ok");
+    }
+    if (accion === "fecha_nacimiento") {
+      const fn = parseFecha(String(form.get("fecha_nacimiento") ?? ""));
+      if (!fn) return go("/trabajadores/cumpleanos", "fecha_mal");
+      await setFechaNacimiento(id, fn);
+      return go("/trabajadores/cumpleanos", "fecha_ok");
     }
     if (accion === "editar") {
       const d = datos();
