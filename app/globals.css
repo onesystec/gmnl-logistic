@@ -1091,3 +1091,7 @@ h1, h2, h3 { letter-spacing: -.02em; }
 .cum-faltan-card input[type="date"] { padding: 5px 6px; border-radius: 9px; font-size: 12.5px; width: 138px; }
 .cum-faltan-card .btn-nuevo { height: 32px; padding: 0 12px; font-size: 12.5px; }
 @media (max-width: 480px) { .cum-faltan-card { grid-template-columns: 38px minmax(0, 1fr); } .cum-faltan-card input[type="date"], .cum-faltan-card .btn-nuevo { grid-column: span 1; } }
+.cum-faltan-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+.cum-faltan-card { grid-template-columns: 38px minmax(0, 1fr); row-gap: 8px; }
+.cum-faltan-acc { grid-column: 1 / -1; display: flex; gap: 6px; }
+.cum-faltan-acc input[type="date"] { flex: 1; width: auto !important; min-width: 0; }

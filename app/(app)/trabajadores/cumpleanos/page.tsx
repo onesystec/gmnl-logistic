@@ -88,8 +88,10 @@ export default async function Cumpleanos({ searchParams }: { searchParams: Promi
                       <Link href={`/trabajadores/${w.id}`}><strong>{nombre}</strong></Link>
                       <small>{[puestoNombre(w.puesto), w.area].filter(Boolean).join(" · ")}</small>
                     </div>
-                    <input type="date" name="fecha_nacimiento" required aria-label={`Fecha de nacimiento de ${nombre}`} max={hoy.toISOString().slice(0, 10)} />
-                    <button type="submit" className="btn-nuevo">Guardar</button>
+                    <div className="cum-faltan-acc">
+                      <input type="date" name="fecha_nacimiento" required aria-label={`Fecha de nacimiento de ${nombre}`} max={hoy.toISOString().slice(0, 10)} />
+                      <button type="submit" className="btn-nuevo">Guardar</button>
+                    </div>
                   </form>
                 );
               })}
