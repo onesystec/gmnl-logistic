@@ -84,7 +84,7 @@ export default async function Flota({ searchParams }: { searchParams: Promise<{ 
         <VehicleList items={items} apps={HUB_APPS.map((a) => ({ id: a.id, nombre: a.nombre }))} puedeActivar={session.role === "admin" && hayBd} acciones={
           <>
             {session.role === "admin" && hayBd && <Link className="btn ghost lv-btn" href="/flota/importar" title="Importar vehículos desde Excel"><Icono name="subir" size={16} /> Excel</Link>}
-            <BotonPdf titulo="Informe de flota" />
+            <BotonPdf tipo="flota" />
           </>
         } />
 

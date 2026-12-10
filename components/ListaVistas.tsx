@@ -6,9 +6,9 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import BarraActivacion from "./BarraActivacion";
 import BotonBorrar from "./BotonBorrar";
 import { Icono, Vacio } from "./Iconos";
-import { agruparPorVencimiento, comparar, grupoApp, GRUPOS_APP, isVista, VISTAS, VISTA_TEXTO, type VistaId } from "@/lib/vistas";
+import { agruparPorVencimiento, comparar, grupoApp, GRUPOS_APP, GRUPOS_LISTA, grupoLista, isVista, VISTAS, VISTA_TEXTO, type VistaId } from "@/lib/vistas";
 
-export type ItemBase = { id: number; href: string; texto: string; proximo: number | null; apps: string[] };
+export type ItemBase = { id: number; href: string; texto: string; proximo: number | null; apps: string[]; esAdmin?: boolean };
 export type Filtro<T> = { id: string; etiqueta: string; opciones: { valor: string; texto: string }[]; coincide: (item: T, valor: string) => boolean };
 export type Orden<T> = { id: string; texto: string; clave: (item: T) => string | number | null };
 export type Columna<T> = { id: string; titulo: string; celda: (item: T) => ReactNode };
@@ -52,6 +52,9 @@ export default function ListaVistas<T extends ItemBase>(p: Props<T>) {
   }, [p.items, p.filtros, p.ordenes, q, valores, orden]);
 
   const activos = Object.values(valores).filter(Boolean).length;
+  // Grupos fijos: administración arriba, luego las dos apps, Express, Salute y sin app (solo los que tienen alguien).
+  const grupos = GRUPOS_LISTA.map((g) => ({ ...g, items: shown.filter((i) => grupoLista(i.apps, i.esAdmin) === g.id) })).filter((g) => g.items.length > 0);
+  const cabGrupo = (g: { titulo: string; items: T[] }) => <h2 className="lv-grupo-tit">{g.titulo} <span className="lv-grupo-n">{g.items.length}</span></h2>;
   const marcar = (id: number, on: boolean) => setSel((s) => (on ? [...s, id] : s.filter((x) => x !== id)));
   const casilla = (i: T, clase = "veh-casilla") => p.puedeActivar && (
     <input type="checkbox" className={clase} aria-label={`Seleccionar ${p.etiquetaSel(i)}`} checked={sel.includes(i.id)}
@@ -120,17 +123,19 @@ export default function ListaVistas<T extends ItemBase>(p: Props<T>) {
       {shown.length === 0 ? (
         <Vacio icono={p.vacioIcono}>{p.items.length === 0 ? p.vacioTexto : p.vacioFiltrado}</Vacio>
       ) : vista === "tarjetas" ? (
-        <div className="veh-grid">{shown.map((i) => envolver(i, "veh-card", p.tarjeta(i)))}</div>
+        <div className="lv-grupos">{grupos.map((g) => <section key={g.id}>{cabGrupo(g)}<div className="veh-grid">{g.items.map((i) => envolver(i, "veh-card", p.tarjeta(i)))}</div></section>)}</div>
       ) : vista === "cuadricula" ? (
-        <div className="veh-cuadros">{shown.map((i) => envolver(i, "veh-cuadro", p.cuadro(i)))}</div>
+        <div className="lv-grupos">{grupos.map((g) => <section key={g.id}>{cabGrupo(g)}<div className="veh-cuadros">{g.items.map((i) => envolver(i, "veh-cuadro", p.cuadro(i)))}</div></section>)}</div>
       ) : vista === "lista" ? (
         <div className="lista-densa-caja">
           <table className="lista-densa">
             <thead>
               <tr>{p.puedeActivar && <th aria-label="Seleccionar" />}{p.columnas.map((c) => <th key={c.id}>{c.titulo}</th>)}{p.puedeActivar && <th aria-label="Más acciones" />}</tr>
             </thead>
-            <tbody>
-              {shown.map((i) => (
+            {grupos.map((g) => (
+            <tbody key={g.id}>
+              <tr className="lv-grupo-fila"><td colSpan={p.columnas.length + (p.puedeActivar ? 2 : 0)}>{g.titulo} <span className="lv-grupo-n">{g.items.length}</span></td></tr>
+              {g.items.map((i) => (
                 <tr key={i.id} onClick={() => router.push(i.href)}>
                   {p.puedeActivar && <td onClick={(e) => e.stopPropagation()}>{casilla(i, "")}</td>}
                   {p.columnas.map((c, k) => <td key={c.id}>{k === 0 ? <Link href={i.href} onClick={(e) => e.stopPropagation()}>{c.celda(i)}</Link> : c.celda(i)}</td>)}
@@ -138,6 +143,7 @@ export default function ListaVistas<T extends ItemBase>(p: Props<T>) {
                 </tr>
               ))}
             </tbody>
+            ))}
           </table>
         </div>
       ) : vista === "apps" ? (

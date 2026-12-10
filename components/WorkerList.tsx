@@ -43,7 +43,7 @@ const proximoClase = (d: number | null) => (d === null ? "veh-gris" : d < 0 ? "v
 
 // Trabajadores: tarjetas, cuadrícula, lista densa y «por vencimiento», con búsqueda, filtros y orden.
 export default function WorkerList({ items, puedeActivar = false, acciones }: { items: WorkerCard[]; puedeActivar?: boolean; acciones?: ReactNode }) {
-  const datos: Item[] = useMemo(() => items.map((w) => ({ ...w, href: `/trabajadores/${w.id}`, texto: `${w.nombre} ${w.puesto} ${w.contacto} ${w.area ?? ""} ${w.empresa ?? ""}` })), [items]);
+  const datos: Item[] = useMemo(() => items.map((w) => ({ ...w, esAdmin: w.puesto === "Administrador" || w.puesto === "Oficina", href: `/trabajadores/${w.id}`, texto: `${w.nombre} ${w.puesto} ${w.contacto} ${w.area ?? ""} ${w.empresa ?? ""}` })), [items]);
   const unicos = (f: (w: WorkerCard) => string | null) => [...new Set(items.map(f).filter((x): x is string => !!x))].sort();
 
   const filtros: Filtro<Item>[] = useMemo(() => [

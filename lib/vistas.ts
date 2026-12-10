@@ -64,3 +64,16 @@ export function grupoApp(apps: string[]): (typeof GRUPOS_APP)[number]["id"] {
   const t = apps.includes("trasporti"), f = apps.includes("farmacia");
   return t && f ? "ambas" : t ? "trasporti" : f ? "farmacia" : "ninguna";
 }
+
+// Grupos de las listas (arriba administración, luego las dos apps, Express, Salute y sin app).
+export const GRUPOS_LISTA = [
+  { id: "admin", titulo: "Administración y oficina" },
+  { id: "ambas", titulo: "En las dos apps" },
+  { id: "trasporti", titulo: "ONE DRIVER Express" },
+  { id: "farmacia", titulo: "One Driver Salute" },
+  { id: "ninguna", titulo: "Sin app asignada" },
+] as const;
+export type GrupoLista = (typeof GRUPOS_LISTA)[number]["id"];
+export function grupoLista(apps: string[], esAdmin = false): GrupoLista {
+  return esAdmin ? "admin" : grupoApp(apps);
+}
