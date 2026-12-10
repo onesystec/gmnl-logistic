@@ -45,10 +45,12 @@ export async function leerExpress(mes: string, email: string, env: Env = process
   const [anio, m] = mes.split("-").map(Number);
   const ultimo = new Date(Date.UTC(anio, m, 0)).getUTCDate();
   const [disp, pag] = await Promise.all([
-    leerJson<{ data: ExpressDisponibilidad }>(`${base}/api/disponibilidad?desde=${mes}-01&hasta=${mes}-${String(ultimo).padStart(2, "0")}`, token),
+    leerJson<{ data: { disponibilidad: ExpressDisponibilidad } }>(`${base}/api/disponibilidad?desde=${mes}-01&hasta=${mes}-${String(ultimo).padStart(2, "0")}`, token),
     leerJson<{ data: { pagos: { porChofer: ExpressPago[] } } }>(`${base}/api/finanzas/pagos?month=${mes}`, token),
   ]);
-  return { disponibilidad: disp.data, pagos: (pag.data?.pagos?.porChofer ?? []).map((p) => ({ driverId: p.driverId, nombre: p.nombre, servicios: p.servicios ?? 0, km: p.km ?? 0, horas: p.horas ?? 0, total: p.total ?? 0, asistencia: p.asistencia ?? null })) };
+  const disponibilidad = disp.data?.disponibilidad;
+  if (!disponibilidad?.choferes) throw new Error("respuesta inesperada de Disponibilità");
+  return { disponibilidad, pagos: (pag.data?.pagos?.porChofer ?? []).map((p) => ({ driverId: p.driverId, nombre: p.nombre, servicios: p.servicios ?? 0, km: p.km ?? 0, horas: p.horas ?? 0, total: p.total ?? 0, asistencia: p.asistencia ?? null })) };
 }
 
 // ---------- Salute ----------
