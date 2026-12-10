@@ -9,7 +9,7 @@ import { docEstado, isDocTipo, normalizeTargaInput, parseEntero, parseFecha } fr
 import { MAX_DOC, MAX_FOTO, validarDataUrl } from "@/lib/dataUrl";
 import { audit } from "@/lib/auditDb";
 import { canon } from "@/lib/verification";
-import { setTitular, aplicarDatosLeidos, createVehicle, placaDuplicada, setFoto, getVehicle, saveDoc, updateVehicle, type VehicleData } from "@/lib/vehiclesDb";
+import { setTitular, aplicarDatosLeidos, createVehicle, placaDuplicada, setFoto, getVehicle, saveDoc, updateVehicle, type VehicleData, setDatosOperativos } from "@/lib/vehiclesDb";
 
 const texto = (v: FormDataEntryValue | null, max = 120) => {
   const s = String(v ?? "").trim().slice(0, max);
@@ -61,6 +61,10 @@ export async function POST(req: Request) {
       if (await placaDuplicada(targa, id)) return back("existe");
       await updateVehicle(id, targa, d);
       if (form.has("titular")) await setTitular(id, texto(form.get("titular"), 80));
+      if (form.has("codigo")) {
+        const est = String(form.get("estado") ?? "");
+        await setDatosOperativos(id, { codigo: texto(form.get("codigo"), 20), empresa: texto(form.get("empresa"), 60), estado: ["activo", "en_mecanica", "prestamo", "leasing", "baja", "otro"].includes(est) ? est : null, estadoNota: texto(form.get("estado_nota"), 120) });
+      }
       return back("guardado");
     }
     if (accion === "documento") {

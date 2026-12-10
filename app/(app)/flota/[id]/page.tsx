@@ -20,6 +20,7 @@ import { kmDeVehiculo, leerKmBase } from "@/lib/kmDb";
 import { getAssignment } from "@/lib/assignDb";
 import { GPS_PROVEEDORES, HUB_APPS } from "@/lib/hubApps";
 import FichaPestanas from "@/components/FichaPestanas";
+import Modal from "@/components/Modal";
 import PerteneceA from "@/components/PerteneceA";
 import FotosExtra from "@/components/FotosExtra";
 import { listDocFotos } from "@/lib/docFotosDb";
@@ -133,7 +134,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             </div>
             {puedeEditar && (
               <div className="ficha-cab-botones">
-                <a className="btn ghost" href="#editar-datos"><Icono name="editar" size={16} /> Editar</a>
+                <Modal titulo="Editar vehículo" subtitulo={v.targa} ancla="editar-datos" ancho={860} disparador={<><Icono name="editar" size={16} /> Editar</>}><VehicleForm vehicle={v} /></Modal>
                 <FotoVehiculo id={v.id} />
                 {session.role === "admin" && v.tieneFoto && <BotonBorrar accion="foto" id={v.id} etiqueta="🗑 Quitar foto" mensaje="¿Quitar la foto de este vehículo? Esto no se puede deshacer." />}
               </div>
@@ -219,41 +220,58 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             const d = docsPorTipo.get(tipo);
             const e = docEstado(d?.vence ?? null);
             const sinVto = tipo === "libretto" && !d?.vence;
+            const clase = !d ? "veh-mal" : sinVto ? "veh-ok" : ETIQUETA[e.estado].clase;
+            const estadoTxt = !d ? "Falta" : sinVto ? "Sin vencimiento" : ETIQUETA[e.estado].texto(e.dias);
             const extras = fotosPorTipo.get(tipo) ?? [];
+            const nFotos = (d?.tieneArchivo ? 1 : 0) + extras.length;
             return (
-              <article key={tipo} className={`doc-card${d ? "" : " vacio"}`}>
-                <header className="doc-card-cab">
-                  <IconoDoc tipo={tipo} />
-                  <div className="doc-card-titulo">
-                    <strong>{nombre}</strong>
-                    <small className="muted">{d ? [d.numero, d.vence ? `vence ${fecha(d.vence)}` : null].filter(Boolean).join(" · ") || "Sin datos" : "Sin cargar"}</small>
+              <Modal key={tipo} titulo={nombre} subtitulo={v.targa} claseDisparador={`doc-tile ${clase}${d ? "" : " vacio"}`} ancho={820}
+                disparador={
+                  <>
+                    <span className="doc-tile-icono"><IconoDoc tipo={tipo} size={20} /></span>
+                    <span className="doc-tile-texto">
+                      <strong>{nombre.split(" (")[0]}</strong>
+                      <small>{d?.vence ? `Vence ${fecha(d.vence)}` : d ? (d.numero ? `N.º ${d.numero}` : "Sin fecha") : "Sin cargar"}</small>
+                    </span>
+                    <span className="doc-tile-pie">
+                      <span className={`veh-badge ${clase}`}>{estadoTxt}</span>
+                      {nFotos > 0 && <span className="doc-tile-fotos"><Icono name="camara" size={13} /> {nFotos}</span>}
+                    </span>
+                  </>
+                }>
+                <div className="doc-detalle">
+                  <dl className="doc-detalle-datos">
+                    <div><dt>Estado</dt><dd><span className={`veh-badge ${clase}`}>{estadoTxt}</span></dd></div>
+                    <div><dt>Número</dt><dd>{d?.numero ?? "—"}</dd></div>
+                    <div><dt>Inicio</dt><dd>{fecha(d?.inicio ?? null)}</dd></div>
+                    <div><dt>Vencimiento</dt><dd>{fecha(d?.vence ?? null)}</dd></div>
+                  </dl>
+                  <h3 className="doc-detalle-tit">Fotos y archivos</h3>
+                  <div className="doc-card-fotos">
+                    {d?.tieneArchivo ? (
+                      <div className="foto-extra">
+                        <VisorDocumento src={`/api/vehiculos/${v.id}/documento/${tipo}`} esPdf={Boolean(d.esPdf)} tieneMiniatura={Boolean(d.tieneMiniatura)} titulo={nombre} />
+                        <span className="foto-extra-pie">Principal</span>
+                      </div>
+                    ) : <div className="doc-sin-foto"><Icono name="camara" size={22} /><small>Sin foto principal</small></div>}
+                    <FotosExtra entidad="vehiculo" ownerId={v.id} tipo={tipo} titulo={nombre} fotos={extras} puedeSubir={puedeEditar} puedeQuitar={session.role === "admin"} hayPrincipal={Boolean(d?.tieneArchivo)} />
                   </div>
-                  {!d ? <span className="veh-badge veh-mal">Falta</span> : sinVto ? <span className="veh-badge veh-ok">Sin vencimiento</span> : <span className={`veh-badge ${ETIQUETA[e.estado].clase}`}>{ETIQUETA[e.estado].texto(e.dias)}</span>}
-                </header>
-                <div className="doc-card-fotos">
-                  {d?.tieneArchivo ? (
-                    <div className="foto-extra">
-                      <VisorDocumento src={`/api/vehiculos/${v.id}/documento/${tipo}`} esPdf={Boolean(d.esPdf)} tieneMiniatura={Boolean(d.tieneMiniatura)} titulo={nombre} />
-                      <span className="foto-extra-pie">Principal</span>
+                  {puedeEditar && (
+                    <details className="doc-card-editar" open={!d}>
+                      <summary>{d ? "Actualizar datos o foto principal" : "Subir el documento"}</summary>
+                      <div style={{ marginTop: 8 }}>
+                        <FormDocumento vehicleId={v.id} tipo={tipo} esSeguro={tipo === "seguro"} esLibretto={tipo === "libretto"} vence={d?.vence ?? ""} numero={d?.numero ?? ""} inicio={d?.inicio ?? ""} tieneDoc={false} />
+                      </div>
+                    </details>
+                  )}
+                  {session.role === "admin" && d && (
+                    <div className="doc-detalle-peligro">
+                      {d.tieneArchivo && <BotonBorrar accion="archivo_doc" id={v.id} tipo={tipo} etiqueta="🗑 Quitar archivo" discreto mensaje={`¿Quitar el archivo de «${nombre}»? Se conservan la fecha y el número. Esto no se puede deshacer.`} />}
+                      <BotonBorrar accion="documento" id={v.id} tipo={tipo} etiqueta="🗑 Borrar documento" discreto mensaje={`¿Borrar «${nombre}» completo (fecha, número y archivo)? Esto no se puede deshacer.`} />
                     </div>
-                  ) : <div className="doc-sin-foto"><Icono name="camara" size={22} /><small>Sin foto</small></div>}
-                  <FotosExtra entidad="vehiculo" ownerId={v.id} tipo={tipo} titulo={nombre} fotos={extras} puedeSubir={puedeEditar} puedeQuitar={session.role === "admin"} hayPrincipal={Boolean(d?.tieneArchivo)} />
+                  )}
                 </div>
-                {puedeEditar ? (
-                  <details className="doc-card-editar">
-                    <summary>{d ? "Actualizar datos o foto principal" : "Subir documento"}</summary>
-                    <div style={{ marginTop: 8 }}>
-                      {session.role === "admin" && d && (
-                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-                          {d.tieneArchivo && <BotonBorrar accion="archivo_doc" id={v.id} tipo={tipo} etiqueta="🗑 Quitar archivo" discreto mensaje={`¿Quitar el archivo de «${nombre}»? Se conservan la fecha y el número. Esto no se puede deshacer.`} />}
-                          <BotonBorrar accion="documento" id={v.id} tipo={tipo} etiqueta="🗑 Borrar documento" discreto mensaje={`¿Borrar «${nombre}» completo (fecha, número y archivo)? Esto no se puede deshacer.`} />
-                        </div>
-                      )}
-                      <FormDocumento vehicleId={v.id} tipo={tipo} esSeguro={tipo === "seguro"} esLibretto={tipo === "libretto"} vence={d?.vence ?? ""} numero={d?.numero ?? ""} inicio={d?.inicio ?? ""} tieneDoc={false} />
-                    </div>
-                  </details>
-                ) : <p className="muted" style={{ margin: 0, fontSize: 12 }}>Tu rol solo permite ver.</p>}
-              </article>
+              </Modal>
             );
           })}
           </div>
@@ -377,33 +395,33 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
             ) },
             { id: "datos", etiqueta: "Datos", contenido: (
               <div style={{ display: "grid", gap: 10 }}>
-          <dl className="veh-datos card">
-            <dt>Placa</dt><dd>{v.placaPendiente ? "Pendiente" : v.targa}</dd>
-            <dt>Marca</dt><dd>{v.marca ?? "—"}</dd>
-            <dt>Modelo</dt><dd>{v.modelo ?? "—"}</dd>
-            <dt>Año</dt><dd>{v.anio ?? "—"}</dd>
-            <dt>Combustible</dt><dd>{v.combustible ?? "—"}</dd>
-            <dt>Titular</dt><dd>{v.titular ?? "—"}</dd>
-            <dt>Código</dt><dd>{v.codigo ?? "—"}</dd>
-            <dt>Empresa</dt><dd>{v.empresa ?? "—"}</dd>
-            <dt>Estado</dt><dd>{v.estado ? ESTADO_TEXTO[v.estado] : "—"}{v.estadoNota ? ` — ${v.estadoNota}` : ""}</dd>
-            <dt>Fecha de compra</dt><dd>{fecha(v.fechaCompra)}</dd>
-            <dt>Compañía de seguros</dt><dd>{v.companiaSeguro ?? "—"}</dd>
-            <dt>Estado de la cobertura RCA</dt><dd>{v.estadoCobertura ?? "—"}</dd>
-            <dt>Chofer habitual</dt><dd>{v.choferHabitual ?? "—"}</dd>
-            <dt>Bastidor (VIN)</dt><dd>{v.vin ?? "—"}</dd>
-            <dt>Km registrados</dt><dd>{miles(v.kmRegistrados)}</dd>
-            <dt>Próximo service</dt>
-            <dd>{miles(v.proximoServiceKm)}{serviceVencido && <span className="veh-badge veh-mal" style={{ marginLeft: 8 }}>Service vencido</span>}</dd>
-            <dt>Notas</dt><dd>{v.notas ?? "—"}</dd>
-          </dl>
-
-          {puedeEditar && (
-            <details className="card" id="editar-datos">
-              <summary>Editar datos</summary>
-              <div style={{ marginTop: 12 }}><VehicleForm vehicle={v} /></div>
-            </details>
-          )}
+          <div className="ficha-grid">
+                  <section className="card ficha-bloque">
+                    <h3><Icono name="vehiculo" size={16} /> Vehículo</h3>
+                    <dl className="ficha-dl">
+                      <Dato l="Placa" v={v.placaPendiente ? "Pendiente" : v.targa} /><Dato l="Código" v={v.codigo} />
+                      <Dato l="Marca" v={v.marca} /><Dato l="Modelo" v={v.modelo} />
+                      <Dato l="Año" v={v.anio ? String(v.anio) : null} /><Dato l="Tipo" v={v.tipo} />
+                      <Dato l="Combustible" v={v.combustible} /><Dato l="Bastidor (VIN)" v={v.vin} />
+                    </dl>
+                  </section>
+                  <section className="card ficha-bloque">
+                    <h3><Icono name="seguro" size={16} /> Empresa y seguro</h3>
+                    <dl className="ficha-dl">
+                      <Dato l="Empresa" v={v.empresa} /><Dato l="Titular" v={v.titular} />
+                      <Dato l="Estado" v={v.estado ? `${ESTADO_TEXTO[v.estado]}${v.estadoNota ? ` — ${v.estadoNota}` : ""}` : null} /><Dato l="Fecha de compra" v={v.fechaCompra ? fecha(v.fechaCompra) : null} />
+                      <Dato l="Compañía de seguros" v={v.companiaSeguro} /><Dato l="Cobertura RCA" v={v.estadoCobertura} />
+                    </dl>
+                  </section>
+                  <section className="card ficha-bloque">
+                    <h3><Icono name="persona" size={16} /> Uso y mantenimiento</h3>
+                    <dl className="ficha-dl">
+                      <Dato l="Chofer habitual" v={v.choferHabitual} /><Dato l="Km registrados" v={v.kmRegistrados != null ? miles(v.kmRegistrados) : null} />
+                      <Dato l="Próximo service" v={v.proximoServiceKm != null ? `${miles(v.proximoServiceKm)}${serviceVencido ? " (vencido)" : ""}` : null} />
+                      <Dato l="Notas" v={v.notas} full />
+                    </dl>
+                  </section>
+                </div>
           {session.role === "admin" && (
             <section className="card" id="zona-peligro" style={{ display: "grid", gap: 8 }}>
               <strong>Dar de baja o eliminar</strong>
@@ -422,5 +440,14 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
         </div>
       </main>
     </>
+  );
+}
+
+function Dato({ l, v, full }: { l: string; v: string | null | undefined; full?: boolean }) {
+  return (
+    <div className={full ? "ficha-dato completo" : "ficha-dato"}>
+      <dt>{l}</dt>
+      <dd>{v || "—"}</dd>
+    </div>
   );
 }

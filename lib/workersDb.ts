@@ -78,6 +78,12 @@ export async function updateWorker(id: number, d: WorkerData): Promise<void> {
   if (d.documento !== undefined) await sql()`UPDATE workers SET documento = ${d.documento} WHERE id = ${id}`;
 }
 
+// Área, cargo y empresa (se editan en la ficha). Vacío = sin dato.
+export async function setDatosLaborales(id: number, d: { area: string | null; cargo: string | null; empresa: string | null }): Promise<void> {
+  await ensureSchema();
+  await sql()`UPDATE workers SET area = ${d.area}, cargo = ${d.cargo}, empresa = ${d.empresa} WHERE id = ${id}`;
+}
+
 export async function deleteWorker(id: number): Promise<void> {
   await ensureSchema();
   await sql()`DELETE FROM workers WHERE id = ${id}`;

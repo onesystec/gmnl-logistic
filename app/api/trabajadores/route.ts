@@ -13,7 +13,7 @@ import { isPersonaDocTipo } from "@/lib/personaDocs";
 import { canon } from "@/lib/verification";
 import { docEstado, parseFecha } from "@/lib/vehicles";
 import { aplicarDatosPersona, listWorkerDocs, saveWorkerDoc, setWorkerFoto } from "@/lib/workerDocsDb";
-import { duplicadoTrabajador, createWorker, getWorker, importChoferes, updateWorker, type WorkerData } from "@/lib/workersDb";
+import { duplicadoTrabajador, createWorker, getWorker, importChoferes, updateWorker, type WorkerData, setDatosLaborales } from "@/lib/workersDb";
 
 const texto = (v: FormDataEntryValue | null, max = 120) => {
   const s = String(v ?? "").trim().slice(0, max);
@@ -170,6 +170,7 @@ export async function POST(req: Request) {
         if (fn === undefined) return back("datos");
         await aplicarDatosPersona(id, { fechaNacimiento: fn, lugarNacimiento: texto(form.get("lugar_nacimiento"), 80), nacionalidad: texto(form.get("nacionalidad"), 60), direccion: texto(form.get("direccion"), 160) });
       }
+      if (form.has("area")) await setDatosLaborales(id, { area: texto(form.get("area"), 60), cargo: texto(form.get("cargo"), 60), empresa: texto(form.get("empresa"), 60) });
       return back("guardado");
     }
     if (accion === "crear_acceso") {

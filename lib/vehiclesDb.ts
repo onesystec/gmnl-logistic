@@ -103,6 +103,12 @@ export async function saveDoc(id: number, tipo: DocTipo, vence: string | null, n
       miniatura = CASE WHEN EXCLUDED.archivo IS NOT NULL THEN EXCLUDED.miniatura ELSE vehicle_docs.miniatura END`;
 }
 
+// Código, empresa y estado operativo (se editan en la ficha).
+export async function setDatosOperativos(id: number, d: { codigo: string | null; empresa: string | null; estado: string | null; estadoNota: string | null }): Promise<void> {
+  await ensureSchema();
+  await sql()`UPDATE vehicles SET codigo = ${d.codigo}, empresa = ${d.empresa}, estado = ${d.estado}, estado_nota = ${d.estadoNota} WHERE id = ${id}`;
+}
+
 export async function setFoto(id: number, dataUrl: string): Promise<void> {
   await ensureSchema();
   await sql()`UPDATE vehicles SET foto = ${dataUrl} WHERE id = ${id}`;

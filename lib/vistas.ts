@@ -77,3 +77,10 @@ export type GrupoLista = (typeof GRUPOS_LISTA)[number]["id"];
 export function grupoLista(apps: string[], esAdmin = false): GrupoLista {
   return esAdmin ? "admin" : grupoApp(apps);
 }
+
+// ¿Va en el grupo «Administración y oficina»? Por puesto o área; si el área dice Express o Salute, va con su app.
+export function esAdministracion(puesto: string, area: string | null): boolean {
+  const a = (area ?? "").toLowerCase();
+  if (/express|salute|farmacia|trasporti|chofer/.test(a)) return false;
+  return /^(administrador|oficina)$/i.test(puesto) || /admin|oficina/.test(a);
+}
