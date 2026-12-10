@@ -98,7 +98,7 @@ export default function WorkerList({ items, puedeActivar = false }: { items: Wor
     { id: "empresa", titulo: "Empresa", celda: (w) => w.empresa ?? "—" },
     { id: "apps", titulo: "Acceso y apps", celda: (w) => (appsConArea(w.apps, w.area).length || w.acceso !== "sin_acceso" ? <span className="chips-celda"><AppsChips w={w} /></span> : <span className="muted">—</span>) },
     { id: "docs", titulo: "Documentos pendientes", ancho: "21%", celda: (w) => <DocsFaltan docs={w.docs} /> },
-    { id: "venc", titulo: "Próximo vencimiento", celda: (w) => <span className={`veh-badge ${proximoClase(w.proximo)}`}>{proximoTexto(w.proximo)}</span> },
+    { id: "venc", titulo: "Vencimiento", celda: (w) => <span className={`veh-badge ${proximoClase(w.proximo)}`}>{proximoTexto(w.proximo)}</span> },
     { id: "estado", titulo: "Estado", celda: (w) => <span className={`estado-punto ${w.activo ? "on" : "off"}`}>{w.activo ? "Activo" : "Inactivo"}</span> },
   ];
 

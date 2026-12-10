@@ -68,7 +68,9 @@ export default function ImagenCumpleanos({ mesTexto, archivo, cumpleanos, recono
       const filas = Math.max(1, Math.ceil(n / cols));
       const celdaH = cols <= 2 ? 330 : cols === 3 ? 300 : 250;
       const recH = reconocimientos.length ? 120 + reconocimientos.length * 120 : 0;
-      const H = Math.max(1350, 430 + filas * celdaH + recH + 150);
+      const contenido = (n ? filas * celdaH : 0) + recH;
+      const H = Math.max(1350, 430 + contenido + 150);
+      const base = 410 + Math.max(0, (H - 430 - contenido - 150) / 2); // si hay pocos, el bloque va centrado
 
       const c = document.createElement("canvas");
       c.width = W; c.height = H;
@@ -116,7 +118,7 @@ export default function ImagenCumpleanos({ mesTexto, archivo, cumpleanos, recono
         const fila = Math.floor(i / cols), col = i % cols;
         const enFila = Math.min(cols, n - fila * cols);
         const x0 = 60 + (W - 120 - enFila * anchoCol) / 2 + col * anchoCol + anchoCol / 2;
-        const y0 = 410 + fila * celdaH + r;
+        const y0 = base + fila * celdaH + r;
         avatar(g, fotos[i], p.nombre, x0, y0, r, fuente);
         g.fillStyle = "#fff"; g.textAlign = "center";
         g.font = `700 ${cols >= 4 ? 24 : 30}px ${fuente}`; texto(g, p.nombre, x0, y0 + r + 48, anchoCol - 20);
@@ -124,7 +126,7 @@ export default function ImagenCumpleanos({ mesTexto, archivo, cumpleanos, recono
       });
 
       // Reconocimientos
-      let y = 410 + (n ? filas * celdaH : 0) + 20;
+      let y = base + (n ? filas * celdaH : 0) + 20;
       if (reconocimientos.length) {
         g.fillStyle = "rgba(255,255,255,0.08)";
         g.beginPath(); g.roundRect(60, y, W - 120, 70 + reconocimientos.length * 120, 28); g.fill();

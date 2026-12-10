@@ -14,7 +14,7 @@ export default function DocsFaltan({ docs }: { docs: Chip[] }) {
         const nombre = d.titulo.split(":")[0];
         const estado = d.clase === "veh-mal" ? "falta" : (d.texto.split(":")[1] ?? "revisar").trim();
         return (
-          <li key={d.tipo} className={d.clase}>
+          <li key={d.tipo} className={d.clase === "veh-mal" ? "df-mal" : "df-aviso"}>
             <span className="docs-faltan-n">{i + 1}</span>
             <span className="docs-faltan-nombre">{nombre}</span>
             <span className="docs-faltan-estado">{estado}</span>
