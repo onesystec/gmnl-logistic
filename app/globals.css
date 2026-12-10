@@ -1095,3 +1095,10 @@ h1, h2, h3 { letter-spacing: -.02em; }
 .cum-faltan-card { grid-template-columns: 38px minmax(0, 1fr); row-gap: 8px; }
 .cum-faltan-acc { grid-column: 1 / -1; display: flex; gap: 6px; }
 .cum-faltan-acc input[type="date"] { flex: 1; width: auto !important; min-width: 0; }
+
+/* Fotos: la imagen ocupa el marco exacto (sin desbordarse por abajo) */
+.fm { position: relative; }
+.fm > .fm-img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fm-vehiculo > .fm-img { object-fit: contain; padding: 3px; box-sizing: border-box; }
+.fm-persona > .fm-img { object-fit: cover; object-position: 50% 22%; }
+.fm-cuadro.fm-vehiculo > .fm-img { padding: 8px; }
