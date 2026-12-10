@@ -1104,3 +1104,5 @@ h1, h2, h3 { letter-spacing: -.02em; }
 .fm-cuadro.fm-vehiculo > .fm-img { padding: 8px; }
 .mod-pagina .lista-pareja td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mod-pagina .lista-pareja td .celda-doble > *, .mod-pagina .lista-pareja td .lista-persona strong, .mod-pagina .lista-pareja td .lista-persona small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mod-pagina .lista-pareja td:first-child, .mod-pagina .lista-pareja td.lv-td-acc { overflow: visible; text-overflow: clip; }
+.mod-pagina .lista-pareja td .chips-celda { display: flex; flex-wrap: wrap; gap: 3px; white-space: normal; }

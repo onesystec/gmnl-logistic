@@ -88,18 +88,18 @@ export default function WorkerList({ items, puedeActivar = false }: { items: Wor
   ];
 
   const columnas: Columna<Item>[] = [
-    { id: "nombre", titulo: "Trabajador", ancho: "24%", celda: (w) => (
+    { id: "nombre", titulo: "Trabajador", ancho: "21%", celda: (w) => (
       <span className="lista-persona">
         <FotoMarco src={foto(w)} tipo="persona" clase="fm-avatar" titulo={w.nombre} />
         <span><strong>{w.nombre}</strong><small>{w.telefono || w.email || "Sin contacto"}</small></span>
       </span>
     ) },
-    { id: "puesto", titulo: "Puesto · Área", celda: (w) => <span className="celda-doble"><span>{w.puesto}</span><small>{w.area ?? "Sin área"}</small></span> },
-    { id: "empresa", titulo: "Empresa", celda: (w) => w.empresa ?? "—" },
-    { id: "apps", titulo: "Acceso y apps", celda: (w) => (appsConArea(w.apps, w.area).length || w.acceso !== "sin_acceso" ? <span className="chips-celda"><AppsChips w={w} /></span> : <span className="muted">—</span>) },
-    { id: "docs", titulo: "Documentos pendientes", ancho: "21%", celda: (w) => <DocsFaltan docs={w.docs} /> },
-    { id: "venc", titulo: "Vencimiento", ancho: "130px", celda: (w) => <span className={`veh-badge ${proximoClase(w.proximo)}`}>{proximoTexto(w.proximo)}</span> },
-    { id: "estado", titulo: "Estado", ancho: "96px", celda: (w) => <span className={`estado-punto ${w.activo ? "on" : "off"}`}>{w.activo ? "Activo" : "Inactivo"}</span> },
+    { id: "puesto", titulo: "Puesto · Área", ancho: "12%", celda: (w) => <span className="celda-doble"><span>{w.puesto}</span><small>{w.area ?? "Sin área"}</small></span> },
+    { id: "empresa", titulo: "Empresa", ancho: "10%", celda: (w) => w.empresa ?? "—" },
+    { id: "apps", titulo: "Apps", celda: (w) => (appsConArea(w.apps, w.area).length || w.acceso !== "sin_acceso" ? <span className="chips-celda"><AppsChips w={w} /></span> : <span className="muted">—</span>) },
+    { id: "docs", titulo: "Documentos pendientes", ancho: "22%", celda: (w) => <DocsFaltan docs={w.docs} /> },
+    { id: "venc", titulo: "Vencimiento", ancho: "118px", celda: (w) => <span className={`veh-badge ${proximoClase(w.proximo)}`}>{proximoTexto(w.proximo)}</span> },
+    { id: "estado", titulo: "Estado", ancho: "88px", celda: (w) => <span className={`estado-punto ${w.activo ? "on" : "off"}`}>{w.activo ? "Activo" : "Inactivo"}</span> },
   ];
 
   const menu = (w: Item): AccionMenu[] => [
