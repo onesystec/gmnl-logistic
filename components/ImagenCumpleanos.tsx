@@ -175,6 +175,15 @@ export default function ImagenCumpleanos({ mesTexto, mes, archivo, cumpleanos }:
         if (p.detalle) { g.fillStyle = "#bae6fd"; g.font = `500 ${dosCol ? 19 : 22}px ${fuente}`; g.fillText(acortar(g, p.detalle, tmax), tx, y + h / 2 + 30); }
       });
 
+      // Si son pocos, una torta grande en el espacio libre
+      const libreDesde = cabecera + filas * filaH, libreHasta = H - pie;
+      if (libreHasta - libreDesde > 280) {
+        const tam = Math.min(260, libreHasta - libreDesde - 60);
+        g.textAlign = "center"; g.textBaseline = "middle"; g.globalAlpha = 0.95; g.font = `${tam}px ${fuente}`;
+        g.fillText(navidad ? "🎄🎂" : "🎂", W / 2, (libreDesde + libreHasta) / 2);
+        g.globalAlpha = 1; g.textBaseline = "alphabetic";
+      }
+
       // Pie
       g.textAlign = "center"; g.fillStyle = "rgba(255,255,255,0.92)"; g.font = `700 28px ${fuente}`;
       g.fillText("¡Felicidades de parte de toda la familia Gamonal Trasporti! 🎉", W / 2, H - 92);
