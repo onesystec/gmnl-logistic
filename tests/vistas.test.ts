@@ -40,3 +40,12 @@ test("grupos de lista: GMNL arriba; luego las dos apps, Express, Salute y sin ap
   const g = agruparPorTexto([{ a: "Oficina" }, { a: null }, { a: "Almacén" }, { a: "Oficina" }], (x) => x.a, "Sin área");
   assert.deepEqual(g.map((x) => [x.titulo, x.items.length]), [["Almacén", 1], ["Oficina", 2], ["Sin área", 1]]);
 });
+
+test("grupos según el área cuando aún no está activado en las apps", async () => {
+  const { appsConArea, enGmnl, grupoLista } = await import("../lib/vistas");
+  assert.deepEqual(appsConArea([], "EXPRESS"), ["trasporti"]);
+  assert.deepEqual(appsConArea([], "FARMACIA"), ["farmacia"]);
+  assert.equal(enGmnl(false, "Chofer", "ADMIN"), true);
+  assert.equal(enGmnl(false, "Administrador", "EXPRESS"), false);
+  assert.equal(grupoLista(appsConArea([], "EXPRESS"), enGmnl(false, "Chofer", "EXPRESS")), "trasporti");
+});

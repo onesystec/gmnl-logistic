@@ -5,7 +5,7 @@ import ListaVistas, { type AccionMenu, type Agrupacion, type Columna, type Filtr
 import { Icono } from "./Iconos";
 import DocsMini from "./DocsMini";
 import FotoMarco from "./FotoMarco";
-import { agruparPorTexto, GRUPOS_LISTA, grupoLista } from "@/lib/vistas";
+import { agruparPorTexto, appsConArea, enGmnl, GRUPOS_LISTA, grupoLista } from "@/lib/vistas";
 import { PERSONA_DOC_TIPOS } from "@/lib/personaDocs";
 
 export type WorkerCard = {
@@ -35,13 +35,20 @@ const TONO: Record<string, string> = { gmnl: "t-gmnl", ambas: "t-ambas", traspor
 
 type Item = WorkerCard & ItemBase;
 
-const AppsChips = ({ w, gmnl = true }: { w: WorkerCard; gmnl?: boolean }) => (
-  <>
-    {gmnl && w.acceso !== "sin_acceso" && <span className={`veh-badge ${ACCESO[w.acceso].clase}`} title={ACCESO[w.acceso].titulo}>{ACCESO[w.acceso].texto}</span>}
-    {w.apps.includes("trasporti") && <span className="veh-badge c-tras" title="ONE DRIVER Express">Express</span>}
-    {w.apps.includes("farmacia") && <span className="veh-badge c-farm" title="One Driver Salute">Salute</span>}
-  </>
-);
+// Apps activadas (color lleno) y, con borde punteado, la que le toca por su área pero aún no está activada.
+const AppsChips = ({ w, gmnl = true }: { w: WorkerCard; gmnl?: boolean }) => {
+  const porArea = appsConArea([], w.area);
+  const chip = (app: "trasporti" | "farmacia", texto: string, titulo: string, clase: string) =>
+    w.apps.includes(app) ? <span className={`veh-badge ${clase}`} title={titulo}>{texto}</span>
+      : porArea.includes(app) ? <span className={`veh-badge ${clase} sin-activar`} title={`${titulo}: según su área, todavía sin activar en la app`}>{texto}</span> : null;
+  return (
+    <>
+      {gmnl && w.acceso !== "sin_acceso" && <span className={`veh-badge ${ACCESO[w.acceso].clase}`} title={ACCESO[w.acceso].titulo}>{ACCESO[w.acceso].texto}</span>}
+      {chip("trasporti", "Express", "ONE DRIVER Express", "c-tras")}
+      {chip("farmacia", "Salute", "One Driver Salute", "c-farm")}
+    </>
+  );
+};
 
 const proximoTexto = (d: number | null) => (d === null ? "Sin fechas" : d < 0 ? `Vencido hace ${-d} d` : d === 0 ? "Vence hoy" : `En ${d} d`);
 const proximoClase = (d: number | null) => (d === null ? "veh-gris" : d < 0 ? "veh-mal" : d <= 30 ? "veh-aviso" : "veh-ok");
@@ -71,7 +78,7 @@ export default function WorkerList({ items, puedeActivar = false }: { items: Wor
   ];
 
   const agrupaciones: Agrupacion<Item>[] = [
-    { id: "acceso", texto: "acceso (GMNL, Express, Salute)", grupos: (xs) => GRUPOS_LISTA.map((g) => ({ id: g.id, titulo: g.titulo, tono: TONO[g.id], items: xs.filter((w) => grupoLista(w.apps, w.acceso === "activo") === g.id) })) },
+    { id: "acceso", texto: "GMNL, Express y Salute", grupos: (xs) => GRUPOS_LISTA.map((g) => ({ id: g.id, titulo: g.titulo, tono: TONO[g.id], items: xs.filter((w) => grupoLista(appsConArea(w.apps, w.area), enGmnl(w.acceso === "activo", w.puesto, w.area)) === g.id) })) },
     { id: "area", texto: "área", grupos: (xs) => agruparPorTexto(xs, (w) => w.area, "Sin área") },
     { id: "puesto", texto: "puesto", grupos: (xs) => agruparPorTexto(xs, (w) => w.puesto, "Sin puesto") },
     { id: "empresa", texto: "empresa", grupos: (xs) => agruparPorTexto(xs, (w) => w.empresa, "Sin empresa") },
@@ -86,7 +93,7 @@ export default function WorkerList({ items, puedeActivar = false }: { items: Wor
     ) },
     { id: "puesto", titulo: "Puesto · Área", celda: (w) => <span className="celda-doble"><span>{w.puesto}</span><small>{w.area ?? "Sin área"}</small></span> },
     { id: "empresa", titulo: "Empresa", celda: (w) => w.empresa ?? "—" },
-    { id: "apps", titulo: "Acceso y apps", celda: (w) => (w.apps.length || w.acceso !== "sin_acceso" ? <span className="chips-celda"><AppsChips w={w} /></span> : <span className="muted">—</span>) },
+    { id: "apps", titulo: "Acceso y apps", celda: (w) => (appsConArea(w.apps, w.area).length || w.acceso !== "sin_acceso" ? <span className="chips-celda"><AppsChips w={w} /></span> : <span className="muted">—</span>) },
     { id: "docs", titulo: "Documentos", celda: (w) => <span className="chips-celda"><DocsMini docs={w.docs} /></span> },
     { id: "venc", titulo: "Próximo vencimiento", celda: (w) => <span className={`veh-badge ${proximoClase(w.proximo)}`}>{proximoTexto(w.proximo)}</span> },
     { id: "estado", titulo: "Estado", celda: (w) => <span className={`estado-punto ${w.activo ? "on" : "off"}`}>{w.activo ? "Activo" : "Inactivo"}</span> },

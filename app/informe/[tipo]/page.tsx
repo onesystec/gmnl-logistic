@@ -10,7 +10,7 @@ import { listAllWorkerDocs } from "@/lib/workerDocsDb";
 import { appsDeTrabajadores } from "@/lib/activacionDb";
 import { chipsPersona } from "@/lib/personaDocs";
 import { nombreCompleto, puestoNombre } from "@/lib/workers";
-import { GRUPOS_LISTA, grupoLista, proximoVencimiento } from "@/lib/vistas";
+import { appsConArea, enGmnl, GRUPOS_LISTA, grupoLista, proximoVencimiento } from "@/lib/vistas";
 import { listUsers } from "@/lib/users";
 import BotonImprimir from "@/components/BotonImprimir";
 
@@ -67,7 +67,7 @@ export default async function Informe({ params }: { params: Promise<{ tipo: stri
         const docs = resumenDocs(chipsPersona(d));
         const proximo = proximoVencimiento(d);
         return {
-          id: w.id, grupo: grupoLista(apps, !!w.email && conAcceso.has(w.email.toLowerCase())), activo: w.activo, docs, proximo,
+          id: w.id, grupo: grupoLista(appsConArea(apps, w.area), enGmnl(!!w.email && conAcceso.has(w.email.toLowerCase()), puestoNombre(w.puesto), w.area)), activo: w.activo, docs, proximo,
           celdas: [<b key="n">{nombreCompleto(w)}</b>, puestoNombre(w.puesto), w.empresa ?? "—", w.telefono ?? "—", w.email ?? "—", appsTexto(apps), docs.texto, venceTxt(proximo)],
         };
       });

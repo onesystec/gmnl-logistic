@@ -3,7 +3,7 @@ import { Icono } from "@/components/Iconos";
 import BotonPdf from "@/components/BotonPdf";
 import MenuImportar from "@/components/MenuImportar";
 import { redirect } from "next/navigation";
-import { proximoVencimiento } from "@/lib/vistas";
+import { appsConArea, enGmnl, proximoVencimiento } from "@/lib/vistas";
 import { chipsPersona, type PersonaDocTipo } from "@/lib/personaDocs";
 import { listAllWorkerDocs } from "@/lib/workerDocsDb";
 import { appsDeTrabajadores } from "@/lib/activacionDb";
@@ -75,9 +75,9 @@ export default async function Trabajadores({ searchParams }: { searchParams: Pro
         <CabeceraModulo titulo="Trabajadores" icono="grupo" subtitulo="Personal de GMNL, ONE DRIVER Express y One Driver Salute: ficha, documentos y accesos en un solo lugar."
           kpis={hayBd ? [
             { etiqueta: "Trabajadores", valor: items.length, nota: `${items.filter((w) => w.activo).length} activos`, tono: "azul" },
-            { etiqueta: "Con acceso a GMNL", valor: items.filter((w) => w.acceso === "activo").length, tono: "indigo" },
-            { etiqueta: "ONE DRIVER Express", valor: items.filter((w) => w.apps.includes("trasporti")).length, tono: "cian" },
-            { etiqueta: "One Driver Salute", valor: items.filter((w) => w.apps.includes("farmacia")).length, tono: "violeta" },
+            { etiqueta: "GMNL · Administración", valor: items.filter((w) => enGmnl(w.acceso === "activo", w.puesto, w.area)).length, nota: `${items.filter((w) => w.acceso === "activo").length} con acceso`, tono: "indigo" },
+            { etiqueta: "ONE DRIVER Express", valor: items.filter((w) => appsConArea(w.apps, w.area).includes("trasporti")).length, nota: `${items.filter((w) => w.apps.includes("trasporti")).length} activados en la app`, tono: "cian" },
+            { etiqueta: "One Driver Salute", valor: items.filter((w) => appsConArea(w.apps, w.area).includes("farmacia")).length, nota: `${items.filter((w) => w.apps.includes("farmacia")).length} activados en la app`, tono: "violeta" },
             { etiqueta: "Documentos vencidos", valor: items.filter((w) => w.proximo !== null && w.proximo < 0).length, nota: `${items.filter((w) => w.proximo !== null && w.proximo >= 0 && w.proximo <= 30).length} vencen en 30 días`, tono: "rojo" },
           ] : []}
           acciones={hayBd && (

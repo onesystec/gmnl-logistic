@@ -67,7 +67,7 @@ export function grupoApp(apps: string[]): (typeof GRUPOS_APP)[number]["id"] {
 
 // Grupos de las listas: arriba quien entra a GMNL, luego las dos apps, Express, Salute y sin app.
 export const GRUPOS_LISTA = [
-  { id: "gmnl", titulo: "Con acceso a GMNL" },
+  { id: "gmnl", titulo: "GMNL · Administración" },
   { id: "ambas", titulo: "ONE DRIVER Express y One Driver Salute" },
   { id: "trasporti", titulo: "ONE DRIVER Express" },
   { id: "farmacia", titulo: "One Driver Salute" },
@@ -85,4 +85,20 @@ export function agruparPorTexto<T>(items: T[], clave: (i: T) => string | null | 
   return [...mapa.entries()]
     .sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b, "es", { sensitivity: "base" })))
     .map(([k, its]) => ({ id: k || "_sin", titulo: k || sinDato, items: its }));
+}
+
+// Apps de una persona contando también su área (EXPRESS → Express, FARMACIA/SALUTE → Salute), aunque todavía no esté activada.
+export function appsConArea(apps: string[], area: string | null): string[] {
+  const a = (area ?? "").toLowerCase();
+  const r = new Set(apps);
+  if (/express|trasporti/.test(a)) r.add("trasporti");
+  if (/farmacia|salute|salud/.test(a)) r.add("farmacia");
+  return [...r];
+}
+// ¿Va en el grupo de GMNL? Si tiene acceso activo, o si su área o puesto es de administración u oficina.
+export function enGmnl(accesoActivo: boolean, puesto: string, area: string | null): boolean {
+  if (accesoActivo) return true;
+  const a = (area ?? "").toLowerCase();
+  if (/express|salute|farmacia|trasporti|salud/.test(a)) return false;
+  return /admin|oficina/.test(a) || /^(administrador|oficina)$/i.test(puesto);
 }
