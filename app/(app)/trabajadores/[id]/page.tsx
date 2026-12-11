@@ -26,6 +26,7 @@ import Modal from "@/components/Modal";
 import PerteneceA from "@/components/PerteneceA";
 import FotosExtra from "@/components/FotosExtra";
 import { listDocFotos } from "@/lib/docFotosDb";
+import { correosResponsables, estadoClaveApp, personalManda, vinculoApp } from "@/lib/personalAppsDb";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,9 @@ const MENSAJES: Record<string, { texto: string; ok: boolean }> = {
   apps_ok: { texto: "Aplicaciones guardadas. El cambio queda en la actividad.", ok: true },
   plantilla_aplicada: { texto: "Perfil aplicado (rol y aplicaciones). El cambio queda en la actividad.", ok: true },
   sin_bd: { texto: "La base de datos aún no está conectada.", ok: false },
+  no_manda: { texto: "Primero activa «Que mande GMNL» en Trabajadores: hasta entonces Express no acepta contraseñas de GMNL.", ok: false },
+  inactivo: { texto: "Esta persona está inactiva: actívala antes de darle acceso a una app.", ok: false },
+  avisar_a: { texto: "Elige a quién se envía la contraseña (un responsable o administrador con correo).", ok: false },
   error: { texto: "No se pudo completar la acción. Inténtalo de nuevo.", ok: false },
 };
 
@@ -72,6 +76,8 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
   const user = w.email ? await getUser(w.email) : null;
   const [plantillas, appsAcceso, docs, historial, appsOpTodas, fotosExtra] = await Promise.all([listPlantillas(), getWorkerApps(w.id), listWorkerDocs(w.id), listWorkerHistorial(w.id), appsDeTrabajadores(), listDocFotos("trabajador", w.id)]);
   const appsOp = appsOpTodas.get(w.id) ?? [];
+  const [enlaceExpress, claveExpress, responsables, mandaExpress] = await Promise.all([vinculoApp(w.id, "trasporti"), estadoClaveApp(w.id, "trasporti"), correosResponsables(), personalManda("trasporti")]);
+  const avisables = [...new Map([...responsables, { email: session.email.toLowerCase(), nombre: "Yo" }].map((c) => [c.email, c])).values()];
   const fotosPorTipo = new Map<string, typeof fotosExtra>();
   for (const f of fotosExtra) fotosPorTipo.set(f.tipo, [...(fotosPorTipo.get(f.tipo) ?? []), f]);
   const docsConAviso = docs.filter((d) => { const e = docEstado(d.vence ?? null).estado; return e === "vencido" || e === "por_vencer"; }).length;
@@ -266,6 +272,32 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
                   <p className="muted" style={{ margin: 0 }}>Para cambiarlo, elige una opción: verás un resumen y nada cambia hasta que confirmes.</p>
                   <PerteneceA entidad="trabajadores" id={w.id} />
                 </section>
+          <section className="card" style={{ display: "grid", gap: 10 }}>
+            <h3 style={{ margin: 0, fontSize: 15 }}>Cuenta en ONE DRIVER Express</h3>
+            <p className="muted" style={{ margin: 0 }}>
+              {enlaceExpress ? "Enlazado con su cuenta de Express." : appsOp.includes("trasporti") ? "Aparece en Express, pero todavía no tiene cuenta allí." : "No tiene cuenta en Express."}
+              {" "}{mandaExpress ? "GMNL manda: nombre, teléfono, correo, nacimiento, dirección, documentos y foto se cambian aquí y Express los copia." : "Por ahora Express sigue mandando en su personal (se activa en Trabajadores)."}
+              {claveExpress && <> Contraseña de Express creada en GMNL el {claveExpress.creadoEn}{claveExpress.creadoPor ? ` por ${claveExpress.creadoPor}` : ""}.</>}
+            </p>
+            {!mandaExpress ? (
+              <p className="muted" style={{ margin: 0 }}>Las contraseñas de Express se crean aquí cuando GMNL manda en el personal de Express.</p>
+            ) : w.email && w.activo ? (
+              <form method="post" action="/api/trabajadores" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+                <input type="hidden" name="accion" value="clave_app" />
+                <input type="hidden" name="id" value={w.id} />
+                <label>Enviar los datos de acceso a
+                  <select name="avisar_a" required defaultValue="">
+                    <option value="" disabled>Elige un responsable o admin…</option>
+                    {avisables.map((c) => <option key={c.email} value={c.email}>{c.nombre} · {c.email}</option>)}
+                  </select>
+                </label>
+                <button type="submit">{enlaceExpress || claveExpress ? "Crear contraseña nueva de Express" : "Dar acceso a Express"}</button>
+              </form>
+            ) : (
+              <p className="muted" style={{ margin: 0 }}>{w.activo ? "Para darle acceso a Express, primero guarda su correo." : "Está inactivo: no puede tener acceso a Express."}</p>
+            )}
+            <p className="muted" style={{ margin: 0, fontSize: 12 }}>GMNL crea la contraseña y te la muestra una vez; Express guarda solo una versión cifrada y envía usuario y contraseña al correo elegido para que se los entregue. {enlaceExpress ? "Su contraseña actual de Express deja de valer." : ""}</p>
+          </section>
           <section className="card" style={{ display: "grid", gap: 12 }}>
             <form method="post" action="/api/trabajadores" style={{ display: "grid", gap: 10 }}>
               <input type="hidden" name="accion" value="apps" />

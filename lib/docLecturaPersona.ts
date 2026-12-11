@@ -21,6 +21,11 @@ const QUE: Record<PersonaDocTipo, string> = {
   pasaporte: "Es un passaporto. 'numero' = numero di passaporto; 'emision' = data di rilascio; 'vence' = data di scadenza; 'autoridad' = autorita' emittente; 'nacionalidad' = nazionalita'; 'sexo' = M o F.",
   patente: "Es una patente di guida (italiana o straniera). 'numero' = numero della patente (campo 5); 'emision' = data di rilascio (4a); 'vence' = data di scadenza (4b); 'categorias' = categorie (campo 9, es. B, C, CE); 'autoridad' = ente (4c); 'extranjera' = true se NON e' italiana.",
   patente_traduccion: "Es la traduzione italiana ufficiale di una patente straniera. Estrai gli stessi dati della patente: 'numero', 'emision', 'vence', 'categorias', 'autoridad'; 'extranjera' = true.",
+  contratto: "Es un contratto di lavoro. 'emision' = data di inizio o di firma; 'vence' = data di fine se e' a termine, altrimenti null.",
+  unilav: "Es una comunicazione UNILAV. 'emision' = data di inizio del rapporto; 'vence' = data di fine se indicata.",
+  permesso_trasporto: "Es un permesso o autorizzazione al trasporto. 'numero' = numero; 'emision' = data di rilascio; 'vence' = data di scadenza; 'autoridad' = ente.",
+  tredicesima: "Es un prospetto di tredicesima o quattordicesima. Estrai solo cio che e' chiaramente scritto.",
+  responsive: "Es una responsiva (consegna di dotazioni o mezzi). 'emision' = data di firma.",
   otro: "Documento personale. Estrai solo cio che e' chiaramente scritto.",
 };
 

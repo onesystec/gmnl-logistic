@@ -284,6 +284,27 @@ Header: X-Integration-Key: <clave de esa app>   (la misma GMNL_API_KEYS_<APP> de
 Solo trabajadores **activos** con acceso a esa app. Una app solo puede pedir los suyos (con la clave de otra, 401). El `nivel`
 es `ver`, `editar` o `admin`.
 
+### El personal de Express sale del hub
+
+GMNL es la fuente principal del **personal interno** de ONE DRIVER Express (choferes y oficina; los usuarios Cliente siguen en
+Express). Lo enciende un admin en **Trabajadores → «Que mande GMNL»**; hasta entonces Express no cambia nada.
+
+- `GET /api/v1/apps/trasporti/trabajadores?completo=1` → `{ app, manda, trabajadores: [...] }`. Cada persona trae `fechaNacimiento`,
+  `direccion`, `activo` (false = inactiva o sin acceso: Express la desactiva, nunca la borra), `idExterno` (id de Express),
+  `documentos` (`{ <tipo>: { firma, mime, bytes, nombre, vence } }`), `foto` y `clave` (`{ version, hash }`: hash bcrypt de la
+  contraseña que creó GMNL; Express lo aplica una vez por versión).
+- Archivos: `GET .../trabajadores/<id>/documentos/<tipo>` y `.../foto`. La firma (md5) dice si cambió.
+- Lo que se sube en Express (el chofer desde el celular o la oficina) se reenvía aquí: `POST .../trabajadores/<id>/documentos/<tipo>`
+  (`{ archivo: data URL, nombre, vence }`, máx. unos 3 MB) y `POST .../foto` (`{ foto }`). Queda en Actividad con quién lo subió
+  (cabecera `X-GMNL-Usuario`).
+- Carga inicial (una vez, antes de encender): `POST .../trabajadores/carga-inicial` con cada persona activa de Express. GMNL la enlaza
+  (por enlace previo, id de Express, correo o nombre completo exacto) o crea la ficha, y **solo completa lo vacío**. Los documentos y la
+  foto se mandan con `soloSiFalta: true` (si GMNL ya los tiene, 409 y no se tocan).
+- Contraseña: en la ficha → Apps → «Dar acceso a Express», GMNL crea la contraseña, guarda solo el hash y avisa a Express por el
+  webhook firmado (`detalles.motivo = "clave_app"`); Express crea la cuenta y manda usuario y contraseña al responsable elegido.
+- Tipos de documento de la persona: `carta_identita`, `codice_fiscale`, `tessera_sanitaria`, `permesso_soggiorno`, `pasaporte`, `patente`,
+  `patente_traduccion`, `contratto`, `unilav`, `permesso_trasporto`, `tredicesima`, `responsive`, `otro`.
+
 ## 10. Propagación: que un cambio en una app llegue a las otras
 
 El hub puede **reenviar** un cambio a otra app. Es opcional y está **apagado por defecto**.

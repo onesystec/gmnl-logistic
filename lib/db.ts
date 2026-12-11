@@ -259,6 +259,26 @@ async function crearTodo(db: Sql): Promise<void> {
       archivado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
       archivado_por TEXT
     )`;
+  // Contraseña inicial de una persona para una app (hoy ONE DRIVER Express). Solo el hash bcrypt: la app lo copia tal cual.
+  // version sube cada vez que GMNL crea una contraseña nueva; la app la aplica una sola vez por versión.
+  await db`
+    CREATE TABLE IF NOT EXISTS trabajador_claves (
+      worker_id INTEGER NOT NULL REFERENCES workers(id) ON DELETE CASCADE,
+      app TEXT NOT NULL,
+      hash TEXT NOT NULL,
+      version INTEGER NOT NULL DEFAULT 1,
+      creado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+      creado_por TEXT,
+      PRIMARY KEY (worker_id, app)
+    )`;
+  // Ajustes generales del hub (clave -> valor). Ej.: personal_manda_trasporti = "1" (GMNL manda en el personal de Express).
+  await db`
+    CREATE TABLE IF NOT EXISTS ajustes (
+      clave TEXT PRIMARY KEY,
+      valor TEXT,
+      actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
+      actualizado_por TEXT
+    )`;
 }
 
 // Versión del esquema = huella del texto de crearTodo: si cambia una tabla o columna, cambia sola.

@@ -18,6 +18,8 @@ import { findModule, moduleStatus } from "@/lib/modules";
 import { listUsers } from "@/lib/users";
 import { nombreCompleto, puestoNombre } from "@/lib/workers";
 import { listWorkers } from "@/lib/workersDb";
+import { getAjuste } from "@/lib/personalAppsDb";
+import { ajusteManda } from "@/lib/personalApps";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +36,8 @@ function mensaje(m: string | undefined): { texto: string; ok: boolean } | null {
     sin_trasporti: { texto: "Trasporti no está conectado: faltan TRASPORTI_API_URL y TRASPORTI_INTEGRATION_KEY en Vercel.", ok: false },
     existe: { texto: "Ya existe otra persona con ese correo o ese documento.", ok: false },
     error: { texto: "No se pudo completar la acción. Inténtalo de nuevo.", ok: false },
+    manda_on: { texto: "Listo: GMNL manda en el personal de ONE DRIVER Express. Express lo aplica en su próxima sincronización (en segundos o máx. 15 min).", ok: true },
+    manda_off: { texto: "Express vuelve a mandar en su propio personal. GMNL deja de cambiar sus cuentas.", ok: true },
   };
   return fijos[m] ?? null;
 }
@@ -69,6 +73,7 @@ export default async function Trabajadores({ searchParams }: { searchParams: Pro
   const conFicha = new Set(workers.map((w) => w.email?.toLowerCase()).filter(Boolean));
   const sinFicha = users.filter((u) => !conFicha.has(u.email.toLowerCase()));
   const trasporti = moduleStatus(findModule("envios")!).estado === "conectado";
+  const mandaExpress = hayBd ? (await getAjuste(ajusteManda("trasporti"))) === "1" : false;
 
   return (
     <>
@@ -98,6 +103,21 @@ export default async function Trabajadores({ searchParams }: { searchParams: Pro
         ) : (
           <>
             <WorkerList items={items} puedeActivar />
+            <section className="card" style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
+              <div style={{ minWidth: 260, flex: 1 }}>
+                <strong>Personal de ONE DRIVER Express: {mandaExpress ? "manda GMNL" : "manda Express"}</strong>
+                <p className="muted" style={{ margin: "2px 0 0", fontSize: 12 }}>
+                  {mandaExpress
+                    ? "Las personas se crean y se editan aquí (datos, documentos, foto, contraseña y si está activo). Express solo las muestra; lo que un chofer sube desde el celular llega aquí. Los usuarios Cliente siguen en Express."
+                    : "Express todavía crea y edita su personal. Al activarlo, Express deja de crear personas y copia lo de aquí."}
+                </p>
+              </div>
+              <form method="post" action="/api/trabajadores">
+                <input type="hidden" name="accion" value="personal_manda" />
+                <input type="hidden" name="valor" value={mandaExpress ? "0" : "1"} />
+                <button type="submit" className={mandaExpress ? "ghost" : ""}>{mandaExpress ? "Devolver el mando a Express" : "Que mande GMNL"}</button>
+              </form>
+            </section>
             {sinFicha.length > 0 && (
               <section className="card sin-ficha">
                 <div>

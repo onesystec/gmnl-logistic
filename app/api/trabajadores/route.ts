@@ -6,8 +6,12 @@ import { loadTrasporti } from "@/lib/trasporti";
 import { createUser, getUser, setActivo, setPassword, setRole, ROLES } from "@/lib/users";
 import { emailValido, escapeHtml, isPuesto, nombreCompleto, passwordTemporal, ROL_NOMBRE, rolSugerido } from "@/lib/workers";
 import { appsDeForm, PLANTILLA_POR_PUESTO } from "@/lib/permisos";
-import { getPlantilla, saveWorkerApps, savePlantilla } from "@/lib/permisosDb";
+import { getPlantilla, getWorkerApps, saveWorkerApps, savePlantilla } from "@/lib/permisosDb";
 import { audit } from "@/lib/auditDb";
+import { avisarPersonal, enviarClaveApp } from "@/lib/avisoFlota";
+import { appsDePersona, correosResponsables, guardarClaveApp, personalManda, setAjuste } from "@/lib/personalAppsDb";
+
+import { ajusteManda } from "@/lib/personalApps";
 import { MAX_DOC, MAX_FOTO, validarDataUrl } from "@/lib/dataUrl";
 import { isPersonaDocTipo } from "@/lib/personaDocs";
 import { canon } from "@/lib/verification";
@@ -21,7 +25,7 @@ const texto = (v: FormDataEntryValue | null, max = 120) => {
 };
 
 // Página que enseña la contraseña temporal UNA sola vez. No se guarda en ningún sitio ni viaja por la URL.
-function paginaTemporal(titulo: string, email: string, password: string, volver: string) {
+function paginaTemporal(titulo: string, email: string, password: string, volver: string, nota?: string) {
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>${escapeHtml(titulo)}</title>
 <style>body{font:16px/1.5 system-ui,sans-serif;max-width:520px;margin:40px auto;padding:0 16px;color:#14212b}
@@ -30,15 +34,32 @@ code{display:block;font-size:26px;letter-spacing:.06em;background:#eef2f1;paddin
 <h1>${escapeHtml(titulo)}</h1>
 <p>Usuario: <strong>${escapeHtml(email)}</strong></p>
 <p>Contraseña temporal:</p><code>${escapeHtml(password)}</code>
-<p class="aviso">Cópiala ahora y entrégala a la persona. <strong>No se vuelve a mostrar.</strong> Al entrar por primera vez tendrá que cambiarla.</p>
+${nota ?? `<p class="aviso">Cópiala ahora y entrégala a la persona. <strong>No se vuelve a mostrar.</strong> Al entrar por primera vez tendrá que cambiarla.</p>`}
 <p><a href="${escapeHtml(volver)}">Volver a la ficha</a></p></body></html>`;
   return new Response(html, {
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
   });
 }
 
+// Cambios que afectan a lo que ven las apps de esa persona: se les avisa para que lo lean ya (sin esperar a su sincronización).
+const AVISAR_APPS = new Set(["guardado", "foto_ok", "doc_ok", "doc_cf_duplicado", "apps_ok", "plantilla_aplicada", "creado"]);
+
 // Trabajadores y sus accesos: solo administradores.
 export async function POST(req: Request) {
+  const res = await manejar(req);
+  const loc = res.headers.get("location");
+  if (loc) {
+    const u = new URL(loc, req.url);
+    const id = Number(/^\/trabajadores\/(\d+)$/.exec(u.pathname)?.[1]);
+    if (Number.isInteger(id) && id > 0 && AVISAR_APPS.has(u.searchParams.get("m") ?? "")) {
+      const apps = await appsDePersona(id).catch(() => []);
+      if (apps.length) await avisarPersonal(apps, id, (await getSession())?.email ?? null);
+    }
+  }
+  return res;
+}
+
+async function manejar(req: Request): Promise<Response> {
   const session = await getSession();
   if (!session) return NextResponse.redirect(new URL("/login", req.url), 303);
   const form = await req.formData();
@@ -88,6 +109,14 @@ export async function POST(req: Request) {
       if (!existe || !ROLES.includes(rol)) return go("/trabajadores/plantillas", "datos");
       await savePlantilla(pid, rol, appsDeForm((n) => (form.get(n) === null ? null : String(form.get(n)))), session.email);
       return go("/trabajadores/plantillas", "plantilla_ok");
+    }
+    if (accion === "personal_manda") {
+      // GMNL pasa a mandar (o deja de mandar) en el personal de ONE DRIVER Express. Express lo lee en su sincronización.
+      const on = form.get("valor") === "1";
+      await setAjuste(ajusteManda("trasporti"), on ? "1" : null, session.email);
+      await audit({ usuario: session.email, entidad: "ajuste", entidadId: "personal de ONE DRIVER Express", accion: "editar", antes: { manda: on ? "Express" : "GMNL" }, despues: { manda: on ? "GMNL" : "Express" } });
+      await avisarPersonal(["trasporti"], 0, session.email);
+      return go("/trabajadores", on ? "manda_on" : "manda_off");
     }
     if (!tieneId) return back("datos");
     const w = await getWorker(id);
@@ -192,6 +221,29 @@ export async function POST(req: Request) {
       await createUser(w.email, rol, temporal, true);
       if (plantilla) await saveWorkerApps(w.id, nombreCompleto(w), plantilla.apps, session.email);
       return paginaTemporal(`Acceso creado para ${nombreCompleto(w)} (${ROL_NOMBRE[rol]})`, w.email, temporal, `/trabajadores/${id}`);
+    }
+    if (accion === "clave_app") {
+      // Contraseña de ONE DRIVER Express: la crea GMNL. Express guarda solo el hash y manda los datos de acceso al correo elegido.
+      if (!(await personalManda("trasporti"))) return back("no_manda");
+      if (!w.activo) return back("inactivo");
+      if (!w.email) return back("sin_email");
+      const avisarA = String(form.get("avisar_a") ?? "").trim().toLowerCase();
+      const permitidos = new Set([...(await correosResponsables()).map((c) => c.email), session.email.toLowerCase()]);
+      if (!permitidos.has(avisarA)) return back("avisar_a");
+      const apps = await getWorkerApps(id);
+      if (!apps.trasporti) await saveWorkerApps(id, nombreCompleto(w), { ...apps, trasporti: "ver" }, session.email);
+      const temporal = passwordTemporal();
+      const version = await guardarClaveApp(id, "trasporti", temporal, session.email);
+      const envio = await enviarClaveApp("trasporti", id, temporal, avisarA, session.email);
+      await audit({
+        usuario: session.email, entidad: "acceso_trabajador", entidadId: nombreCompleto(w), accion: version === 1 ? "crear" : "editar",
+        despues: { app: "ONE DRIVER Express", contraseña: version === 1 ? "creada" : "cambiada", aviso_a: avisarA },
+        detalles: { correo: envio.ok ? "enviado por Express" : `no enviado (${envio.motivo})` },
+      });
+      const nota = envio.ok
+        ? `<p class="aviso">ONE DRIVER Express envió estos datos a <strong>${escapeHtml(avisarA)}</strong> para que se los entregue. También puedes copiarla ahora: <strong>no se vuelve a mostrar</strong>.</p>`
+        : `<p class="aviso"><strong>El correo no salió</strong> (${escapeHtml(envio.motivo ?? "error")}). La contraseña ya está guardada y Express la aplicará en su próxima sincronización (máx. 15 min). Cópiala ahora y entrégala tú: <strong>no se vuelve a mostrar</strong>.</p>`;
+      return paginaTemporal(`Acceso a ONE DRIVER Express para ${nombreCompleto(w)}`, w.email, temporal, `/trabajadores/${id}`, nota);
     }
     if (accion === "apps") {
       await saveWorkerApps(id, nombreCompleto(w), appsDeForm((n) => (form.get(n) === null ? null : String(form.get(n)))), session.email);

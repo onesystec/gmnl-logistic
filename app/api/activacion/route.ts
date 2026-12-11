@@ -2,6 +2,7 @@ import { getSession } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
 import { isAccion, isDestino, MAX_ACTIVACION, resumenPlan, resumenPlanD } from "@/lib/activacion";
 import { aplicar, aplicarDestino, previsualizar, previsualizarDestino, type Entidad } from "@/lib/activacionDb";
+import { avisarPersonal } from "@/lib/avisoFlota";
 
 const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
@@ -18,12 +19,16 @@ export async function POST(req: Request) {
   if (ids.length === 0) return json({ error: "No hay nada seleccionado." }, 400);
   if (ids.length > MAX_ACTIVACION) return json({ error: `Máximo ${MAX_ACTIVACION} a la vez.` }, 400);
   const permitir = b.permitirAmbas === true;
+  // Personas que entran o salen de Express: se le avisa para que cree o desactive sus cuentas ya.
+  const avisar = async () => { if (entidad === "trabajadores" && b.confirmar === true) await avisarPersonal(["trasporti"], ids[0], s.email); };
   try {
     if (isDestino(b.accion)) {
       const planD = b.confirmar === true ? await aplicarDestino(entidad as Entidad, ids, b.accion, s.email) : await previsualizarDestino(entidad as Entidad, ids, b.accion);
+      await avisar();
       return json({ aplicado: b.confirmar === true, resumen: resumenPlanD(planD, b.accion), plan: { total: planD.total, cambios: planD.cambios, sinCambio: planD.sinCambio, conflictos: [], mueven: planD.mueven } });
     }
     const plan = b.confirmar === true ? await aplicar(entidad as Entidad, ids, b.accion, permitir, s.email) : await previsualizar(entidad as Entidad, ids, b.accion, permitir);
+    await avisar();
     return json({ aplicado: b.confirmar === true, resumen: resumenPlan(plan, b.accion), plan });
   } catch (e) {
     console.error("Activación masiva fallida", e);

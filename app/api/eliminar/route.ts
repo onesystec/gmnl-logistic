@@ -1,5 +1,6 @@
 import { getSession } from "@/lib/auth";
-import { avisarFlota } from "@/lib/avisoFlota";
+import { avisarFlota, avisarPersonal } from "@/lib/avisoFlota";
+import { appsDePersona } from "@/lib/personalAppsDb";
 import { dbEnabled } from "@/lib/db";
 import { isAccionEliminar } from "@/lib/eliminar";
 import { archivarTrabajador, borrarDocumentoTrabajador, quitarArchivoDocTrabajador, quitarFotoTrabajador, archivarVehiculo, borrarDocumento, eliminarTrabajador, eliminarVehiculo, quitarArchivoDoc, quitarFoto } from "@/lib/eliminarDb";
@@ -19,6 +20,7 @@ export async function POST(req: Request) {
   if (!b?.accion || !isAccionEliminar(b.accion) || !Number.isInteger(id) || id <= 0) return json({ error: "Petición no válida." }, 400);
   const tipo = b.tipo ?? "";
   try {
+    const appsAntes = b.accion.startsWith("trabajador") ? await appsDePersona(id).catch(() => []) : [];
     const r =
       b.accion === "foto" ? await quitarFoto(id, s.email)
       : b.accion === "archivo_doc" ? (isDocTipo(tipo) ? await quitarArchivoDoc(id, tipo, s.email) : null)
@@ -31,6 +33,7 @@ export async function POST(req: Request) {
       : b.accion === "trabajador_archivar" ? await archivarTrabajador(id, s.email)
       : await eliminarTrabajador(id, String(b.confirmacion ?? ""), s.email);
     if (!r) return json({ error: "Tipo de documento no válido." }, 400);
+    if (r.ok && appsAntes.length) await avisarPersonal(appsAntes, id, s.email);
     if (r.ok && !b.accion.startsWith("trabajador") && b.accion !== "foto") await avisarFlota(String(id), b.accion === "vehiculo_eliminar" ? "borrar" : "editar", s.email);
     return r.ok ? json({ ok: true, resumen: r.resumen }) : json({ error: r.error }, r.status);
   } catch (e) {
