@@ -1,5 +1,5 @@
 import { ensureSchema, sql } from "./db";
-import type { DocFirmaRow } from "./docsApps";
+import type { DocFirmaRow, FotoFirmaRow, KmBaseRow } from "./docsApps";
 import { isDocTipo, normalizeTargaInput, type DocTipo, type VehicleDoc } from "./vehicles";
 
 export type VehicleData = {
@@ -129,7 +129,19 @@ export async function firmasDocsApps(): Promise<DocFirmaRow[]> {
   await ensureSchema();
   return (await sql()`
     SELECT vehicle_id, tipo, md5(archivo) AS firma, split_part(substr(archivo, 6), ';', 1) AS mime, nombre_original, length(archivo) AS bytes
-    FROM vehicle_docs WHERE archivo IS NOT NULL AND tipo IN ('libretto', 'seguro')`) as DocFirmaRow[];
+    FROM vehicle_docs WHERE archivo IS NOT NULL AND tipo IN ('libretto', 'seguro', 'bollo', 'otro')`) as DocFirmaRow[];
+}
+
+// Igual para la foto de cada vehículo.
+export async function firmasFotosApps(): Promise<FotoFirmaRow[]> {
+  await ensureSchema();
+  return (await sql()`SELECT id, md5(foto) AS firma, split_part(substr(foto, 6), ';', 1) AS mime, length(foto) AS bytes FROM vehicles WHERE foto IS NOT NULL`) as FotoFirmaRow[];
+}
+
+// Odómetro base de cada vehículo (para calcular el odómetro estimado).
+export async function basesKmApps(): Promise<KmBaseRow[]> {
+  await ensureSchema();
+  return (await sql()`SELECT id, km_base, km_base_desde::text AS km_base_desde FROM vehicles WHERE km_base IS NOT NULL`) as KmBaseRow[];
 }
 
 export async function deleteDoc(id: number, tipo: DocTipo): Promise<void> {
