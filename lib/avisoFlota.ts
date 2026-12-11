@@ -2,11 +2,11 @@ import { randomUUID } from "node:crypto";
 import { sign, type EventApp } from "./events";
 import { switchOn, webhookConfig } from "./propagation";
 
-// Avisos a las apps que leen del hub su flota y su personal (hoy solo ONE DRIVER Express).
+// Avisos a las apps que leen del hub su flota (ONE DRIVER Express y One Driver Salute) y su personal (hoy solo Express).
 // El hub es la fuente principal: no manda los datos, solo avisa; la app vuelve a pedir /api/v1/apps/<app>/vehiculos.
 // Usa el mismo webhook firmado y el mismo interruptor que la Propagación (HUB_PROPAGAR_<APP>=1, HUB_WEBHOOK_URL_<APP>,
 // HUB_WEBHOOK_KEY_<APP>). Sin eso no sale nada. Un fallo nunca rompe el guardado: la app igual se sincroniza sola cada 15 min.
-const APPS_FLOTA = ["trasporti"] as const;
+const APPS_FLOTA = ["trasporti", "farmacia"] as const;
 const TIEMPO_MS = 4000;
 
 type Env = Record<string, string | undefined>;

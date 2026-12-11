@@ -42,3 +42,14 @@ test("sin el interruptor no sale nada, y un fallo de red no rompe el guardado", 
   await avisarFlota("X", "editar", null, ENV); // no lanza
   assert.equal(n, 1);
 });
+
+test("también avisa a Salute cuando tiene su interruptor y su webhook", async () => {
+  const urls: string[] = [];
+  globalThis.fetch = (async (url: string) => { urls.push(url); return new Response("{}"); }) as typeof fetch;
+  const salute = { HUB_PROPAGAR_FARMACIA: "1", HUB_WEBHOOK_URL_FARMACIA: "https://salute.example/integraciones/hub/webhook", HUB_WEBHOOK_KEY_FARMACIA: "s".repeat(32) };
+  await avisarFlota("FM342HY", "editar", null, { ...ENV, ...salute });
+  assert.deepEqual(urls.sort(), [ENV.HUB_WEBHOOK_URL_TRASPORTI, salute.HUB_WEBHOOK_URL_FARMACIA].sort());
+  urls.length = 0;
+  await avisarFlota("FM342HY", "editar", null, salute);
+  assert.deepEqual(urls, [salute.HUB_WEBHOOK_URL_FARMACIA]);
+});

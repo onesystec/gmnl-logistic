@@ -258,6 +258,25 @@ cambie la matrícula), `placaPendiente`, `estado`, `empresa` y `vencimientos: { 
   (Owner/Admin) muestra lo que haría la sincronización **sin cambiar nada** (funciona aunque `HUB_SYNC` esté apagado);
   `POST /api/vehiculos/hub-sync` sincroniza ya. Las personas solo se sincronizan con `HUB_SYNC_PERSONAS=1`.
 
+### La flota de Salute sale del hub
+
+One Driver Salute lee igual `GET /api/v1/apps/farmacia/vehiculos?todos=1` (solo los vehículos con "Ver" para Salute).
+
+- En Salute se enlaza por `id` (columna `hub_id`) y, la primera vez, por patente. El id del vehículo en Salute no cambia, así
+  los giros, el vehículo del día y los números de cada vehículo siguen iguales.
+- El hub manda en patente, marca y modelo, tipo, año, combustible, VIN, código, empresa, chofer habitual (responsable), estado,
+  odómetro, próximo service y vencimientos (seguro, revisión, bollo, otro). Un dato vacío en el hub no borra el de Salute.
+  Los km de los giros siguen siendo de Salute (los km actuales son el mayor entre el odómetro y los giros).
+- Baja Libretto, Seguro, Bollo, Otro y la foto cuando cambia su firma. Si el hub no tiene el archivo, Salute conserva el suyo.
+- Crea los que faltan, archiva (nunca borra) los que el hub da de baja o deja de mostrarle; con freno si serían demasiados.
+- Los vehículos enlazados no se editan en Salute (pantalla Vehículos en solo lectura, sin "Nuevo" ni Excel). Los que están
+  solo en Salute siguen como siempre; el chofer puede seguir agregando uno con "Otro" y se enlaza cuando se crea en el hub.
+- Aviso al instante: `HUB_PROPAGAR_FARMACIA=1`, `HUB_WEBHOOK_URL_FARMACIA` (= `<backend de Salute>/integraciones/hub/webhook`)
+  y `HUB_WEBHOOK_KEY_FARMACIA` en el hub. Sin aviso, Salute igual se sincroniza cada 15 minutos.
+- En Salute (Railway): `HUB_SYNC=1`, `HUB_VEHICULOS=1`, `HUB_URL`, `HUB_SYNC_KEY` (= una clave de `GMNL_API_KEYS_FARMACIA`) y
+  `HUB_WEBHOOK_KEY`. `GET /integraciones/hub/flota/simular` (gestión) muestra lo que haría **sin cambiar nada** (funciona aunque
+  `HUB_SYNC` esté apagado); `POST /integraciones/hub/flota/sincronizar` sincroniza ya.
+
 ## 9. Qué personal tiene acceso a cada app
 
 En **Trabajadores → ficha → Aplicaciones** se marca, para cada persona, a qué apps tiene acceso y con qué nivel: **Ver**,
