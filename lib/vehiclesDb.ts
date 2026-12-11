@@ -1,4 +1,5 @@
 import { ensureSchema, sql } from "./db";
+import type { DocFirmaRow } from "./docsApps";
 import { isDocTipo, normalizeTargaInput, type DocTipo, type VehicleDoc } from "./vehicles";
 
 export type VehicleData = {
@@ -121,6 +122,14 @@ export async function getDocArchivo(id: number, tipo: DocTipo): Promise<{ archiv
   await ensureSchema();
   const r = (await sql()`SELECT archivo, nombre_original FROM vehicle_docs WHERE vehicle_id = ${id} AND tipo = ${tipo}`) as { archivo: string | null; nombre_original: string | null }[];
   return r[0]?.archivo ? { archivo: r[0].archivo, nombre: r[0].nombre_original } : null;
+}
+
+// Firma (md5), tipo de archivo y peso de los documentos que se comparten con las apps. La base calcula la firma: el archivo no viaja.
+export async function firmasDocsApps(): Promise<DocFirmaRow[]> {
+  await ensureSchema();
+  return (await sql()`
+    SELECT vehicle_id, tipo, md5(archivo) AS firma, split_part(substr(archivo, 6), ';', 1) AS mime, nombre_original, length(archivo) AS bytes
+    FROM vehicle_docs WHERE archivo IS NOT NULL AND tipo IN ('libretto', 'seguro')`) as DocFirmaRow[];
 }
 
 export async function deleteDoc(id: number, tipo: DocTipo): Promise<void> {
