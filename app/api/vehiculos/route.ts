@@ -5,7 +5,7 @@ import { saveAssignment } from "@/lib/assignDb";
 import { esDia, hoyRoma } from "@/lib/km";
 import { ponerKmBase } from "@/lib/kmDb";
 import { isGpsProveedor, matrizDeForm } from "@/lib/hubApps";
-import { docEstado, isDocTipo, normalizeTargaInput, parseEntero, parseFecha } from "@/lib/vehicles";
+import { combustibleCanon, docEstado, isCategoriaConsumo, isDocTipo, normalizeTargaInput, parseEntero, parseFecha } from "@/lib/vehicles";
 import { MAX_DOC, MAX_FOTO, validarDataUrl } from "@/lib/dataUrl";
 import { audit } from "@/lib/auditDb";
 import { avisarFlota } from "@/lib/avisoFlota";
@@ -13,7 +13,7 @@ import { canon } from "@/lib/verification";
 import { ESTADOS_VEHICULO } from "@/lib/importar";
 
 const ESTADO_KEYS = Object.keys(ESTADOS_VEHICULO);
-import { setTitular, aplicarDatosLeidos, createVehicle, placaDuplicada, setFoto, getVehicle, saveDoc, updateVehicle, type VehicleData, setDatosOperativos } from "@/lib/vehiclesDb";
+import { setTitular, aplicarDatosLeidos, createVehicle, placaDuplicada, setFoto, getVehicle, saveDoc, updateVehicle, type VehicleData, setDatosOperativos, setConsumo } from "@/lib/vehiclesDb";
 
 const texto = (v: FormDataEntryValue | null, max = 120) => {
   const s = String(v ?? "").trim().slice(0, max);
@@ -39,10 +39,12 @@ export async function POST(req: Request) {
     const km = parseEntero(String(form.get("km_registrados") ?? ""));
     const service = parseEntero(String(form.get("proximo_service_km") ?? ""));
     if (anio === undefined || km === undefined || service === undefined) return null;
+    const cat = String(form.get("categoria_consumo") ?? "").trim();
+    if (cat && !isCategoriaConsumo(cat)) return null;
     return {
       marca: texto(form.get("marca"), 60), modelo: texto(form.get("modelo"), 60),
       activo: form.get("activo") !== "no", tipo: texto(form.get("tipo"), 40), anio,
-      combustible: texto(form.get("combustible"), 40), vin: texto(form.get("vin"), 40),
+      combustible: combustibleCanon(texto(form.get("combustible"), 40)), categoriaConsumo: cat || null, vin: texto(form.get("vin"), 40),
       choferHabitual: texto(form.get("chofer_habitual"), 80), kmRegistrados: km, proximoServiceKm: service,
       notas: texto(form.get("notas"), 1000),
     };
@@ -69,7 +71,14 @@ export async function POST(req: Request) {
       const d = datos();
       if (!targa || !d) return back("datos");
       if (await placaDuplicada(targa, id)) return back("existe");
+      const previo = await getVehicle(id);
+      if (!previo) return go("/flota", "datos");
+      if (!form.has("categoria_consumo")) d.categoriaConsumo = previo.categoriaConsumo; // un formulario viejo sin el campo no la borra
       await updateVehicle(id, targa, d);
+      // Combustible y categoría cambian el costo estimado de combustible en Express: queda registrado quién los cambió.
+      if (previo.combustible !== d.combustible || previo.categoriaConsumo !== d.categoriaConsumo) {
+        await audit({ usuario: session.email, entidad: "vehiculo", entidadId: targa, accion: "editar", antes: { combustible: previo.combustible, categoriaConsumo: previo.categoriaConsumo }, despues: { combustible: d.combustible, categoriaConsumo: d.categoriaConsumo }, detalles: { origen: "ficha del vehículo" } });
+      }
       if (form.has("titular")) await setTitular(id, texto(form.get("titular"), 80));
       if (form.has("codigo")) {
         const est = String(form.get("estado") ?? "");
@@ -148,6 +157,24 @@ export async function POST(req: Request) {
       }
       await avisarFlota(destino.targa, "editar", session.email);
       return go(`/flota/${destino.id}`, "doc_ok");
+    }
+    // Solo combustible y categoría de consumo (por ejemplo, la carga inicial con lo que ya tenía Express). Campo vacío = sin dato;
+    // campo ausente = no se toca.
+    if (accion === "consumo") {
+      if (session.role !== "admin") return back("sin_permiso");
+      const cat = form.has("categoria_consumo") ? String(form.get("categoria_consumo") ?? "").trim() : undefined;
+      if (cat && !isCategoriaConsumo(cat)) return back("datos");
+      const r = await setConsumo(id, {
+        combustible: form.has("combustible") ? combustibleCanon(texto(form.get("combustible"), 40)) : undefined,
+        categoriaConsumo: cat === undefined ? undefined : cat || null,
+      });
+      if (!r) return go("/flota", "datos");
+      if (Object.keys(r.despues).length) {
+        const v = await getVehicle(id);
+        await audit({ usuario: session.email, entidad: "vehiculo", entidadId: v?.targa ?? String(id), accion: "editar", antes: r.antes, despues: r.despues, detalles: { origen: texto(form.get("origen"), 80) ?? "combustible y categoría" } });
+        if (v) await avisarFlota(v.targa, "editar", session.email);
+      }
+      return back("guardado");
     }
     if (accion === "foto") {
       const foto = validarDataUrl(String(form.get("foto") ?? ""), MAX_FOTO, false);

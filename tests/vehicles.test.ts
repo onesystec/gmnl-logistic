@@ -57,3 +57,24 @@ test("movimiento según el GPS", () => {
   assert.equal(movimiento({ speed: 0, stale: false }), "parado");
   assert.equal(movimiento({ speed: null, stale: false }), "parado");
 });
+
+test("combustible: se lleva a diesel o benzina cuando es claro y el resto se guarda tal cual", async () => {
+  const { combustibleCanon, combustibleTexto } = await import("../lib/vehicles");
+  assert.equal(combustibleCanon("GASOLIO"), "diesel");
+  assert.equal(combustibleCanon("Diésel"), "diesel");
+  assert.equal(combustibleCanon(" benzina "), "benzina");
+  assert.equal(combustibleCanon("Gasolina"), "benzina");
+  assert.equal(combustibleCanon("BENZINA/GPL"), "BENZINA/GPL");
+  assert.equal(combustibleCanon("Elettrico"), "Elettrico");
+  assert.equal(combustibleCanon(""), null);
+  assert.equal(combustibleTexto("diesel"), "Diésel");
+  assert.equal(combustibleTexto("METANO"), "METANO");
+});
+
+test("categoría de consumo: solo los valores de la lista", async () => {
+  const { isCategoriaConsumo, categoriaConsumoTexto } = await import("../lib/vehicles");
+  assert.equal(isCategoriaConsumo("h2_l2"), true);
+  assert.equal(isCategoriaConsumo("H2_L2"), false);
+  assert.equal(categoriaConsumoTexto("casonato"), "Casonato");
+  assert.equal(categoriaConsumoTexto(null), null);
+});

@@ -1,6 +1,6 @@
 import { ensureSchema, sql } from "./db";
 import type { DocFirmaRow, FotoFirmaRow, KmBaseRow } from "./docsApps";
-import { isDocTipo, normalizeTargaInput, type DocTipo, type VehicleDoc } from "./vehicles";
+import { combustibleCanon, isDocTipo, normalizeTargaInput, type DocTipo, type VehicleDoc } from "./vehicles";
 
 export type VehicleData = {
   marca: string | null;
@@ -9,6 +9,7 @@ export type VehicleData = {
   tipo: string | null;
   anio: number | null;
   combustible: string | null;
+  categoriaConsumo: string | null;
   vin: string | null;
   choferHabitual: string | null;
   kmRegistrados: number | null;
@@ -23,7 +24,7 @@ export type Vehicle = VehicleData & {
 
 type Row = {
   id: number; targa: string; marca: string | null; modelo: string | null; activo: boolean; tipo: string | null;
-  anio: number | null; combustible: string | null; vin: string | null; chofer_habitual: string | null;
+  anio: number | null; combustible: string | null; categoria_consumo: string | null; vin: string | null; chofer_habitual: string | null;
   km_registrados: number | null; proximo_service_km: number | null; notas: string | null; gps_provider: string | null;
   codigo: string | null; empresa: string | null; estado: string | null; estado_nota: string | null; placa_pendiente: boolean;
   fecha_compra: string | null; tiene_foto: boolean; titular: string | null; compania_seguro: string | null; estado_cobertura: string | null;
@@ -32,7 +33,7 @@ type DocRow = { vehicle_id: number; tipo: string; vence: string | null; numero: 
 
 const toVehicle = (r: Row, docs: VehicleDoc[]): Vehicle => ({
   id: r.id, targa: r.targa, marca: r.marca, modelo: r.modelo, activo: r.activo, tipo: r.tipo, anio: r.anio,
-  combustible: r.combustible, vin: r.vin, choferHabitual: r.chofer_habitual, kmRegistrados: r.km_registrados,
+  combustible: r.combustible, categoriaConsumo: r.categoria_consumo ?? null, vin: r.vin, choferHabitual: r.chofer_habitual, kmRegistrados: r.km_registrados,
   proximoServiceKm: r.proximo_service_km, notas: r.notas, docs, gpsProvider: r.gps_provider,
   codigo: r.codigo ?? null, empresa: r.empresa ?? null, estado: r.estado ?? null, estadoNota: r.estado_nota ?? null, placaPendiente: r.placa_pendiente ?? false,
   fechaCompra: r.fecha_compra ?? null, tieneFoto: r.tiene_foto ?? false, titular: r.titular ?? null, companiaSeguro: r.compania_seguro ?? null, estadoCobertura: r.estado_cobertura ?? null,
@@ -45,7 +46,7 @@ export async function listVehicles(): Promise<Vehicle[]> {
   await ensureSchema();
   const db = sql();
   const [rows, docs] = (await Promise.all([
-    db`SELECT id, targa, marca, modelo, activo, tipo, anio, combustible, vin, chofer_habitual, km_registrados, proximo_service_km, notas, gps_provider, codigo, empresa, estado, estado_nota, placa_pendiente, fecha_compra::text AS fecha_compra, (foto IS NOT NULL) AS tiene_foto, titular, compania_seguro, estado_cobertura FROM vehicles ORDER BY activo DESC, targa`,
+    db`SELECT id, targa, marca, modelo, activo, tipo, anio, combustible, categoria_consumo, vin, chofer_habitual, km_registrados, proximo_service_km, notas, gps_provider, codigo, empresa, estado, estado_nota, placa_pendiente, fecha_compra::text AS fecha_compra, (foto IS NOT NULL) AS tiene_foto, titular, compania_seguro, estado_cobertura FROM vehicles ORDER BY activo DESC, targa`,
     db`SELECT vehicle_id, tipo, vence::text AS vence, numero, inicio::text AS inicio, nombre_original, (archivo IS NOT NULL) AS tiene_archivo, coalesce(archivo LIKE 'data:application/pdf%', false) AS es_pdf, (miniatura IS NOT NULL) AS tiene_miniatura FROM vehicle_docs`,
   ])) as [Row[], DocRow[]];
   return rows.map((r) => toVehicle(r, toDocs(docs.filter((d) => d.vehicle_id === r.id))));
@@ -55,7 +56,7 @@ export async function getVehicle(id: number): Promise<Vehicle | null> {
   await ensureSchema();
   const db = sql();
   const [rows, docs] = (await Promise.all([
-    db`SELECT id, targa, marca, modelo, activo, tipo, anio, combustible, vin, chofer_habitual, km_registrados, proximo_service_km, notas, gps_provider, codigo, empresa, estado, estado_nota, placa_pendiente, fecha_compra::text AS fecha_compra, (foto IS NOT NULL) AS tiene_foto, titular, compania_seguro, estado_cobertura FROM vehicles WHERE id = ${id}`,
+    db`SELECT id, targa, marca, modelo, activo, tipo, anio, combustible, categoria_consumo, vin, chofer_habitual, km_registrados, proximo_service_km, notas, gps_provider, codigo, empresa, estado, estado_nota, placa_pendiente, fecha_compra::text AS fecha_compra, (foto IS NOT NULL) AS tiene_foto, titular, compania_seguro, estado_cobertura FROM vehicles WHERE id = ${id}`,
     db`SELECT vehicle_id, tipo, vence::text AS vence, numero, inicio::text AS inicio, nombre_original, (archivo IS NOT NULL) AS tiene_archivo, coalesce(archivo LIKE 'data:application/pdf%', false) AS es_pdf, (miniatura IS NOT NULL) AS tiene_miniatura FROM vehicle_docs WHERE vehicle_id = ${id}`,
   ])) as [Row[], DocRow[]];
   if (!rows[0]) return null;
@@ -65,8 +66,8 @@ export async function getVehicle(id: number): Promise<Vehicle | null> {
 export async function createVehicle(targa: string, d: VehicleData): Promise<number> {
   await ensureSchema();
   const rows = (await sql()`
-    INSERT INTO vehicles (targa, marca, modelo, activo, tipo, anio, combustible, vin, chofer_habitual, km_registrados, proximo_service_km, notas)
-    VALUES (${normalizeTargaInput(targa)}, ${d.marca}, ${d.modelo}, ${d.activo}, ${d.tipo}, ${d.anio}, ${d.combustible}, ${d.vin},
+    INSERT INTO vehicles (targa, marca, modelo, activo, tipo, anio, combustible, categoria_consumo, vin, chofer_habitual, km_registrados, proximo_service_km, notas)
+    VALUES (${normalizeTargaInput(targa)}, ${d.marca}, ${d.modelo}, ${d.activo}, ${d.tipo}, ${d.anio}, ${d.combustible}, ${d.categoriaConsumo}, ${d.vin},
             ${d.choferHabitual}, ${d.kmRegistrados}, ${d.proximoServiceKm}, ${d.notas})
     RETURNING id`) as { id: number }[];
   return rows[0].id;
@@ -76,7 +77,7 @@ export async function updateVehicle(id: number, targa: string, d: VehicleData): 
   await ensureSchema();
   await sql()`
     UPDATE vehicles SET targa = ${normalizeTargaInput(targa)}, placa_pendiente = ${normalizeTargaInput(targa).startsWith("PEND-")}, marca = ${d.marca}, modelo = ${d.modelo}, activo = ${d.activo},
-      tipo = ${d.tipo}, anio = ${d.anio}, combustible = ${d.combustible}, vin = ${d.vin}, chofer_habitual = ${d.choferHabitual},
+      tipo = ${d.tipo}, anio = ${d.anio}, combustible = ${d.combustible}, categoria_consumo = ${d.categoriaConsumo}, vin = ${d.vin}, chofer_habitual = ${d.choferHabitual},
       km_registrados = ${d.kmRegistrados}, proximo_service_km = ${d.proximoServiceKm}, notas = ${d.notas}
     WHERE id = ${id}`;
 }
@@ -173,7 +174,7 @@ export async function aplicarDatosLeidos(id: number, d: { vin?: string; marca?: 
   if (d.marca !== undefined) await db`UPDATE vehicles SET marca = ${d.marca} WHERE id = ${id}`;
   if (d.modelo !== undefined) await db`UPDATE vehicles SET modelo = ${d.modelo} WHERE id = ${id}`;
   if (d.anio !== undefined) await db`UPDATE vehicles SET anio = ${d.anio} WHERE id = ${id}`;
-  if (d.combustible !== undefined) await db`UPDATE vehicles SET combustible = ${d.combustible} WHERE id = ${id}`;
+  if (d.combustible !== undefined) await db`UPDATE vehicles SET combustible = ${combustibleCanon(d.combustible)} WHERE id = ${id}`;
   if (d.titular !== undefined) await db`UPDATE vehicles SET titular = ${d.titular} WHERE id = ${id}`;
   if (d.fechaCompra !== undefined) await db`UPDATE vehicles SET fecha_compra = ${d.fechaCompra}::date WHERE id = ${id}`;
 }
@@ -186,4 +187,20 @@ export async function setTitular(id: number, titular: string | null): Promise<vo
 export async function getDocMiniatura(id: number, tipo: DocTipo): Promise<string | null> {
   await ensureSchema();
   return ((await sql()`SELECT miniatura FROM vehicle_docs WHERE vehicle_id = ${id} AND tipo = ${tipo}`) as { miniatura: string | null }[])[0]?.miniatura ?? null;
+}
+
+// Solo el combustible y la categoría de consumo de un vehículo (carga inicial desde lo que ya tenía una app). Cambia solo los
+// campos indicados; devuelve los que de verdad cambiaron, con el antes y el después (null si el vehículo no existe).
+export async function setConsumo(id: number, d: { combustible?: string | null; categoriaConsumo?: string | null }): Promise<{ antes: Record<string, string | null>; despues: Record<string, string | null> } | null> {
+  await ensureSchema();
+  const db = sql();
+  const rows = (await db`SELECT combustible, categoria_consumo FROM vehicles WHERE id = ${id}`) as { combustible: string | null; categoria_consumo: string | null }[];
+  if (!rows[0]) return null;
+  const antes: Record<string, string | null> = {};
+  const despues: Record<string, string | null> = {};
+  if (d.combustible !== undefined && d.combustible !== rows[0].combustible) { antes.combustible = rows[0].combustible; despues.combustible = d.combustible; }
+  if (d.categoriaConsumo !== undefined && d.categoriaConsumo !== rows[0].categoria_consumo) { antes.categoriaConsumo = rows[0].categoria_consumo; despues.categoriaConsumo = d.categoriaConsumo; }
+  if (!Object.keys(despues).length) return { antes, despues };
+  await db`UPDATE vehicles SET combustible = ${d.combustible !== undefined ? d.combustible : rows[0].combustible}, categoria_consumo = ${d.categoriaConsumo !== undefined ? d.categoriaConsumo : rows[0].categoria_consumo} WHERE id = ${id}`;
+  return { antes, despues };
 }

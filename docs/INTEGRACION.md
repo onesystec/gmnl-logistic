@@ -225,7 +225,7 @@ Header: X-Integration-Key: <clave de esa app>
   "app": "farmacia",
   "vehiculos": [
     {
-      "targa": "AB123CD", "marca": "Fiat", "modelo": "Ducato", "tipo": "Furgón", "anio": 2021, "combustible": "Diésel",
+      "targa": "AB123CD", "marca": "Fiat", "modelo": "Ducato", "tipo": "Furgón", "anio": 2021, "combustible": "diesel", "categoriaConsumo": "h2_l2",
       "choferHabitual": "Ana Pérez", "activo": true,
       "permisos": { "ver": true, "editar": false },
       "gps": { "tiene": true, "proveedor": "onetrack", "ultimaPosicion": "2026-11-30T10:15:00.000Z" }
@@ -243,8 +243,10 @@ GMNL Logistic es la **fuente principal de los vehículos**. ONE DRIVER Express l
 cambie la matrícula), `placaPendiente`, `estado`, `empresa` y `vencimientos: { seguro, revision }`.
 
 - En Express se enlaza por `id` (columna `hubId`) y, la primera vez, por matrícula. El hub manda en matrícula, modelo, estado,
-  empresa y vencimientos; Express conserva área, grupo, categoría, km, Área C y Mapa, y solo completa el combustible si le falta
-  (cambiarlo cambiaría el costo estimado de los servicios pasados).
+  empresa, vencimientos, **combustible** (`diesel` | `benzina`) y **categoría de consumo** (`categoriaConsumo`: `auto_furgoncino` |
+  `h1_l1` | `h2_l2` | `casonato`); Express los muestra sin poder cambiarlos y conserva área, grupo, km, Área C y Mapa. Si el hub no
+  tiene combustible o categoría, Express deja el que ya tenía. Ojo: los dos cambian el costo estimado de combustible de los
+  servicios (también los pasados), por eso cada cambio queda en Actividad con quién lo hizo.
 - Nada se borra en Express: lo que el hub da de baja o deja de mostrarle se **archiva** (sale de las listas; sus servicios, km y
   costos siguen en las estadísticas). Si de una vez habría que archivar demasiados, no archiva ninguno.
 - Estados: Activo, En préstamo y Leasing → Disponible; En mecánica → En mantenimiento; Fuera de servicio → Fuera de servicio;

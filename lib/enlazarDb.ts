@@ -88,7 +88,7 @@ export async function resolver(id: number, accion: "enlazar" | "crear" | "omitir
       const placa = String(f.datos.placa ?? "").toUpperCase().replace(/\s+/g, "");
       if (!canon(placa)) return { ok: false, status: 400, error: "Sin placa no se puede crear el vehículo." };
       if (await placaDuplicada(placa)) return { ok: false, status: 409, error: "Ya hay un vehículo con esa placa: usa «Enlazar con esta ficha»." };
-      destino = await createVehicle(placa, { marca: null, modelo: f.datos.nombre ? String(f.datos.nombre).slice(0, 60) : null, activo: true, tipo: null, anio: null, combustible: null, vin: null, choferHabitual: null, kmRegistrados: null, proximoServiceKm: null, notas: null });
+      destino = await createVehicle(placa, { marca: null, modelo: f.datos.nombre ? String(f.datos.nombre).slice(0, 60) : null, activo: true, tipo: null, anio: null, combustible: null, categoriaConsumo: null, vin: null, choferHabitual: null, kmRegistrados: null, proximoServiceKm: null, notas: null });
     }
   }
   if (!destino || !Number.isInteger(destino)) return { ok: false, status: 400, error: "Elige la ficha con la que enlazar." };

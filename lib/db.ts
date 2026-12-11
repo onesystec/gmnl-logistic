@@ -164,6 +164,7 @@ async function crearTodo(db: Sql): Promise<void> {
   await db`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS titular TEXT`;
   await db`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS compania_seguro TEXT`;
   await db`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS estado_cobertura TEXT`;
+  await db`ALTER TABLE vehicles ADD COLUMN IF NOT EXISTS categoria_consumo TEXT`; // auto_furgoncino | h1_l1 | h2_l2 | casonato (ver lib/vehicles.ts)
   await db`
     CREATE TABLE IF NOT EXISTS vehiculo_km (
       targa TEXT NOT NULL,

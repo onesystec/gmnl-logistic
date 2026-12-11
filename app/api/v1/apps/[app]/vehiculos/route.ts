@@ -10,10 +10,12 @@ import { canon } from "@/lib/verification";
 import { basesKmApps, firmasDocsApps, firmasFotosApps, listVehicles } from "@/lib/vehiclesDb";
 
 // Qué vehículos le corresponden a una app. La app llama con SU clave (GMNL_API_KEYS_<APP>) y solo puede pedir los suyos.
-// Respuesta: { app, vehiculos: [{ id, targa, placaPendiente, marca, modelo, tipo, anio, combustible, choferHabitual, activo, estado, empresa,
+// Respuesta: { app, vehiculos: [{ id, targa, placaPendiente, marca, modelo, tipo, anio, combustible, categoriaConsumo, choferHabitual, activo, estado, empresa,
 //   vencimientos: { seguro, revision, bollo, otro }, documentos: { libretto, seguro, bollo, otro } (cada uno { firma, mime, nombre, bytes } o null), foto ({ firma, mime, bytes } o null),
 //   km ({ odometro, proximoService } o null), ficha ({ vin, codigo, notas, estadoNota, fechaCompra, titular, companiaSeguro, estadoCobertura }), permisos: { ver, editar }, gps: { tiene, proveedor, ultimaPosicion } }], generatedAt }
 // El archivo se baja aparte: GET /api/v1/apps/<app>/vehiculos/<id>/documentos/<libretto|seguro|bollo|otro> y .../foto (la firma sirve para saber si cambió).
+// combustible: "diesel" | "benzina" (o el texto tal cual si es otro), categoriaConsumo: "auto_furgoncino" | "h1_l1" | "h2_l2" | "casonato" | null.
+//   Los dos se eligen en GMNL; las apps los muestran sin poder cambiarlos.
 // Con ?todos=1 también salen los que tienen «Ver» pero están dados de baja (activo: false), para que la app los archive.
 // El hub es la fuente principal de la flota: `id` es el identificador estable para enlazar (la matrícula puede cambiar).
 export async function GET(req: Request, ctx: { params: Promise<{ app: string }> }) {
@@ -41,7 +43,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ app: string }> 
     .map((v) => {
       const pos = posiciones.get(v.targa);
       return {
-        id: v.id, targa: v.targa, placaPendiente: v.placaPendiente, marca: v.marca, modelo: v.modelo, tipo: v.tipo, anio: v.anio, combustible: v.combustible,
+        id: v.id, targa: v.targa, placaPendiente: v.placaPendiente, marca: v.marca, modelo: v.modelo, tipo: v.tipo, anio: v.anio, combustible: v.combustible, categoriaConsumo: v.categoriaConsumo,
         choferHabitual: v.choferHabitual, activo: v.activo, estado: v.estado, empresa: v.empresa,
         vencimientos: { seguro: vence(v.docs, "seguro"), revision: vence(v.docs, "revision"), bollo: vence(v.docs, "bollo"), otro: vence(v.docs, "otro") },
         documentos: documentosDe(firmas, v.id),

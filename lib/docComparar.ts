@@ -1,5 +1,5 @@
 import { canon } from "./verification";
-import { docEstado } from "./vehicles";
+import { combustibleCanon, docEstado } from "./vehicles";
 import type { Lectura } from "./docLectura";
 
 export type VehiculoRef = { targa: string; vin: string | null; marca: string | null; modelo: string | null; anio: number | null; combustible: string | null; fechaCompra?: string | null; titular?: string | null };
@@ -36,7 +36,8 @@ export function compararLectura(l: Lectura, v: VehiculoRef, actual: DocActual, h
     if (a === null) diferencias.push({ campo, etiqueta: ETIQ[campo], actual: null, nuevo: String(nuevo), vacio: true });
     else if (canon(a) !== canon(String(nuevo))) diferencias.push({ campo, etiqueta: ETIQ[campo], actual: a, nuevo: String(nuevo), vacio: false });
   };
-  mira("vin", l.vin, v.vin); mira("marca", l.marca, v.marca); mira("modelo", l.modelo, v.modelo); mira("anio", l.anio, v.anio); mira("combustible", l.combustible, v.combustible); mira("fechaCompra", l.fechaRegistro, v.fechaCompra ?? null); mira("titular", l.titular, v.titular ?? null);
+  // Combustible: "GASOLIO" leído es el mismo "diesel" guardado.
+  mira("vin", l.vin, v.vin); mira("marca", l.marca, v.marca); mira("modelo", l.modelo, v.modelo); mira("anio", l.anio, v.anio); mira("combustible", l.combustible ? combustibleCanon(l.combustible) : null, v.combustible); mira("fechaCompra", l.fechaRegistro, v.fechaCompra ?? null); mira("titular", l.titular, v.titular ?? null);
   // Italia: la primera revisión a los 4 años de la matriculación y luego cada 2 años (ESTIMADO).
   const proxima = l.ultimaRevision ? sumarMeses(l.ultimaRevision, 24) : l.primeraMatricula ? sumarMeses(l.primeraMatricula, 48) : null;
   const revision = proxima && (!revisionActual || revisionActual < proxima) ? { ultima: l.ultimaRevision, proxima, desde: l.ultimaRevision ? "ultima" as const : "matricula" as const } : null;

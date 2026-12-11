@@ -5,7 +5,7 @@ import VehicleForm from "@/components/VehicleForm";
 import { getSession } from "@/lib/auth";
 import { dbEnabled } from "@/lib/db";
 import { leerPosiciones } from "@/lib/gps";
-import { DOC_TIPOS, docEstado, movimiento, MOVIMIENTO_TEXTO, type DocEstado } from "@/lib/vehicles";
+import { categoriaConsumoTexto, combustibleTexto, DOC_TIPOS, docEstado, movimiento, MOVIMIENTO_TEXTO, type DocEstado } from "@/lib/vehicles";
 import { getVehicle, listHistorial } from "@/lib/vehiclesDb";
 import { Icono, IconoDoc, Vacio } from "@/components/Iconos";
 import VisorDocumento from "@/components/VisorDocumento";
@@ -123,7 +123,7 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
                 {!v.activo && <span className="veh-badge veh-gris">De baja</span>}
               </div>
               {v.placaPendiente && <span className="veh-badge veh-aviso">Edita la placa cuando la tengas (guardada como {v.targa})</span>}
-              <span className="muted">{[v.codigo, v.empresa, v.tipo, v.anio, v.combustible].filter(Boolean).join(" · ") || "Sin datos"}{v.estadoNota ? ` — ${v.estadoNota}` : ""}</span>
+              <span className="muted">{[v.codigo, v.empresa, v.tipo, v.anio, combustibleTexto(v.combustible)].filter(Boolean).join(" · ") || "Sin datos"}{v.estadoNota ? ` — ${v.estadoNota}` : ""}</span>
               <span className="muted">{choferHoy ? <>Hoy lo maneja <b>{choferHoy}</b></> : "Libre hoy"}</span>
               <div className="veh-chips">
                 {estaEn("farmacia") && <span className="veh-badge c-farm">One Driver Salute</span>}
@@ -412,7 +412,8 @@ export default async function Ficha({ params, searchParams }: { params: Promise<
                       <Dato l="Placa" v={v.placaPendiente ? "Pendiente" : v.targa} /><Dato l="Código" v={v.codigo} />
                       <Dato l="Marca" v={v.marca} /><Dato l="Modelo" v={v.modelo} />
                       <Dato l="Año" v={v.anio ? String(v.anio) : null} /><Dato l="Tipo" v={v.tipo} />
-                      <Dato l="Combustible" v={v.combustible} /><Dato l="Bastidor (VIN)" v={v.vin} />
+                      <Dato l="Combustible" v={combustibleTexto(v.combustible)} /><Dato l="Categoría de consumo" v={categoriaConsumoTexto(v.categoriaConsumo)} />
+                      <Dato l="Bastidor (VIN)" v={v.vin} />
                     </dl>
                   </section>
                   <section className="card ficha-bloque">

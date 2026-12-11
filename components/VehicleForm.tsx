@@ -1,4 +1,5 @@
 import type { Vehicle } from "@/lib/vehiclesDb";
+import { CATEGORIAS_CONSUMO, COMBUSTIBLES } from "@/lib/vehicles";
 
 const ESTADOS = [["activo", "Activo"], ["en_mecanica", "En mecánica"], ["fuera_servicio", "Fuera de servicio"], ["prestamo", "En préstamo"], ["leasing", "Leasing"], ["baja", "De baja"], ["otro", "Otro estado"]];
 const EMPRESAS = ["GAMONAL SRL", "INDIVIDUAL", "LEASING", "NATALIA", "PIAZZA"];
@@ -19,7 +20,19 @@ export default function VehicleForm({ vehicle, targaInicial }: { vehicle?: Vehic
           <label>Modelo<input name="modelo" defaultValue={v?.modelo ?? ""} maxLength={60} placeholder="Ducato" /></label>
           <label>Año<input name="anio" defaultValue={v?.anio ?? ""} inputMode="numeric" pattern="[0-9]*" maxLength={4} /></label>
           <label>Tipo<input name="tipo" defaultValue={v?.tipo ?? ""} maxLength={40} placeholder="Furgón, H2 L2…" /></label>
-          <label>Combustible<input name="combustible" defaultValue={v?.combustible ?? ""} maxLength={40} placeholder="Diésel" /></label>
+          <label>Combustible
+            <select name="combustible" defaultValue={v?.combustible ?? ""}>
+              <option value="">Sin indicar</option>
+              {COMBUSTIBLES.map((c) => <option key={c.valor} value={c.valor}>{c.texto}</option>)}
+              {v?.combustible && !COMBUSTIBLES.some((c) => c.valor === v.combustible) && <option value={v.combustible}>{v.combustible}</option>}
+            </select>
+          </label>
+          <label>Categoría de consumo
+            <select name="categoria_consumo" defaultValue={v?.categoriaConsumo ?? ""}>
+              <option value="">Sin indicar</option>
+              {CATEGORIAS_CONSUMO.map((c) => <option key={c.valor} value={c.valor}>{c.texto} ({c.consumo})</option>)}
+            </select>
+          </label>
         </div>
       </fieldset>
 

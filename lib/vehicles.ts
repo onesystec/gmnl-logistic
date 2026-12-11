@@ -109,3 +109,34 @@ export function chipsDocumentos(docs: { tipo: DocTipo; vence: string | null; tie
     return { tipo, icono: "✓", clase: "veh-ok", texto: `${n} ✓`, titulo: `${n}: vigente hasta ${d.vence}` };
   });
 }
+
+// Combustible y categoría de consumo: se eligen aquí (GMNL) y las apps los leen sin poder cambiarlos. Express estima con ellos
+// los litros y el costo de combustible de cada servicio, así que son valores fijos y no texto libre.
+export const COMBUSTIBLES = [
+  { valor: "diesel", texto: "Diésel" },
+  { valor: "benzina", texto: "Benzina" },
+] as const;
+export const CATEGORIAS_CONSUMO = [
+  { valor: "auto_furgoncino", texto: "Auto - Furgoncino", consumo: "6,5–7 L/100 km" },
+  { valor: "h1_l1", texto: "H1 - L1", consumo: "8–8,5 L/100 km" },
+  { valor: "h2_l2", texto: "H2 - L2", consumo: "9–10,5 L/100 km" },
+  { valor: "casonato", texto: "Casonato", consumo: "11–14 L/100 km" },
+] as const;
+export type CategoriaConsumo = (typeof CATEGORIAS_CONSUMO)[number]["valor"];
+export const isCategoriaConsumo = (s: string): s is CategoriaConsumo => CATEGORIAS_CONSUMO.some((c) => c.valor === s);
+export const categoriaConsumoTexto = (v: string | null | undefined) => CATEGORIAS_CONSUMO.find((c) => c.valor === v)?.texto ?? null;
+
+// "Gasolio", "DIESEL", "Diésel" → "diesel"; "BENZINA", "Gasolina" → "benzina". Lo que no es claramente uno de los dos
+// (metano, eléctrico, benzina/GPL…) se guarda tal cual: no se pierde el dato, pero las apps no lo usan para estimar.
+export function combustibleCanon(v: string | null | undefined): string | null {
+  const s = String(v ?? "").trim();
+  if (!s) return null;
+  const n = s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  if (/(gpl|metano|elettric|electric|ibrid|hibrid|hybrid|gas naturale|lpg|cng)/.test(n)) return s;
+  const diesel = /(diesel|gasolio|gasoil)/.test(n);
+  const benzina = /(benzin|gasolin|nafta|petrol)/.test(n);
+  if (diesel && !benzina) return "diesel";
+  if (benzina && !diesel) return "benzina";
+  return s;
+}
+export const combustibleTexto = (v: string | null | undefined) => COMBUSTIBLES.find((c) => c.valor === v)?.texto ?? (v || null);
